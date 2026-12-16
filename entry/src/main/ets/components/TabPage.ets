@@ -139,7 +139,7 @@ export struct TabPage {
         }
         .width('100%')
         .height('100%')
-        .padding({ left: PAGE_GUTTER, right: PAGE_GUTTER })
+        .padding({ left: this.gutter, right: this.gutter })
         .contentStartOffset(this.topInset + TAB_HEADER_HEIGHT)
         .contentEndOffset((this.appStyle.floating ? FLOATING_BAR_INSET : 16))
         .cachedCount(2)

@@ -42,6 +42,8 @@ import { ConnectionsPage } from '../features/tools/ConnectionsPage';
 import { RequestFeed } from '../features/tools/RecordLogic';
 import { DnsPage } from '../features/tools/DnsPage';
 import { DnsOverridesPage } from '../features/tools/DnsOverridesPage';
+import { ProfileImportPage } from '../features/profiles/ProfileImportPage';
+import { ProfileOverviewPage } from '../features/profiles/ProfileOverviewPage';
 import { ProfileExtensionPage } from '../features/profiles/ProfileExtensionPage';
 import { ProfileRuntimePreviewPage } from '../features/profiles/ProfileRuntimePreviewPage';
 import { ScriptEditorPage } from '../features/profiles/ScriptEditorPage';
@@ -592,6 +594,12 @@ struct Index {
     } else if (name === ToolRoute.ScriptEditor) {
       ScriptEditorPage({ scriptId: (param as ScriptRouteArgument).id, foreground: this.foreground,
         onClose: (): void => { this.stack.pop(); } })
+    } else if (name === ToolRoute.ProfileImport) {
+      ProfileImportPage({ store: this.profiles, initialSource: param as string, reduceMotion: this.reduceMotion,
+        onClose: (): void => { this.stack.pop(); } })
+    } else if (name === ToolRoute.ProfileOverview) {
+      ProfileOverviewPage({ store: this.profiles, profileId: param as string,
+        onClose: (): void => { this.stack.pop(); } })
     } else if (name === ToolRoute.ProfileExtension) {
       ProfileExtensionPage({ profileId: (param as ScriptRouteArgument).id, currentProfile: this.profiles.current,
         foreground: this.foreground, onScripts: (): void => { this.stack.pushPath({ name: ToolRoute.Scripts }); },
@@ -742,6 +750,12 @@ struct Index {
               topInset: this.topInset(),
               visible: this.foreground && this.tab === Tab.Profiles,
               reduceMotion: this.reduceMotion,
+              onImport: (source: string): void => {
+                this.stack.pushPath({ name: ToolRoute.ProfileImport, param: source });
+              },
+              onOverview: (id: string): void => {
+                this.stack.pushPath({ name: ToolRoute.ProfileOverview, param: id });
+              },
               onExtension: (profile: string): void => this.openProfileExtension(profile),
               onRuntimePreview: (profile: string, name: string): void => this.openProfileRuntimePreview(profile, name),
             })

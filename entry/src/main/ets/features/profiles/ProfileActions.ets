@@ -86,8 +86,10 @@ function applyMetadata(list: ProfileList, id: string, edit: ProfileEdit): boolea
     sub.intervalMinutes = interval;
     sub.intervalHours = interval / 60;
   }
-  record.name = name;
-  record.nameEdited = true;
+  if (record.name !== name) {
+    record.name = name;
+    record.nameEdited = true;
+  }
   return sourceChanged;
 }
 

@@ -142,11 +142,11 @@
     },
     {
       "name": "verge_empty_profiles",
-      "value": "尚未添加订阅"
+      "value": "还没有订阅"
     },
     {
       "name": "verge_empty_profiles_info",
-      "value": "通过订阅链接、本地文件或二维码导入。"
+      "value": "使用订阅链接、二维码或本地配置开始。"
     },
     {
       "name": "verge_profile_unavailable",

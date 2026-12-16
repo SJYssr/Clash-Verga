@@ -49,6 +49,7 @@ export const destinationSearch: DestinationSearchState = new DestinationSearchSt
 
 @ComponentV2
 struct DestinationToolbar {
+  @Param customBack: boolean = false;
   @BuilderParam heading: () => void = emptyActions;
   @BuilderParam actions: () => void = emptyActions;
   @Local private appStyle: AppearanceState = appAppearance;
@@ -91,7 +92,7 @@ struct DestinationToolbar {
       }
     }
     .width('100%').height('100%')
-    .padding({ left: PAGE_GUTTER + HEADER_ACTION_SIZE })
+    .padding({ left: this.customBack ? 0 : PAGE_GUTTER + HEADER_ACTION_SIZE })
     .hitTestBehavior(HitTestMode.Transparent)
     .onAppear((): void => { this.motionReady = true; })
   }
@@ -99,6 +100,7 @@ struct DestinationToolbar {
 
 @ComponentV2
 export struct ScrollDestination {
+  @Param customBack: boolean = false;
   @Param @Require heading: () => void;
   @Param actions: () => void = emptyActions;
   @BuilderParam content: () => void = emptyActions;
@@ -135,7 +137,7 @@ export struct ScrollDestination {
 
   @Builder
   Toolbar() {
-    DestinationToolbar({ heading: this.heading, actions: this.actions })
+    DestinationToolbar({ heading: this.heading, actions: this.actions, customBack: this.customBack })
       .onSizeChange((_previous: SizeOptions, next: SizeOptions): void => {
         const height = Number(next.height);
         if (height > 0) { this.titleAreaHeight = height; }
@@ -159,7 +161,7 @@ export struct ScrollDestination {
       content: { stackBuilderContent: { builder: (): void => this.Toolbar(), updated: true } }
     })
     .titleMode(HdsNavDestinationTitleMode.MINI)
-    .hideBackButton(false)
+    .hideBackButton(this.customBack)
     .ignoreLayoutSafeArea([LayoutSafeAreaType.SYSTEM], [LayoutSafeAreaEdge.TOP])
     .backgroundColor(this.appStyle.palette.pageBackground)
     .opacity(this.hiddenByTransition() ? 0 : 1)

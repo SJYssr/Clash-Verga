@@ -142,11 +142,11 @@
     },
     {
       "name": "verge_empty_profiles",
-      "value": "Add a subscription"
+      "value": "No subscriptions yet"
     },
     {
       "name": "verge_empty_profiles_info",
-      "value": "Use a link, a local file or a QR code."
+      "value": "Use a subscription link, a QR code or a local file to get started."
     },
     {
       "name": "verge_profile_unavailable",

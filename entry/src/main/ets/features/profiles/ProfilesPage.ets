@@ -1,14 +1,14 @@
 import { AppearanceState, appAppearance } from '../../components/AppearanceState';
 import { common } from '@kit.AbilityKit';
 import { pasteboard } from '@kit.BasicServicesKit';
-import { HdsNavigationMenuItemOptions } from '@kit.UIDesignKit';
+import { VergaGlyph } from '../../components/VergaGlyph';
 import { qrScanSupported, readProfileQrPhoto, scanProfileQr } from '../../client/ProfileQrScanner';
 import { ListSource } from '../../components/ListSource';
 import {
   PrimaryButton, SecondaryButton, SETTLE_SPRING, SheetOptionCard, SheetOptionItem, SheetTitleBar
 } from '../../components/SheetParts';
 import { TabPage } from '../../components/TabPage';
-import { PAGE_GUTTER } from '../../components/Theme';
+import { HEADER_ACTION, PAGE_GUTTER, TAB_HEADER_HEIGHT } from '../../components/Theme';
 import { errorString } from '../../shared/profiles/Errors';
 import { confirmCustomDismiss, CustomProfileDraft } from './CustomProfileDraft';
 import { CustomProfileEditor } from './CustomProfileEditor';
@@ -17,12 +17,10 @@ import { ProfileDetails } from './ProfileDetails';
 import { ProfileDraft } from './ProfileDraft';
 import { confirmProfileEditorDismiss, ProfileEditor } from './ProfileEditor';
 import { describeError } from './ProfileErrors';
-import { ProfileImportSheet } from './ProfileImportSheet';
 import { ProfileQrShare } from './ProfileQrShare';
 import { ProfileBatchResult, ProfileItem, ProfileStore } from './Profiles';
 import { ProfileResults } from './ProfileResults';
 import { ProfileSortSheet } from './ProfileSortSheet';
-import { SymbolIcon } from '../../components/SymbolIcon';
 
 type ProfileAddChoice = 'file' | 'link' | 'custom' | 'camera' | 'photo';
 
@@ -31,6 +29,8 @@ export struct ProfilesPage {
   @Local private appStyle: AppearanceState = appAppearance;
   @Param @Require store: ProfileStore;
   @Param @Require scroller: Scroller;
+  @Event onImport: (source: string) => void = (_source: string): void => {};
+  @Event onOverview: (id: string) => void = (_id: string): void => {};
   @Event onExtension: (profile: string) => void = (_profile: string): void => {};
   @Event onRuntimePreview: (profile: string, name: string) => void = (_profile: string, _name: string): void => {};
   @Event onScrollDirection: (down: boolean) => void = (): void => {};
@@ -39,11 +39,8 @@ export struct ProfilesPage {
   @Param reduceMotion: boolean = false;
   @Local detailShown: boolean = false;
   @Local detailItem: ProfileItem | undefined = undefined;
-  @Local addShown: boolean = false;
   @Local addMenuShown: boolean = false;
-  @Local adding: boolean = false;
   @Local private scanningQr: boolean = false;
-  @Local private addSource: string = '';
   @Local private qrShareShown: boolean = false;
   @Local private qrShareSource: string = '';
   @Local editShown: boolean = false;
@@ -58,7 +55,6 @@ export struct ProfilesPage {
   @Local removeShown: boolean = false;
   @Local removeItem: ProfileItem | undefined = undefined;
   @Local removing: boolean = false;
-  @Local profileColumns: number = 1;
   @Local currentTime: number = Date.now();
   private rows: ListSource<ProfileItem> = new ListSource<ProfileItem>();
   private clockTimer: number = -1;
@@ -91,11 +87,18 @@ export struct ProfilesPage {
 
   aboutToAppear(): void {
     this.mounted = true;
-    this.rows.replace(this.store.items);
+    this.onItemsChanged();
   }
 
-  @Monitor('store.items')
-  onItemsChanged(): void { this.rows.replace(this.store.items); }
+  @Computed
+  get currentItem(): ProfileItem | undefined {
+    return this.store.find(this.store.selectedId());
+  }
+
+  @Monitor('store.items', 'store.current')
+  onItemsChanged(): void {
+    this.rows.replace(this.store.items.filter((item: ProfileItem): boolean => item.id !== this.store.selectedId()));
+  }
 
   @Monitor('store.applyError')
   onApplyErrorChanged(): void {
@@ -144,8 +147,7 @@ export struct ProfilesPage {
     if (this.visible && this.clockInView) { this.getUIContext().getPromptAction().showToast({ message: message }); }
   }
   private openAdd(source: string = ''): void {
-    this.addSource = source;
-    this.addShown = true;
+    if (!this.scanningQr) { this.onImport(source); }
   }
   private openEdit(item: ProfileItem): void {
     if (item.type === 'custom') { this.customDraft = new CustomProfileDraft(item); }
@@ -153,25 +155,11 @@ export struct ProfilesPage {
     this.editShown = true;
   }
 
-  private menus(): HdsNavigationMenuItemOptions[] {
-    const menus: HdsNavigationMenuItemOptions[] = [];
-    if (this.store.items.some((item: ProfileItem): boolean => item.isSubscription)) {
-      menus.push({ content: { label: $r('app.string.action_update_all'), icon: $r('sys.symbol.arrow_clockwise'),
-        isEnabled: !this.store.updatingAll, action: (): void => { this.updateAll(); } } });
-    }
-    if (this.store.items.length > 1) {
-      menus.push({ content: { label: $r('app.string.profile_sort'), icon: $r('sys.symbol.sort'),
-        action: (): void => {
-          this.sortDirty = false;
-          this.sortSaving = false;
-          this.sortDiscardRequested = false;
-          this.sortShown = true;
-        } } });
-    }
-    menus.push({ content: { label: $r('app.string.action_add'), icon: $r('sys.symbol.plus'),
-      isEnabled: this.store.loaded && this.store.loadError === '' && !this.scanningQr,
-      action: (): void => this.showAddMenu() } });
-    return menus;
+  private openSort(): void {
+    this.sortDirty = false;
+    this.sortSaving = false;
+    this.sortDiscardRequested = false;
+    this.sortShown = true;
   }
 
   private showAddMenu(): void {
@@ -314,47 +302,139 @@ export struct ProfilesPage {
   }
 
   @Builder
+  Header() {
+    Row({ space: 10 }) {
+      Text($r('app.string.tab_profiles')).fontFamily(this.appStyle.fontFamily).fontSize(27)
+        .lineHeight(38).letterSpacing(-0.3).fontWeight(FontWeight.Bold)
+        .fontColor(this.appStyle.isDark ? $r('sys.color.font_primary') : '#191B2E')
+        .layoutWeight(1).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
+      if (this.store.items.some((item: ProfileItem): boolean => item.isSubscription)) {
+        Button({ type: ButtonType.Circle }) {
+          if (this.store.updatingAll) {
+            LoadingProgress().width(21).height(21).color(this.appStyle.palette.brand)
+          } else {
+            VergaGlyph({ source: $r('app.media.sub_reload'), edge: 21,
+              ink: this.appStyle.isDark ? $r('sys.color.icon_primary') : '#191B2E' })
+          }
+        }
+        .attributeModifier(HEADER_ACTION).backgroundColor(this.appStyle.palette.cardBackground)
+        .id('subscriptions-refresh').accessibilityText($r('app.string.action_update_all'))
+        .enabled(!this.store.updatingAll).onClick((): void => { this.updateAll(); })
+      }
+      Button({ type: ButtonType.Circle }) {
+        VergaGlyph({ source: $r('app.media.sub_add'), edge: 21, ink: this.appStyle.palette.onBrand })
+      }
+      .attributeModifier(HEADER_ACTION).backgroundColor(this.appStyle.palette.brand)
+      .id('subscriptions-add').accessibilityText($r('app.string.action_add_subscription'))
+      .enabled(this.store.loaded && this.store.loadError === '' && !this.scanningQr)
+      .onClick((): void => this.openAdd())
+      .gesture(LongPressGesture().onAction((): void => this.showAddMenu()))
+    }
+    .width('100%').height(TAB_HEADER_HEIGHT).padding({ left: 20, right: 20 })
+  }
+
+  @Builder
   Content() {
     TabPage({ title: $r('app.string.tab_profiles'), topInset: this.topInset, scroller: this.scroller,
       noProfile: this.store.loaded && this.store.loadError === '' && this.store.items.length === 0,
-      motion: !this.reduceMotion, onEmptyAction: (): void => this.showAddMenu(),
-      listMode: true, listSpacing: 8, listLanes: this.profileColumns, listGutter: 8,
-      menus: this.menus(), onScrollDirection: (down: boolean): void => this.onScrollDirection(down),
+      customTitle: true, titleContent: (): void => this.Header(), gutter: 20,
+      motion: !this.reduceMotion, onEmptyAction: (): void => this.openAdd(),
+      listMode: true, listSpacing: 0, onScrollDirection: (down: boolean): void => this.onScrollDirection(down),
       content: (): void => this.ProfileList() })
   }
 
   @Builder
-  ProfileList() {
-      if (!this.store.loaded) {
-        ListItem() { LoadingProgress().width(32).height(32).color(this.appStyle.palette.brand) }
-      } else if (this.store.loadError !== '') {
-        ListItem() {
-          Column({ space: 12 }) {
-            Text($r('app.string.profile_load_error', describeError(this.store.loadError)))
-              .fontFamily(this.appStyle.fontFamily)
-              .fontColor($r('app.color.status_error'))
-            Button($r('app.string.action_update')).fontFamily(this.appStyle.fontFamily).onClick((): void => this.store.retryLoad())
-          }.width('100%').padding(16)
-        }
-      } else {
-        LazyForEach(this.rows, (item: ProfileItem) => {
-          ListItem() {
-            ProfileCard({ item: item, selected: this.store.selectedId() === item.id, currentTime: this.currentTime,
-              applying: this.store.pending === item.id, running: this.store.coreReady && this.store.running === item.id,
-              removable: this.store.canRemove(item.id), onSelect: (): void => { this.select(item); },
-              onEdit: (): void => this.openEdit(item), onRemove: (): void => this.confirmRemove(item),
-              onCopy: (): void => { this.copyLink(item.url); }, onExport: (): void => { this.export(item); },
-              onShare: (): void => { this.qrShareSource = item.url; this.qrShareShown = true; },
-              onUpdate: (): void => { this.update(item); },
-              extensionAvailable: item.type !== 'custom',
-              onExtension: (): void => this.onExtension(item.id),
-              runtimePreviewAvailable: true,
-              onRuntimePreview: (): void => this.onRuntimePreview(item.id, item.name),
-              onDetails: (): void => { this.detailItem = item; this.detailShown = true; } })
-          }
-        }, (item: ProfileItem): string => item.id)
+  GroupHeading(label: Resource, spaced: boolean) {
+    Text(label).fontFamily(this.appStyle.fontFamily).fontSize(14).lineHeight(20).fontWeight(FontWeight.Medium)
+      .fontColor(this.appStyle.isDark ? $r('sys.color.font_secondary') : '#656A81')
+      .width('100%').height(36).padding({ left: 3 }).margin({ top: spaced ? 18 : 0 })
+  }
+
+  @Builder
+  ImportButton(label: Resource, icon: Resource, method: ProfileAddChoice) {
+    Button({ type: ButtonType.Normal }) {
+      Column({ space: 8 }) {
+        VergaGlyph({ source: icon, edge: 23, ink: this.appStyle.palette.brand })
+        Text(label).fontFamily(this.appStyle.fontFamily).fontSize(14).lineHeight(20).fontWeight(FontWeight.Medium)
+          .fontColor(this.appStyle.isDark ? $r('sys.color.font_primary') : '#191B2E')
+          .textAlign(TextAlign.Center).maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis })
       }
     }
+    .layoutWeight(1).height(94).padding({ left: 4, right: 4 }).borderRadius(20)
+    .backgroundColor(this.appStyle.palette.cardBackground).id('subscription-import-' + method)
+    .enabled(!this.scanningQr)
+    .onClick((): void => {
+      if (method === 'file') { this.importLocal(); }
+      else if (method === 'camera') { this.importQr(true); }
+      else { this.openAdd(); }
+    })
+  }
+
+  @Builder
+  QuickImport() {
+    Column() {
+      this.GroupHeading($r('app.string.sub_quick'), true)
+      Row({ space: 10 }) {
+        this.ImportButton($r('app.string.profile_detail_link'), $r('app.media.sub_quick_link'), 'link')
+        if (this.canScanQr) {
+          this.ImportButton($r('app.string.sub_scan'), $r('app.media.sub_quick_scan'), 'camera')
+        }
+        this.ImportButton($r('app.string.sub_local'), $r('app.media.sub_quick_folder'), 'file')
+      }
+      .width('100%').height(100)
+    }
+    .width('100%')
+  }
+
+  @Builder
+  Card(item: ProfileItem, selected: boolean, index: number) {
+    ProfileCard({ item: item, store: this.store, selected: selected, currentTime: this.currentTime,
+      first: index === 0, last: index === this.rows.totalCount() - 1,
+      onOverview: (): void => this.onOverview(item.id), onSort: (): void => this.openSort(),
+      applying: this.store.pending === item.id, running: this.store.coreReady && this.store.running === item.id,
+      removable: this.store.canRemove(item.id), onSelect: (): void => { this.select(item); },
+      onEdit: (): void => this.openEdit(item), onRemove: (): void => this.confirmRemove(item),
+      onCopy: (): void => { this.copyLink(item.url); }, onExport: (): void => { this.export(item); },
+      onShare: (): void => { this.qrShareSource = item.url; this.qrShareShown = true; },
+      onUpdate: (): void => { this.update(item); },
+      extensionAvailable: item.type !== 'custom',
+      onExtension: (): void => this.onExtension(item.id),
+      runtimePreviewAvailable: true,
+      onRuntimePreview: (): void => this.onRuntimePreview(item.id, item.name),
+      onDetails: (): void => { this.detailItem = item; this.detailShown = true; } })
+  }
+
+  @Builder
+  ProfileList() {
+    if (!this.store.loaded) {
+      ListItem() { LoadingProgress().width(32).height(32).color(this.appStyle.palette.brand) }
+    } else if (this.store.loadError !== '') {
+      ListItem() {
+        Column({ space: 12 }) {
+          Text($r('app.string.profile_load_error', describeError(this.store.loadError)))
+            .fontFamily(this.appStyle.fontFamily).fontColor($r('app.color.status_error'))
+          Button($r('app.string.action_update')).fontFamily(this.appStyle.fontFamily)
+            .onClick((): void => this.store.retryLoad())
+        }.width('100%').padding(16)
+      }
+    } else {
+      if (this.currentItem !== undefined) {
+        ListItem() {
+          Column() {
+            this.GroupHeading($r('app.string.sub_heading_current'), false)
+            this.Card(this.currentItem, true, 0)
+          }.width('100%')
+        }
+      }
+      if (this.store.items.length > (this.currentItem === undefined ? 0 : 1)) {
+        ListItem() { this.GroupHeading($r('app.string.sub_heading_other'), this.currentItem !== undefined) }
+        LazyForEach(this.rows, (item: ProfileItem, index: number) => {
+          ListItem() { this.Card(item, false, index) }
+        }, (item: ProfileItem, index: number): string => item.id + ':' + index + ':' + this.rows.totalCount())
+      }
+      ListItem() { this.QuickImport() }
+    }
+  }
 
   @Builder
   EditSheet() {
@@ -404,13 +484,6 @@ export struct ProfilesPage {
     .padding({ left: PAGE_GUTTER, right: PAGE_GUTTER, top: 20, bottom: 24 })
   }
 
-  @Builder
-  AddSheet() {
-    ProfileImportSheet({ store: this.store, initialSource: this.addSource, onDone: (): void => {
-      this.adding = false; this.addShown = false;
-    }, onBusy: (busy: boolean): void => { this.adding = busy; },
-      onClose: (): void => { if (!this.adding) { this.addShown = false; } } })
-  }
   private settleSort(apply: () => void): void {
     if (!this.reduceMotion) {
       this.getUIContext().animateTo({ curve: SETTLE_SPRING }, apply);
@@ -531,15 +604,7 @@ export struct ProfilesPage {
         height: SheetSize.FIT_CONTENT, systemMaterial: this.appStyle.sheetMaterial(), showClose: true })
     }
     .width('100%').height('100%')
-    .onSizeChange((_previous: SizeOptions, next: SizeOptions): void => {
-      this.profileColumns = Math.max(1, Math.min(3, Math.floor((Number(next.width ?? 0) - 32 + 8) / (300 + 8))));
-    })
     .onVisibleAreaChange([0.0, 1.0], (visible: boolean, ratio: number): void => this.clockVisible(visible && ratio > 0))
-    .bindSheet($$this.addShown, this.AddSheet(), {
-      scrollSizeMode: ScrollSizeMode.CONTINUOUS,
-      height: SheetSize.LARGE, systemMaterial: this.appStyle.sheetMaterial(), showClose: false,
-      onDisappear: (): void => { this.addSource = ''; },
-      onWillDismiss: (action: DismissSheetAction): void => { if (!this.adding) { action.dismiss(); } } })
   }
 
   build() {

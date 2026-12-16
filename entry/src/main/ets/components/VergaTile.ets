@@ -1,4 +1,5 @@
 import { AppearanceState, appAppearance } from './AppearanceState';
+import { VergaGlyph } from './VergaGlyph';
 import { AppIcon } from './AppIcon';
 
 export const VERGA_TILE_SIZE = 34;
@@ -24,6 +25,7 @@ interface TileColors {
 export struct VergaTile {
   @Local private ui: AppearanceState = appAppearance;
   @Param name: string = '';
+  @Param source: Resource | undefined = undefined;
   @Param selected: boolean = false;
 
   @Computed
@@ -48,13 +50,18 @@ export struct VergaTile {
         return { ink: dark ? '#67D9B0' : '#008765', surface: dark ? '#203C39' : '#DAF7EA' };
       case 'verified':
       case 'logs':
+      case 'scan':
+      case 'script':
       case 'profiles':
       case 'lan':
       case 'network':
         return { ink: dark ? '#99C2FF' : '#3372DD', surface: dark ? '#233C60' : '#E6F1FF' };
       case 'theme':
+      case 'link':
       case 'subscription':
         return { ink: dark ? '#FF9CA0' : '#D83985', surface: dark ? '#4D2A42' : '#FFE8F4' };
+      case 'expiry':
+      case 'folder':
       case 'speedtest':
       case 'traffic':
       case 'locate':
@@ -67,6 +74,8 @@ export struct VergaTile {
     Stack() {
       if (this.name === 'about') {
         VergaLogo()
+      } else if (this.source !== undefined) {
+        VergaGlyph({ source: this.source, edge: 18, ink: this.colors.ink })
       } else {
         AppIcon({ name: this.glyph, iconSize: this.selected ? 22 : 18, iconColor: this.colors.ink })
       }

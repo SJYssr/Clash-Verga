@@ -113,15 +113,15 @@ function exportedFunction(file, name, prelude) {
 }
 
 // 只提取实际组件的控制逻辑；原生布局与动效由真机验收。
-function componentControl(name, overrides = {}) {
-  const file = path.join(featureDir, `${name}.ets`);
+function componentControl(name, overrides = {}, sourceName = name) {
+  const file = path.join(featureDir, `${sourceName}.ets`);
   const text = fs.readFileSync(file, 'utf8').replace(new RegExp(`\\bstruct\\s+${name}\\b`), `class ${name}`);
   const ast = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
   const declaration = ast.statements.find(node => ts.isClassDeclaration(node) && node.name?.text === name);
   const members = declaration.members.filter(member => {
     const decorators = ts.getDecorators(member) ?? [];
     return member.name !== undefined && member.name.getText(ast) !== 'build' &&
-      (ts.isPropertyDeclaration(member) || ts.isMethodDeclaration(member)) &&
+      (ts.isPropertyDeclaration(member) || ts.isMethodDeclaration(member) || ts.isGetAccessorDeclaration(member)) &&
       !decorators.some(decorator => decorator.expression.getText(ast) === 'Builder');
   }).map(member => {
     const decorators = ts.getDecorators(member) ?? [];
@@ -514,7 +514,7 @@ function warmProfileRuntime(profile, configRevision, bootId = 'profile.boot.a', 
 
 async function actualProfileConsumer(filesDir,
   { subscription = false, autoUpdate = false, initialHost = 'stopped', legacy = false,
-    profileIds = ['p1', 'p2', 'p3'], earlyUnknown = false } = {}) {
+    profileIds = ['p1', 'p2', 'p3'], earlyUnknown = false, intervalMinutes = 1440, ageSecretKey } = {}) {
   const requests = [];
   const sockets = [];
   const moduleCache = new Map();
@@ -627,7 +627,7 @@ async function actualProfileConsumer(filesDir,
   } else {
     await actualStore.writeList(filesDir, { version: 1, current: profileIds[0] ?? '',
       subscriptions: subscription ? [{ id: 's1', url: 'https://subscription.invalid/source', autoUpdate,
-        intervalHours: 24, intervalMinutes: 1440, revision: 'subscription.1' }] : [], profiles:
+        intervalHours: intervalMinutes / 60, intervalMinutes, ageSecretKey, revision: 'subscription.1' }] : [], profiles:
       profileIds.map((id) => ({ id, name: id, nameEdited: false, subscription: subscription && id === 'p1' ? 's1' : '' })) });
     for (const id of profileIds) {
       await actualStore.writeProfileText(actualStore.yamlPath(filesDir, id), 'proxies: []\n');
@@ -1647,6 +1647,143 @@ test('配置批量失败在后台保留，恢复可见后只展示一次', async
     assert.equal(toasts.length, count === 1 ? 1 : 0);
     page.aboutToDisappear();
   }
+});
+
+test('订阅页按选中配置分组，切换时保留其他配置顺序且不重复当前项', () => {
+  const { ListSource } = load(path.join(etsDir, 'components/ListSource.ets'));
+  const Page = componentControl('ProfilesPage', {
+    ListSource, qrScanSupported: () => true, appAppearance: testAppearance
+  });
+  const page = new Page();
+  page.store = {
+    items: ['p1', 'p2', 'p3'].map(id => ({ id })),
+    current: 'p2', running: 'p1', applyError: '',
+    selectedId() { return this.current; },
+    find(id) { return this.items.find(item => item.id === id); }
+  };
+  const otherIds = () => page.rows.values().map(item => item.id);
+  page.aboutToAppear();
+  assert.equal(page.currentItem.id, 'p2');
+  assert.deepEqual(otherIds(), ['p1', 'p3']);
+  page.store.current = 'p3';
+  page.onItemsChanged();
+  assert.equal(page.currentItem.id, 'p3');
+  assert.deepEqual(otherIds(), ['p1', 'p2']);
+  page.store.items = [page.currentItem];
+  page.onItemsChanged();
+  assert.deepEqual(otherIds(), []);
+  page.store.items = [];
+  page.store.current = '';
+  page.onItemsChanged();
+  assert.equal(page.currentItem, undefined);
+  assert.deepEqual(otherIds(), []);
+  page.aboutToDisappear();
+});
+
+test('订阅卡片优先复用最新摘要，迟到的旧配置和卸载后的读取不覆盖统计', async () => {
+  const Caption = componentControl('ProfileCaption', { appAppearance: testAppearance }, 'ProfileSummaryCard');
+  const caption = new Caption();
+  const reads = [];
+  let cached;
+  caption.item = { id: 'p1' };
+  caption.store = {
+    cachedSummary: id => id === 'p2' ? cached : undefined,
+    profileSummary: id => new Promise(resolve => reads.push({ id, resolve }))
+  };
+  caption.aboutToAppear();
+  caption.item = { id: 'p2' };
+  caption.refresh();
+  assert.deepEqual(reads.map(read => read.id), ['p1', 'p2']);
+  cached = { proxies: 8, groups: [{}, {}] };
+  caption.syncSummary();
+  assert.equal(caption.nodes, 8);
+  assert.equal(caption.groups, 2);
+  reads[1].resolve({ proxies: 5, groups: [] });
+  reads[0].resolve({ proxies: 7, groups: [{}] });
+  await flushProfileCallbacks();
+  assert.equal(caption.nodes, 8);
+  assert.equal(caption.groups, 2);
+  caption.refresh();
+  assert.equal(reads.length, 2);
+  caption.item = { id: 'p3' };
+  caption.refresh();
+  assert.equal(caption.nodes, -1);
+  caption.aboutToDisappear();
+  reads[2].resolve({ proxies: 99, groups: [] });
+  await flushProfileCallbacks();
+  assert.equal(caption.nodes, -1);
+});
+
+test('详情页只切换自动更新时不锁定订阅名称、不重置密钥和周期，手动重命名后才锁定', async () => {
+  const Page = componentControl('ProfileOverviewPage', { appAppearance: testAppearance });
+  await sandbox(async dir => {
+    const fixture = await actualProfileConsumer(dir, { subscription: true, intervalMinutes: 95,
+      ageSecretKey: 'fixture-identity' });
+    try {
+      const page = new Page();
+      page.profileId = 'p1';
+      page.store = fixture.view;
+      const original = (await fixture.store.readListAsync(dir)).subscriptions[0];
+      await page.setAuto(true);
+      const enabled = await fixture.store.readListAsync(dir);
+      assert.equal(enabled.profiles[0].nameEdited, false);
+      assert.deepEqual({ ...enabled.subscriptions[0] }, { ...original, autoUpdate: true });
+      assert.equal(page.item.autoUpdate, true);
+      assert.equal(await fixture.view.edit('p1', {
+        name: 'New name', url: original.url, autoUpdate: true
+      }), undefined);
+      await page.setAuto(false);
+      const renamed = await fixture.store.readListAsync(dir);
+      assert.equal(renamed.profiles[0].name, 'New name');
+      assert.equal(renamed.profiles[0].nameEdited, true);
+      assert.deepEqual({ ...renamed.subscriptions[0] }, { ...original });
+      assert.equal(fixture.requests.length, 0);
+    } finally { await fixture.close(); }
+  });
+});
+
+test('添加订阅仅在授权后粘贴，扫码回填清除旧密钥，取消选文件保持当前页', async () => {
+  const { installConfigSource } = load(path.join(etsDir, 'shared/profiles/InstallConfig.ets'));
+  const { isProxyShareLink } = load(path.join(etsDir, 'shared/profiles/ShareProfile.ets'));
+  const scanned = 'https://scan.invalid/config';
+  let finishPaste;
+  const Page = componentControl('ProfileImportPage', {
+    installConfigSource, isProxyShareLink, qrScanSupported: () => true,
+    scanProfileQr: async () => scanned, appAppearance: testAppearance, $r: key => key,
+    PasteButtonOnClickResult: { SUCCESS: 0 },
+    pasteboard: { getSystemPasteboard: () => ({
+      getData: () => new Promise(resolve => { finishPaste = resolve; })
+    }) }
+  });
+  const page = new Page();
+  let closed = 0;
+  const messages = [];
+  page.getUIContext = () => ({
+    getPromptAction: () => ({ showToast: ({ message }) => messages.push(message) }),
+    getHostContext: () => ({})
+  });
+  page.onClose = () => { closed++; };
+  page.store = { items: [{ id: 'p1' }], importLocal: async () => undefined };
+  page.aboutToAppear();
+  await page.paste(1);
+  assert.deepEqual(messages, ['app.string.profile_import_clipboard_denied']);
+  assert.equal(finishPaste, undefined);
+  const pasting = page.paste(0);
+  page.setSource('https://typed.invalid/config');
+  finishPaste({ getPrimaryText: () => 'https://old.invalid/config' });
+  await pasting;
+  assert.equal(page.source, 'https://typed.invalid/config');
+  page.ageSecretKey = 'fixture-identity';
+  await page.run('scan');
+  assert.equal(page.source, scanned);
+  assert.equal(page.ageSecretKey, '');
+  await page.run('file');
+  assert.equal(closed, 0);
+  assert.equal(page.source, scanned);
+  page.store.importLocal = async () => { page.store.items.push({ id: 'p2' }); };
+  await page.run('file');
+  assert.equal(closed, 1);
+  page.aboutToDisappear();
 });
 
 test('编辑保存失败在后台不提前消费，返回前台只提示一次并保留草稿', async () => {

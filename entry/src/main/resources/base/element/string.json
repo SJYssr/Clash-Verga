@@ -817,6 +817,102 @@
       "value": "Replace file"
     },
     {
+      "name": "sub_back",
+      "value": "Back"
+    },
+    {
+      "name": "sub_heading_current",
+      "value": "In use"
+    },
+    {
+      "name": "sub_heading_other",
+      "value": "Other profiles"
+    },
+    {
+      "name": "sub_quick",
+      "value": "Quick import"
+    },
+    {
+      "name": "sub_scan",
+      "value": "Scan"
+    },
+    {
+      "name": "sub_remote",
+      "value": "Remote subscription"
+    },
+    {
+      "name": "sub_local",
+      "value": "Local file"
+    },
+    {
+      "name": "sub_active_badge",
+      "value": "In use"
+    },
+    {
+      "name": "sub_counts",
+      "value": "%1$d nodes  ·  %2$d groups"
+    },
+    {
+      "name": "sub_source_count",
+      "value": "%1$s  ·  %2$d nodes"
+    },
+    {
+      "name": "sub_used",
+      "value": "Used %s"
+    },
+    {
+      "name": "sub_updated",
+      "value": "Updated %s"
+    },
+    {
+      "name": "profile_import_optional_name",
+      "value": "Optional, defaults to subscription name"
+    },
+    {
+      "name": "profile_import_other_methods",
+      "value": "Other methods"
+    },
+    {
+      "name": "profile_import_scan_code",
+      "value": "Scan QR code"
+    },
+    {
+      "name": "profile_import_from_file",
+      "value": "Import from file"
+    },
+    {
+      "name": "profile_import_clipboard_empty",
+      "value": "The clipboard is empty"
+    },
+    {
+      "name": "profile_import_clipboard_denied",
+      "value": "Cannot read the clipboard. Touch and hold the input field to paste."
+    },
+    {
+      "name": "profile_overview_title",
+      "value": "Subscription details"
+    },
+    {
+      "name": "profile_overview_use",
+      "value": "Use this profile"
+    },
+    {
+      "name": "profile_overview_update",
+      "value": "Update subscription"
+    },
+    {
+      "name": "profile_overview_hidden",
+      "value": "Hidden"
+    },
+    {
+      "name": "profile_overview_delete",
+      "value": "Delete subscription"
+    },
+    {
+      "name": "profile_overview_delete_local",
+      "value": "Delete profile"
+    },
+    {
       "name": "profile_source_local",
       "value": "Local"
     },

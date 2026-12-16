@@ -797,6 +797,102 @@
       "value": "替换文件"
     },
     {
+      "name": "sub_back",
+      "value": "返回"
+    },
+    {
+      "name": "sub_heading_current",
+      "value": "正在使用"
+    },
+    {
+      "name": "sub_heading_other",
+      "value": "其他配置"
+    },
+    {
+      "name": "sub_quick",
+      "value": "快速导入"
+    },
+    {
+      "name": "sub_scan",
+      "value": "扫一扫"
+    },
+    {
+      "name": "sub_remote",
+      "value": "远程订阅"
+    },
+    {
+      "name": "sub_local",
+      "value": "本地文件"
+    },
+    {
+      "name": "sub_active_badge",
+      "value": "使用中"
+    },
+    {
+      "name": "sub_counts",
+      "value": "%1$d 个节点  ·  %2$d 个策略组"
+    },
+    {
+      "name": "sub_source_count",
+      "value": "%1$s  ·  %2$d 个节点"
+    },
+    {
+      "name": "sub_used",
+      "value": "已用 %s"
+    },
+    {
+      "name": "sub_updated",
+      "value": "%s更新"
+    },
+    {
+      "name": "profile_import_optional_name",
+      "value": "选填，默认使用订阅名称"
+    },
+    {
+      "name": "profile_import_other_methods",
+      "value": "其他方式"
+    },
+    {
+      "name": "profile_import_scan_code",
+      "value": "扫描二维码"
+    },
+    {
+      "name": "profile_import_from_file",
+      "value": "从文件导入"
+    },
+    {
+      "name": "profile_import_clipboard_empty",
+      "value": "剪贴板中没有文本"
+    },
+    {
+      "name": "profile_import_clipboard_denied",
+      "value": "无法读取剪贴板，请长按输入框粘贴"
+    },
+    {
+      "name": "profile_overview_title",
+      "value": "订阅详情"
+    },
+    {
+      "name": "profile_overview_use",
+      "value": "使用此配置"
+    },
+    {
+      "name": "profile_overview_update",
+      "value": "更新订阅"
+    },
+    {
+      "name": "profile_overview_hidden",
+      "value": "已隐藏"
+    },
+    {
+      "name": "profile_overview_delete",
+      "value": "删除订阅"
+    },
+    {
+      "name": "profile_overview_delete_local",
+      "value": "删除配置"
+    },
+    {
       "name": "profile_source_local",
       "value": "本地"
     },
