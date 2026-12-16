@@ -8111,6 +8111,26 @@
     {
       "name": "account_login_later",
       "value": "Not Now"
+    },
+    {
+      "name": "permission_camera_reason",
+      "value": "Used to scan QR codes to import subscription profiles"
+    },
+    {
+      "name": "profile_qr_camera_permission_error",
+      "value": "Camera permission is required to scan QR codes."
+    },
+    {
+      "name": "account_action_camera_permission",
+      "value": "Camera Permission"
+    },
+    {
+      "name": "account_action_camera_permission_desc",
+      "value": "Open official system camera permission card for QR scanning"
+    },
+    {
+      "name": "account_camera_permission_granted",
+      "value": "Camera permission is already enabled"
     }
   ]
 }

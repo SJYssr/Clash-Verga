@@ -2688,3 +2688,74 @@ test('analyzeText 统计顶层规则数与 proxy/rule providers 数量', () => {
   assert.equal(summary.ruleProviders, 2);
   assert.equal(summary.proxyProviders, 1);
 });
+
+test('scanProfileQr 在未授权相机权限时先按需申请权限，允许后才拉起扫码且拒绝时返回权限错误', async () => {
+  const manifest = ts.parseConfigFileTextToJson('module.json5',
+    fs.readFileSync(path.resolve(etsDir, '../module.json5'), 'utf8')).config;
+  const cameraPerm = (manifest.module.requestPermissions ?? []).find(item => item.name === 'ohos.permission.CAMERA');
+  assert.ok(cameraPerm, 'module.json5 必须声明 ohos.permission.CAMERA');
+  assert.equal(cameraPerm.reason, '$string:permission_camera_reason');
+  assert.deepEqual(cameraPerm.usedScene, { abilities: ['EntryAbility'], when: 'inuse' });
+
+  const { ProfileError, errorString } = load(path.join(etsDir, 'shared/profiles/Errors.ets'));
+  const { describeError } = load(path.join(featureDir, 'ProfileErrors.ets'));
+  assert.equal(errorString(new ProfileError('qr_camera_permission')), 'qr_camera_permission');
+  assert.equal(describeError('qr_camera_permission'), 'app.string.profile_qr_camera_permission_error');
+
+  function loadScanner(options) {
+    const events = [];
+    const scannerSource = fs.readFileSync(path.join(etsDir, 'client/ProfileQrScanner.ets'), 'utf8')
+      .replace(/\bimport\s+lazy\s+\{/g, 'import {');
+    const compiled = ts.transpileModule(scannerSource, {
+      fileName: 'ProfileQrScanner.ets',
+      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
+    }).outputText;
+    const mod = { exports: {} };
+    const bindings = {
+      '@kit.AbilityKit': {},
+      '@kit.BasicServicesKit': {},
+      '@kit.MediaLibraryKit': {},
+      '@kit.ScanKit': {
+        detectBarcode: {},
+        scanCore: { ScanType: { QR_CODE: 11 }, isDefaultScanSupported: () => true },
+        scanBarcode: {
+          async startScanForResult() {
+            events.push('scan');
+            return { originalValue: 'https://sub.example.com/clash.yaml' };
+          }
+        }
+      },
+      '../shared/profiles/Download': load(path.join(etsDir, 'shared/profiles/Download.ets')),
+      '../shared/profiles/Errors': load(path.join(etsDir, 'shared/profiles/Errors.ets')),
+      '../shared/profiles/InstallConfig': load(path.join(etsDir, 'shared/profiles/InstallConfig.ets')),
+      '../shared/profiles/ShareProfile': load(path.join(etsDir, 'shared/profiles/ShareProfile.ets')),
+      './CameraPermission': {
+        async requestCameraPermission(_ctx, openSettingsOnDenied) {
+          events.push(`perm:${openSettingsOnDenied}`);
+          return options.granted;
+        }
+      }
+    };
+    vm.runInNewContext(compiled, {
+      Promise, Error,
+      canIUse: () => true,
+      require(name) {
+        if (name in bindings) return bindings[name];
+        assert.fail(`unexpected module ${name}`);
+      },
+      module: mod, exports: mod.exports
+    });
+    return { scanProfileQr: mod.exports.scanProfileQr, events };
+  }
+
+  // 首次启动未授权，在调用摄像头扫码时按需申请并放行。
+  const allowed = loadScanner({ granted: true });
+  const url = await allowed.scanProfileQr({});
+  assert.equal(url, 'https://sub.example.com/clash.yaml');
+  assert.deepEqual(allowed.events, ['perm:true', 'scan']);
+
+  // 用户拒绝相机权限时不得拉起系统扫码界面，抛出 qr_camera_permission。
+  const denied = loadScanner({ granted: false });
+  await assert.rejects(() => denied.scanProfileQr({}), /qr_camera_permission/);
+  assert.deepEqual(denied.events, ['perm:true']);
+});

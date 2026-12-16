@@ -14,6 +14,7 @@ import {
 import { BackupPlan, BackupSettings } from '../shared/backup/BackupModel';
 import { backgroundKeep } from './BackgroundKeep';
 import { BackupControl, readBackupSettings, restoreBackup } from './BackupService';
+import { checkCameraPermission, requestCameraPermission as requestSystemCameraPermission } from './CameraPermission';
 import { cloudBackupState } from './CloudBackup';
 
 const DOMAIN = 0xD000;
@@ -119,6 +120,7 @@ export class HuaweiAccountState {
   @Trace loggingIn: boolean = false;
   @Trace loginError: string = '';
   @Trace notificationGranted: boolean = false;
+  @Trace cameraGranted: boolean = false;
   private context?: common.UIAbilityContext;
   private prefs?: preferences.Preferences;
   private syncTimer: number = -1;
@@ -178,9 +180,21 @@ export class HuaweiAccountState {
     await this.persistOnboardingDone(context);
   }
 
-  /** 刷新通知权限真实状态并与后台保活模块保持同步。 */
+  /** 刷新通知与相机权限真实状态并与后台保活模块保持同步。 */
   async refreshPermissions(): Promise<void> {
     this.notificationGranted = await backgroundKeep.refreshNotificationStatus();
+    this.cameraGranted = await checkCameraPermission();
+  }
+
+  /**
+   * 申请系统相机权限：优先拉起系统官方授权弹窗；若此前已拒绝导致系统不再弹窗且允许二次引导，
+   * 改为打开官方相机权限设置卡片，并同步更新 cameraGranted 状态。
+   */
+  async requestCameraPermission(context: common.UIAbilityContext,
+    openSettingsOnDenied: boolean = true): Promise<boolean> {
+    const allowed = await requestSystemCameraPermission(context, openSettingsOnDenied);
+    this.cameraGranted = allowed;
+    return allowed;
   }
 
   /**

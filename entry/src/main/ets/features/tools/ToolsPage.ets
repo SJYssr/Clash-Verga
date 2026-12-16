@@ -241,6 +241,18 @@ export struct ToolsPage {
       });
       return;
     }
+    if (key === 'camera_permission') {
+      this.dismissAccountSheet((): void => {
+        const alreadyGranted = this.account.cameraGranted;
+        // 直接拉起系统官方相机权限申请弹窗或二次授权卡片；已授权时提示当前已开启。
+        this.account.requestCameraPermission(context, true).then((allowed: boolean): void => {
+          if (allowed && alreadyGranted) {
+            this.toast($r('app.string.account_camera_permission_granted'));
+          }
+        }).catch((): void => {});
+      });
+      return;
+    }
     if (key === 'revoke') {
       this.accountActionBusy = true;
       this.account.revokeAuthorization(context).then((): void => {
@@ -288,6 +300,12 @@ export struct ToolsPage {
         title: $r('app.string.account_action_permissions'),
         subtitle: $r('app.string.account_action_permissions_desc'),
         icon: $r('sys.symbol.checkmark_shield_fill')
+      },
+      {
+        key: 'camera_permission',
+        title: $r('app.string.account_action_camera_permission'),
+        subtitle: $r('app.string.account_action_camera_permission_desc'),
+        icon: $r('sys.symbol.camera_fill')
       },
       {
         key: 'backup',

@@ -6,6 +6,7 @@ import { validSubscriptionUrl } from '../shared/profiles/Download';
 import { ProfileError } from '../shared/profiles/Errors';
 import { installConfigSource } from '../shared/profiles/InstallConfig';
 import { isProxyShareLink } from '../shared/profiles/ShareProfile';
+import { requestCameraPermission } from './CameraPermission';
 
 export function qrScanSupported(): boolean {
   return canIUse('SystemCapability.Multimedia.Scan.ScanBarcode');
@@ -23,6 +24,9 @@ function sourceFromResults(results: scanBarcode.ScanResult[]): string {
 
 export async function scanProfileQr(context: common.UIAbilityContext): Promise<string | undefined> {
   if (!qrScanSupported()) { throw new ProfileError('qr_camera'); }
+  // 首次启动未授权或未触发申请时，在拉起摄像头扫码前按需申请官方相机权限（若此前已拒绝则引导二次授权卡片）。
+  const granted = await requestCameraPermission(context, true);
+  if (!granted) { throw new ProfileError('qr_camera_permission'); }
   let result: scanBarcode.ScanResult;
   try {
     if (!scanCore.isDefaultScanSupported()) { throw new Error('unsupported'); }

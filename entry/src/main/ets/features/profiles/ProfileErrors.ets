@@ -34,6 +34,7 @@ export function describeError(error: string): ResourceStr {
     case 'local_proxy_core_unavailable': return $r('app.string.local_proxy_core_unavailable');
     case 'qr_invalid': return $r('app.string.profile_err_import_link');
     case 'qr_camera': return $r('app.string.profile_qr_camera_error');
+    case 'qr_camera_permission': return $r('app.string.profile_qr_camera_permission_error');
     case 'qr_photo': return $r('app.string.profile_qr_photo_error');
     case 'age_required': return $r('app.string.profile_age_required');
     case 'age_decrypt': return $r('app.string.profile_age_decrypt');

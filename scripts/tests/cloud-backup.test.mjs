@@ -509,6 +509,12 @@ function loadHuaweiAccount(options = {}) {
     JSON, Object, String, Number, Error, module: accountModelMod, exports: accountModelMod.exports
   });
 
+  const cameraPermFile = new URL('../../entry/src/main/ets/client/CameraPermission.ets', import.meta.url);
+  const cameraPermCode = ts.transpileModule(readFileSync(cameraPermFile, 'utf8'), {
+    fileName: 'CameraPermission.ets',
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
+  }).outputText;
+
   const file = new URL('../../entry/src/main/ets/client/HuaweiAccount.ets', import.meta.url);
   const source = readFileSync(file, 'utf8')
     .replace(/^\s*@ObservedV2\s*$/gm, '')
@@ -529,6 +535,12 @@ function loadHuaweiAccount(options = {}) {
     notificationEnabled: options.notificationEnabled ?? false,
     notificationRequests: 0,
     notificationSettingsOpened: 0,
+    cameraGranted: options.cameraGranted ?? false,
+    cameraRequests: 0,
+    cameraDialogShown: options.cameraDialogShown ?? true,
+    cameraGrantOnRequest: options.cameraGrantOnRequest ?? false,
+    cameraSettingRequests: 0,
+    cameraGrantOnSetting: options.cameraGrantOnSetting ?? false,
     cloud: {
       busy: false,
       archiveExists: options.archiveExists ?? false,
@@ -583,9 +595,56 @@ function loadHuaweiAccount(options = {}) {
     }
   }
 
+  const abilityKit = {
+    bundleManager: {
+      BundleFlag: { GET_BUNDLE_INFO_WITH_APPLICATION: 1 },
+      async getBundleInfoForSelf() { return { appInfo: { accessTokenId: 1001 } }; }
+    },
+    abilityAccessCtrl: {
+      GrantStatus: { PERMISSION_DENIED: -1, PERMISSION_GRANTED: 0 },
+      createAtManager() {
+        return {
+          async checkAccessToken(_tokenId, permission) {
+            assert.equal(permission, 'ohos.permission.CAMERA');
+            return env.cameraGranted ? 0 : -1;
+          },
+          async requestPermissionsFromUser(_ctx, list) {
+            assert.deepEqual([...list], ['ohos.permission.CAMERA']);
+            env.cameraRequests++;
+            if (env.cameraGrantOnRequest) {
+              env.cameraGranted = true;
+              return { permissions: [...list], authResults: [0], dialogShownResults: [true] };
+            }
+            return { permissions: [...list], authResults: [-1], dialogShownResults: [env.cameraDialogShown] };
+          },
+          async requestPermissionOnSetting(_ctx, list) {
+            assert.deepEqual([...list], ['ohos.permission.CAMERA']);
+            env.cameraSettingRequests++;
+            if (env.cameraGrantOnSetting) {
+              env.cameraGranted = true;
+              return [0];
+            }
+            return [-1];
+          }
+        };
+      }
+    }
+  };
+  const cameraPermMod = { exports: {} };
+  vm.runInNewContext(cameraPermCode, {
+    Promise, Error, Number,
+    require(name) {
+      if (name === '@kit.AbilityKit') return abilityKit;
+      if (name === '@kit.BasicServicesKit') return {};
+      if (name === '@kit.PerformanceAnalysisKit') return { hilog: { info() {}, warn() {}, error() {} } };
+      assert.fail(`unexpected CameraPermission module ${name}`);
+    },
+    module: cameraPermMod, exports: cameraPermMod.exports
+  });
+
   const mod = { exports: {} };
   const bindings = {
-    '@kit.AbilityKit': {},
+    '@kit.AbilityKit': abilityKit,
     '@kit.AccountKit': { authentication: { HuaweiIDProvider, AuthenticationController }, loginComponentManager: {} },
     '@kit.ArkData': { preferences: { async getPreferences() { return prefs; } } },
     '@kit.ArkTS': { util: { generateRandomUUID: () => 'uuid-fixed-state' } },
@@ -626,6 +685,7 @@ function loadHuaweiAccount(options = {}) {
         return { plan: { changes: true, settings: true }, canceled: false, pendingApply: false };
       }
     },
+    './CameraPermission': cameraPermMod.exports,
     './CloudBackup': { cloudBackupState: env.cloud }
   };
 
@@ -686,4 +746,29 @@ test('HuaweiAccount 在 profile scope 不可用时自动降级基础登录，且
   assert.equal(granted, false);
   assert.equal(env.notificationRequests, 1);
   assert.equal(env.notificationSettingsOpened, 1);
+});
+
+test('HuaweiAccount 相机权限首次申请拒绝不强弹设置，再次触发且系统不再弹窗时拉起二次授权卡片', async () => {
+  // 首次启动场景（openSettingsOnDenied = false）：拒绝后不强行打开设置卡片。
+  const first = loadHuaweiAccount({ cameraDialogShown: true, cameraGrantOnRequest: false });
+  assert.equal(await first.account.requestCameraPermission(first.context, false), false);
+  assert.equal(first.account.cameraGranted, false);
+  assert.equal(first.env.cameraRequests, 1);
+  assert.equal(first.env.cameraSettingRequests, 0);
+
+  // 此前已拒绝（dialogShownResults = [false]）后，用户主动再次请求权限时拉起官方二次授权设置卡片。
+  const retry = loadHuaweiAccount({
+    cameraDialogShown: false,
+    cameraGrantOnRequest: false,
+    cameraGrantOnSetting: true
+  });
+  assert.equal(await retry.account.requestCameraPermission(retry.context, true), true);
+  assert.equal(retry.account.cameraGranted, true);
+  assert.equal(retry.env.cameraRequests, 1);
+  assert.equal(retry.env.cameraSettingRequests, 1);
+
+  // 已授权后再次调用直接返回 true，不重复弹窗。
+  assert.equal(await retry.account.requestCameraPermission(retry.context, true), true);
+  assert.equal(retry.env.cameraRequests, 1);
+  assert.equal(retry.env.cameraSettingRequests, 1);
 });

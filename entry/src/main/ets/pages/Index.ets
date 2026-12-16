@@ -170,6 +170,7 @@ struct Index {
   @Local private loginPanelOpen: boolean = false;
   private firstLaunchHandled: boolean = false;
   private firstLaunchPermTimer: number = -1;
+  private firstLaunchWaitResolve?: () => void;
   private pendingOrigin: RootExpandOrigin | undefined = undefined;
   private activeRootOrigin: ActiveRootOrigin | undefined = undefined;
   private popTransitionArmed: boolean = false;
@@ -207,7 +208,7 @@ struct Index {
     }).catch((): void => {});
     this.conn.setDiagnosticsReceiverMounted(true);
     this.syncProfiles();
-    // 加载账号与云备份状态；首次启动依次拉起 Account Kit 官方登录卡片弹窗与系统通知权限申请弹窗。
+    // 加载账号与云备份状态；首次启动依次拉起 Account Kit 官方登录卡片弹窗与系统通知、相机权限申请弹窗。
     this.cloud.refresh(this.context).catch((): void => {});
     this.account.load(this.context).then((): void => {
       if (!this.account.onboardingDone && !this.installShown) {
@@ -310,9 +311,26 @@ struct Index {
       clearTimeout(this.firstLaunchPermTimer);
       this.firstLaunchPermTimer = -1;
     }
+    const resolve = this.firstLaunchWaitResolve;
+    this.firstLaunchWaitResolve = undefined;
+    if (resolve !== undefined) {
+      resolve();
+    }
   }
 
-  /** 首次启动官方流程：先展示 Account Kit 官方 LoginPanel 卡片弹窗，再拉起系统权限申请弹窗。 */
+  private waitFirstLaunchStep(delayMs: number): Promise<void> {
+    this.cancelFirstLaunchPermTimer();
+    return new Promise<void>((resolve: () => void): void => {
+      this.firstLaunchWaitResolve = resolve;
+      this.firstLaunchPermTimer = setTimeout((): void => {
+        this.firstLaunchPermTimer = -1;
+        this.firstLaunchWaitResolve = undefined;
+        resolve();
+      }, delayMs);
+    });
+  }
+
+  /** 首次启动官方流程：先展示 Account Kit 官方 LoginPanel 卡片弹窗，再依次拉起系统通知与相机权限申请弹窗。 */
   private startFirstLaunchOfficialFlow(): void {
     if (this.account.onboardingDone || this.firstLaunchHandled) {
       return;
@@ -327,7 +345,7 @@ struct Index {
     });
   }
 
-  /** 等登录/授权半模态退场且窗口焦点稳定后，再拉起系统官方通知权限申请弹窗，避免双弹窗焦点冲突导致闪退。 */
+  /** 等登录/授权半模态退场且窗口焦点稳定后，再依次拉起系统官方通知与相机权限弹窗，避免双弹窗焦点冲突导致闪退。 */
   private scheduleFirstLaunchPermission(): void {
     if (this.firstLaunchHandled) {
       return;
@@ -340,12 +358,25 @@ struct Index {
         this.account.completeOnboarding(this.context).catch((): void => {});
         return;
       }
-      this.account.requestNotificationPermission(this.context, false)
-        .catch((): boolean => false)
-        .finally((): void => {
-          this.account.completeOnboarding(this.context).catch((): void => {});
-        });
+      this.runFirstLaunchPermissions().catch((): void => {});
     }, 350);
+  }
+
+  private async runFirstLaunchPermissions(): Promise<void> {
+    try {
+      await this.account.requestNotificationPermission(this.context, false).catch((): boolean => false);
+      if (!this.foreground) {
+        return;
+      }
+      // 等待通知系统弹窗退场且窗口重新获焦，再拉起相机权限官方弹窗，避免焦点交错触发 12100009。
+      await this.waitFirstLaunchStep(250);
+      if (!this.foreground) {
+        return;
+      }
+      await this.account.requestCameraPermission(this.context, false).catch((): boolean => false);
+    } finally {
+      this.account.completeOnboarding(this.context).catch((): void => {});
+    }
   }
 
   private handleLoginPanelCredential(credential: loginComponentManager.HuaweiIDCredential): void {

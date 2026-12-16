@@ -8091,6 +8091,26 @@
     {
       "name": "account_login_later",
       "value": "暂不登录"
+    },
+    {
+      "name": "permission_camera_reason",
+      "value": "用于扫描二维码导入订阅配置"
+    },
+    {
+      "name": "profile_qr_camera_permission_error",
+      "value": "未授予相机权限，无法打开摄像头扫码。"
+    },
+    {
+      "name": "account_action_camera_permission",
+      "value": "相机权限设置"
+    },
+    {
+      "name": "account_action_camera_permission_desc",
+      "value": "打开系统官方相机权限授权卡片，用于扫码导入订阅"
+    },
+    {
+      "name": "account_camera_permission_granted",
+      "value": "相机权限已开启"
     }
   ]
 }
