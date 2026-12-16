@@ -1,13 +1,11 @@
+import { curves } from '@kit.ArkUI';
 import { MaskPower } from './DashboardHeroColors';
 import { OrbitClock, OrbitTrack, ORBIT_CAMERA, VIOLET_ORBIT, ROSE_ORBIT, orbitAngle } from './DashboardOrbit';
 
 export const DASHBOARD_ORBIT_SIZE = 222;
 const ORBIT_FRAME_RATE: ExpectedFrameRateRange = { min: 0, max: 30, expected: 30 };
-const CORE_IMAGES: Record<string, Resource> = {
-  'off': $r('app.media.verga_orbit_off_core'),
-  'busy': $r('app.media.verga_orbit_busy_core'),
-  'on': $r('app.media.verga_orbit_on_core')
-};
+const REVEAL_CURVE = curves.cubicBezierCurve(0.32, 0.08, 0.16, 1);
+const RELEASE_CURVE = curves.springMotion(0.38, 0.73);
 
 // 失败时的晃动：每帧 [位移, 时长]，对应设计稿 550ms 的关键帧。
 const SHAKE_FRAMES: number[][] = [[-7, 83], [6, 83], [-4, 83], [3, 83], [-1, 83], [0, 135]];
@@ -27,6 +25,7 @@ export struct DashboardMask {
   @Local private shift: number = 0;
   @Local private rimAlert: boolean = false;
   @Local private mounted: boolean = false;
+  @Local private pressed: boolean = false;
   @Local private elapsed: number = 0;
   @Local private glide: number = 0;
   private readonly clock: OrbitClock = new OrbitClock();
@@ -48,7 +47,7 @@ export struct DashboardMask {
   onPowerChange(): void {
     // 连接时先快后慢，断开时顺势滑行一小段。只在启停边沿追加行程，连接成功不重复加速。
     if (this.mounted && this.motionEnabled) {
-      this.glide += this.powered ? 720 : 180;
+      this.glide += this.powered ? 380 : 230;
     }
     if (this.powered) {
       this.clearRimTimer();
@@ -110,12 +109,17 @@ export struct DashboardMask {
 
   private glideMotion(): AnimateParam {
     if (!this.motionEnabled) { return { duration: 0 }; }
-    return { duration: this.powered ? 730 : 350, curve: Curve.EaseOut };
+    return this.powered ? { duration: 660, curve: REVEAL_CURVE } : { duration: 430, curve: Curve.EaseOut };
   }
 
-  private fade(): TransitionEffect {
-    return this.motionEnabled ?
-      TransitionEffect.OPACITY.animation({ duration: 240, curve: Curve.EaseOut }) : TransitionEffect.IDENTITY;
+  @Monitor('motionEnabled', 'interactive')
+  resetTouch(): void {
+    if (!this.motionEnabled || !this.interactive) { this.pressed = false; }
+  }
+
+  private pressMotion(): AnimateParam {
+    if (!this.motionEnabled) { return { duration: 0 }; }
+    return this.pressed ? { duration: 88, curve: Curve.EaseOut } : { curve: RELEASE_CURVE };
   }
 
   @Builder
@@ -134,20 +138,15 @@ export struct DashboardMask {
   Orbit(track: OrbitTrack, pearl: Resource, tail: Resource, beadSize: number) {
     Stack() {
       Stack() {
-        Image($r('app.media.verga_orbit_track'))
-          .width((track.radius * 2 + 4) * this.unit)
-          .height((track.radius * 2 + 4) * this.unit)
-          .opacity(this.power === 'off' ? 0.46 : 1)
-          .animation({ duration: this.motionEnabled ? 360 : 0, curve: Curve.EaseOut })
         Stack() {
           Stack() {
-            // 尾光只占圆轨右上方的四分之一，和光珠共享旋转中心。
+            // 尾光与光珠共用旋转中心，启停时只改变亮度，不改变两者的相对位置。
             Image(tail)
               .width(track.radius * 1.2 * this.unit)
               .height(track.radius * 1.2 * this.unit)
               .translate({ x: track.radius * 0.5 * this.unit, y: -track.radius * 0.5 * this.unit })
               .opacity(this.spinning ? 1 : 0)
-              .animation({ duration: this.motionEnabled ? 420 : 0, curve: Curve.EaseOut })
+              .animation({ duration: this.motionEnabled ? (this.powered ? 460 : 520) : 0, curve: Curve.EaseInOut })
             // 反向抵消自转，校正投影缩短，让珠体保持圆形，高光固定在同一侧。
             Stack() {
               Image(pearl)
@@ -184,24 +183,52 @@ export struct DashboardMask {
     .accessibilityLevel('no-hide-descendants')
   }
 
+  @Builder
+  Medallion() {
+    Stack() {
+      // 底色始终不透明，整块遮光层沿斜向平移。连接中与已连接只换底色，快速反向时沿原进度收回。
+      this.Layer($r('app.media.verga_orbit_on_core'), 194, 0, 10)
+      Image($r('app.media.verga_orbit_busy_core'))
+        .width(194 * this.unit)
+        .height(194 * this.unit)
+        .translate({ y: 10 * this.unit })
+        .opacity(this.power === 'busy' ? 1 : 0)
+        .animation({ duration: this.motionEnabled ? 300 : 0, curve: Curve.EaseOut })
+      Stack() {
+        // 242vp 中前 152vp 完全覆盖圆盘，余下 90vp 柔化扫过图标的光线。
+        Image($r('app.media.verga_orbit_veil'))
+          .width(154 * this.unit)
+          .height(242 * this.unit)
+          .translate({ y: (this.powered ? -197 : 45) * this.unit })
+          .animation({ duration: this.motionEnabled ? (this.powered ? 640 : 540) : 0, curve: REVEAL_CURVE })
+      }
+      .width(150 * this.unit)
+      .height(150 * this.unit)
+      .borderRadius(75 * this.unit)
+      .clip(true)
+      .rotate({ angle: -28 })
+      this.Layer($r('app.media.verga_orbit_core_ring'), 150)
+      this.Layer($r('app.media.verga_orbit_cat'), 160)
+      this.Layer($r('app.media.verga_orbit_highlight'), 148)
+    }
+    .width(this.maskWidth)
+    .height(this.maskWidth)
+    .scale(this.pressed ? { x: 0.95, y: 0.95 } : { x: 1, y: 1 })
+    .animation(this.pressMotion())
+    .hitTestBehavior(HitTestMode.None)
+    .accessibilityLevel('no-hide-descendants')
+  }
+
   build() {
     Stack() {
       Image($r('app.media.verga_orbit_glow'))
         .width(this.maskWidth)
         .height(this.maskWidth)
-        .opacity(this.power === 'off' ? 0.18 : 1)
-        .animation({ duration: this.motionEnabled ? 520 : 0, curve: Curve.EaseOut })
+        .opacity(this.powered ? 1 : 0.1)
+        .scale(this.powered ? { x: 1.04, y: 1.04 } : { x: 0.78, y: 0.78 })
+        .animation({ duration: this.motionEnabled ? 610 : 0, curve: REVEAL_CURVE })
         .hitTestBehavior(HitTestMode.None)
-      ForEach([this.power], (state: MaskPower): void => {
-        // 导出图含有不对称阴影，实际圆心比图片中心高 10vp。
-        Stack() {
-          this.Layer(CORE_IMAGES[state], 194, 0, 10)
-        }
-        .transition(this.fade())
-      }, (state: MaskPower): string => state)
-      this.Layer($r('app.media.verga_orbit_core_ring'), 150)
-      this.Layer($r('app.media.verga_orbit_cat'), 160)
-      this.Layer($r('app.media.verga_orbit_highlight'), 148)
+      this.Medallion()
       this.Orbit(ROSE_ORBIT, $r('app.media.verga_orbit_rose'), $r('app.media.verga_orbit_rose_tail'), 28)
       this.Orbit(VIOLET_ORBIT, $r('app.media.verga_orbit_violet'), $r('app.media.verga_orbit_violet_tail'), 38)
       if (this.rimAlert) {
@@ -215,7 +242,13 @@ export struct DashboardMask {
     .width(this.maskWidth)
     .height(this.maskWidth)
     .translate({ x: this.shift })
-    .clickEffect(this.interactive && this.motionEnabled ? { level: ClickEffectLevel.LIGHT, scale: 0.97 } : null)
+    .onTouch((event: TouchEvent): void => {
+      if (event.type === TouchType.Down) {
+        this.pressed = this.interactive && this.motionEnabled;
+      } else if (event.type === TouchType.Up || event.type === TouchType.Cancel) {
+        this.pressed = false;
+      }
+    })
     .accessibilityGroup(true)
     .accessibilityText(this.label)
     .onClick((): void => { if (this.interactive) { this.onToggle(); } })

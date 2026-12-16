@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="154" height="242" viewBox="0 0 154 242">
+  <defs>
+    <linearGradient id="frost" x1="0" y1="0" x2="0" y2="242" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#C7CBE2"/>
+      <stop offset=".31" stop-color="#ADB1CD"/>
+      <stop offset=".624" stop-color="#9398BB"/>
+      <stop offset=".67" stop-color="#A2A3CD" stop-opacity=".95"/>
+      <stop offset=".742" stop-color="#C7B9F0" stop-opacity=".73"/>
+      <stop offset=".80" stop-color="#F8ECFF" stop-opacity=".46"/>
+      <stop offset=".88" stop-color="#FFF3FA" stop-opacity=".16"/>
+      <stop offset="1" stop-color="#FFF4FF" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="154" height="242" fill="url(#frost)"/>
+</svg>

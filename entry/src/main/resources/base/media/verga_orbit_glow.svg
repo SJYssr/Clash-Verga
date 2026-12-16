@@ -6,12 +6,6 @@
       <stop offset=".76" stop-color="#9070FD" stop-opacity=".15"/>
       <stop offset="1" stop-color="#9970F8" stop-opacity="0"/>
     </radialGradient>
-    <linearGradient id="rim" x1=".12" y1=".1" x2=".65" y2="1">
-      <stop stop-color="white" stop-opacity=".88"/>
-      <stop offset=".4" stop-color="#FFF8FE" stop-opacity=".07"/>
-      <stop offset="1" stop-color="white" stop-opacity=".5"/>
-    </linearGradient>
   </defs>
   <circle cx="111" cy="111" r="111" fill="url(#air)"/>
-  <circle cx="111" cy="111" r="78" stroke="url(#rim)" fill="none" stroke-width=".75"/>
 </svg>

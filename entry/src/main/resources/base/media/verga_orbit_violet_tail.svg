@@ -1,18 +1,25 @@
-<svg width="120" height="120" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg">
+<svg width="120" height="120" viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
   <defs>
-    <linearGradient id="comet" x1="10" y1="10" x2="110" y2="110" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#BCA5FF" stop-opacity="0"/>
-      <stop offset=".34" stop-color="#B69AFB" stop-opacity=".25"/>
-      <stop offset=".71" stop-color="#9260FA" stop-opacity=".72"/>
-      <stop offset=".96" stop-color="#7341F8"/>
+    <linearGradient id="mist" x1="60" y1="23.4" x2="110" y2="110" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#B196FA" stop-opacity="0"/>
+      <stop offset=".22" stop-color="#A384F8" stop-opacity=".09"/>
+      <stop offset=".5" stop-color="#925BFA" stop-opacity=".42"/>
+      <stop offset=".82" stop-color="#8246F5" stop-opacity=".86"/>
+      <stop offset="1" stop-color="#8658FC"/>
     </linearGradient>
-    <linearGradient id="spark" x1="64" y1="24" x2="110" y2="110" gradientUnits="userSpaceOnUse">
-      <stop stop-color="white" stop-opacity="0"/>
-      <stop offset=".74" stop-color="white" stop-opacity=".38"/>
-      <stop offset="1" stop-color="white" stop-opacity=".76"/>
+    <linearGradient id="light" x1="60" y1="23.4" x2="110" y2="110" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#B196FA" stop-opacity="0"/>
+      <stop offset=".4" stop-color="#A384F8" stop-opacity=".16"/>
+      <stop offset=".65" stop-color="#8658FC" stop-opacity=".42"/>
+      <stop offset=".8" stop-color="#AD8AFF" stop-opacity=".62"/>
+      <stop offset=".91" stop-color="#C8ACFF" stop-opacity=".82"/>
+      <stop offset="1" stop-color="#E1D8FF"/>
     </linearGradient>
   </defs>
-  <path d="M10 10 C65 10 115 53 116 110 H104 C105 55 65 10 10 10Z" fill="url(#comet)" fill-opacity=".13"/>
-  <path d="M10 10 C65.23 10 111.7 54.7 111.7 110 H108.3 C108.3 54.9 65.23 10 10 10Z" fill="url(#comet)"/>
-  <path d="M60 23.4 A100 100 0 0 1 110 110" stroke="url(#spark)" stroke-width=".6"/>
+  <path d="M60 23.4 C92.36 38.81 115.67 71.24 118.5 110 H101.5 C104.33 77.31 89.52 43.71 60 23.4Z" fill="url(#mist)" fill-opacity=".045"/>
+  <path d="M60 23.4 C92.02 39.38 114.33 71.95 116.5 110 H103.5 C105.67 76.6 89.86 43.14 60 23.4Z" fill="url(#mist)" fill-opacity=".08"/>
+  <path d="M60 23.4 C91.72 39.92 113.1 72.61 114.65 110 H105.35 C106.9 75.93 90.17 42.6 60 23.4Z" fill="url(#mist)" fill-opacity=".14"/>
+  <path d="M60 23.4 C91.46 40.37 112.07 73.17 113.1 110 H106.9 C107.93 75.38 90.42 42.16 60 23.4Z" fill="url(#mist)" fill-opacity=".23"/>
+  <path d="M60 23.4 C91.27 40.68 111.33 73.56 112 110 H108 C108.67 74.99 90.61 41.84 60 23.4Z" fill="url(#mist)" fill-opacity=".35"/>
+  <path d="M60 23.4 C91.13 40.94 110.75 73.87 111.12 110 H108.88 C109.25 74.67 90.75 41.58 60 23.4Z" fill="url(#light)" fill-opacity=".57"/>
 </svg>
