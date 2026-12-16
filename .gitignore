@@ -23,6 +23,9 @@
 *.p7b
 *.csr
 
+# AGC 本地配置文件（含应用凭据，不入库）
+agconnect-services.json
+
 # Patched Go toolchain (scripts/core/build.sh)
 /.toolchain/
 
