@@ -111,6 +111,7 @@ export struct ToolsOverview {
       }
       .width('100%').height(100).alignItems(HorizontalAlign.Start).justifyContent(FlexAlign.SpaceBetween)
     }
+    .stateEffect(false).attributeModifier(this.ui.buttonLight('inline'))
     .layoutWeight(61).height(OVERVIEW_HEIGHT).padding({ left: 20, right: 18 })
     .backgroundColor(Color.Transparent).borderRadius(22).id(toolRowId(ToolRoute.TrafficStats))
     .clickEffect(this.reduceMotion ? null : { level: ClickEffectLevel.LIGHT, scale: 0.98 })
@@ -136,9 +137,9 @@ export struct ToolsOverview {
       }
       .width('100%').height(100).alignItems(HorizontalAlign.Start).justifyContent(FlexAlign.SpaceBetween)
     }
-    .layoutWeight(39).height(OVERVIEW_HEIGHT - 20).padding({ left: 13, right: 11 })
-    .backgroundColor(this.ui.isDark ? '#86232236' : '#BEFFFFFF').borderRadius(19)
-    .border({ width: 0.7, color: this.ui.isDark ? '#26FFFFFF' : '#D9FFFFFF' })
+    .stateEffect(false).attributeModifier(this.ui.buttonLight('inline'))
+    .layoutWeight(39).height(OVERVIEW_HEIGHT).padding({ left: 13, right: 11 })
+    .backgroundColor(Color.Transparent).borderRadius(22)
     .id(toolRowId(ToolRoute.Connections))
     .clickEffect(this.reduceMotion ? null : { level: ClickEffectLevel.LIGHT, scale: 0.97 })
     .onClick((): void => this.onOpen(ToolRoute.Connections))
@@ -161,6 +162,7 @@ export struct ToolsOverview {
       }
       .width('100%').justifyContent(FlexAlign.Center)
     }
+    .stateEffect(false).attributeModifier(this.ui.buttonLight('inline'))
     .layoutWeight(1).height(58).padding({ left: 4, right: 4 })
     .backgroundColor(Color.Transparent).id(toolRowId(entry.route))
     .clickEffect(this.reduceMotion ? null : { level: ClickEffectLevel.LIGHT, scale: 0.96 })
