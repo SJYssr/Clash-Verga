@@ -8033,10 +8033,6 @@
       "value": "已从华为云空间加载 %d 个订阅"
     },
     {
-      "name": "account_authorize_profile_short",
-      "value": "授权资料"
-    },
-    {
       "name": "account_profile_updated",
       "value": "已更新华为账号头像与昵称"
     },
@@ -8070,11 +8066,11 @@
     },
     {
       "name": "account_action_permissions",
-      "value": "授权与权限检查"
+      "value": "通知权限设置"
     },
     {
       "name": "account_action_permissions_desc",
-      "value": "查看并申请通知、云空间与 VPN 权限"
+      "value": "打开系统官方通知权限与实况窗授权卡片"
     },
     {
       "name": "account_action_backup_desc",
@@ -8089,116 +8085,8 @@
       "value": "退出登录并撤销本应用的 Account Kit 授权记录"
     },
     {
-      "name": "onboarding_welcome_title",
-      "value": "欢迎使用 Clash Verga"
-    },
-    {
-      "name": "onboarding_welcome_subtitle",
-      "value": "完成华为账号授权与基础权限配置，自动恢复云端订阅"
-    },
-    {
-      "name": "onboarding_account_title",
-      "value": "华为账号登录与授权"
-    },
-    {
-      "name": "onboarding_account_subtitle",
-      "value": "Account Kit 官方认证"
-    },
-    {
-      "name": "onboarding_badge_authorized",
-      "value": "已授权"
-    },
-    {
-      "name": "onboarding_badge_pending",
-      "value": "待登录"
-    },
-    {
-      "name": "onboarding_account_scope_profile",
-      "value": "通过系统官方授权页获取头像、昵称与账号标识"
-    },
-    {
-      "name": "onboarding_account_scope_cloud",
-      "value": "自动从华为云空间拉取并加载订阅、规则与偏好"
-    },
-    {
-      "name": "onboarding_syncing_profiles",
-      "value": "正在从华为云空间加载订阅…"
-    },
-    {
-      "name": "onboarding_synced_profiles",
-      "value": "已同步 · 已加载 %d 个订阅"
-    },
-    {
-      "name": "onboarding_synced_ready",
-      "value": "已登录 · 云同步已就绪"
-    },
-    {
-      "name": "onboarding_perm_title",
-      "value": "应用权限申请"
-    },
-    {
-      "name": "onboarding_perm_subtitle",
-      "value": "按需通过系统官方弹窗申请，拒绝不影响基本使用"
-    },
-    {
-      "name": "onboarding_perm_notify_title",
-      "value": "通知权限"
-    },
-    {
-      "name": "onboarding_perm_notify_desc",
-      "value": "用于后台保活长时任务与连接状态实况窗"
-    },
-    {
-      "name": "onboarding_perm_grant",
-      "value": "去授权"
-    },
-    {
-      "name": "onboarding_perm_granted",
-      "value": "已允许"
-    },
-    {
-      "name": "onboarding_perm_cloud_title",
-      "value": "华为云空间同步"
-    },
-    {
-      "name": "onboarding_perm_cloud_desc",
-      "value": "跨鸿蒙设备自动同步订阅、规则与偏好设置"
-    },
-    {
-      "name": "onboarding_perm_cloud_ready",
-      "value": "云空间同步已就绪，可随时恢复订阅"
-    },
-    {
-      "name": "onboarding_perm_cloud_off",
-      "value": "请前往华为云空间开启本应用的数据同步开关"
-    },
-    {
-      "name": "onboarding_perm_ready",
-      "value": "已就绪"
-    },
-    {
-      "name": "onboarding_perm_open_settings",
-      "value": "去设置"
-    },
-    {
-      "name": "onboarding_perm_vpn_title",
-      "value": "VPN 隧道权限"
-    },
-    {
-      "name": "onboarding_perm_vpn_desc",
-      "value": "首次点击连接时由系统弹出官方授权确认"
-    },
-    {
-      "name": "onboarding_perm_on_demand",
-      "value": "连接时申请"
-    },
-    {
-      "name": "onboarding_start_use",
-      "value": "开始使用"
-    },
-    {
-      "name": "onboarding_continue_later",
-      "value": "先进入应用"
+      "name": "account_login_later",
+      "value": "暂不登录"
     }
   ]
 }

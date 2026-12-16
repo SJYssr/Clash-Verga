@@ -8053,10 +8053,6 @@
       "value": "Synced %d profiles from Huawei Cloud"
     },
     {
-      "name": "account_authorize_profile_short",
-      "value": "Authorize"
-    },
-    {
       "name": "account_profile_updated",
       "value": "Profile avatar and nickname updated"
     },
@@ -8090,11 +8086,11 @@
     },
     {
       "name": "account_action_permissions",
-      "value": "Authorization & Permissions"
+      "value": "Notification Permission"
     },
     {
       "name": "account_action_permissions_desc",
-      "value": "Review notifications, Huawei Cloud, and VPN permissions"
+      "value": "Open official system notification permission settings"
     },
     {
       "name": "account_action_backup_desc",
@@ -8109,116 +8105,8 @@
       "value": "Sign out and revoke Account Kit consent for this app"
     },
     {
-      "name": "onboarding_welcome_title",
-      "value": "Welcome to Clash Verga"
-    },
-    {
-      "name": "onboarding_welcome_subtitle",
-      "value": "Sign in with HUAWEI ID and grant recommended permissions to sync subscriptions"
-    },
-    {
-      "name": "onboarding_account_title",
-      "value": "HUAWEI ID Authorization"
-    },
-    {
-      "name": "onboarding_account_subtitle",
-      "value": "Official Account Kit Sign-In"
-    },
-    {
-      "name": "onboarding_badge_authorized",
-      "value": "Authorized"
-    },
-    {
-      "name": "onboarding_badge_pending",
-      "value": "Not signed in"
-    },
-    {
-      "name": "onboarding_account_scope_profile",
-      "value": "Official consent for avatar, nickname, and HUAWEI ID"
-    },
-    {
-      "name": "onboarding_account_scope_cloud",
-      "value": "Automatically restore subscriptions, rules, and preferences from Cloud"
-    },
-    {
-      "name": "onboarding_syncing_profiles",
-      "value": "Loading subscriptions from Huawei Cloud…"
-    },
-    {
-      "name": "onboarding_synced_profiles",
-      "value": "Synced · %d profiles loaded"
-    },
-    {
-      "name": "onboarding_synced_ready",
-      "value": "Signed in · Cloud sync enabled"
-    },
-    {
-      "name": "onboarding_perm_title",
-      "value": "Permissions"
-    },
-    {
-      "name": "onboarding_perm_subtitle",
-      "value": "Requested through official system dialogs; optional to skip"
-    },
-    {
-      "name": "onboarding_perm_notify_title",
-      "value": "Notifications"
-    },
-    {
-      "name": "onboarding_perm_notify_desc",
-      "value": "Keep proxy running in background with live status view"
-    },
-    {
-      "name": "onboarding_perm_grant",
-      "value": "Allow"
-    },
-    {
-      "name": "onboarding_perm_granted",
-      "value": "Allowed"
-    },
-    {
-      "name": "onboarding_perm_cloud_title",
-      "value": "Huawei Cloud Space"
-    },
-    {
-      "name": "onboarding_perm_cloud_desc",
-      "value": "Sync encrypted backup archive across your HarmonyOS devices"
-    },
-    {
-      "name": "onboarding_perm_cloud_ready",
-      "value": "Cloud sync ready for subscriptions and settings"
-    },
-    {
-      "name": "onboarding_perm_cloud_off",
-      "value": "Turn on app sync in Huawei Cloud Space to enable backup"
-    },
-    {
-      "name": "onboarding_perm_ready",
-      "value": "Ready"
-    },
-    {
-      "name": "onboarding_perm_open_settings",
-      "value": "Settings"
-    },
-    {
-      "name": "onboarding_perm_vpn_title",
-      "value": "VPN Network Tunnel"
-    },
-    {
-      "name": "onboarding_perm_vpn_desc",
-      "value": "Requested by the system when you connect for the first time"
-    },
-    {
-      "name": "onboarding_perm_on_demand",
-      "value": "On connect"
-    },
-    {
-      "name": "onboarding_start_use",
-      "value": "Get Started"
-    },
-    {
-      "name": "onboarding_continue_later",
-      "value": "Continue for Now"
+      "name": "account_login_later",
+      "value": "Not Now"
     }
   ]
 }

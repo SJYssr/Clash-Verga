@@ -20,7 +20,7 @@ import { generalSettingsState } from '../client/GeneralSettings';
 import { traffic } from '../client/Traffic';
 import { accountLoginErrorLabel } from '../components/AccountLabels';
 import { AppearanceState, appAppearance } from '../components/AppearanceState';
-import { FirstLaunchSheet } from '../components/FirstLaunchSheet';
+import { OfficialLoginPanel } from '../components/OfficialLoginPanel';
 import {
   ROW_EXPAND_TIMEOUT_MS, RowExpandController, RowExpandLayer, RowExpandRect, destinationMask,
   isRectVisibleInHost, measureRowRect
@@ -145,8 +145,9 @@ struct Index {
   @Local private ghostEntry: ToolsEntry | undefined = undefined;
   @Local private account: HuaweiAccountState = appAccount;
   @Local private cloud: CloudBackupState = cloudBackupState;
-  @Local private setupShown: boolean = false;
-  @Local private requestingNotification: boolean = false;
+  @Local private loginPanelOpen: boolean = false;
+  private firstLaunchHandled: boolean = false;
+  private firstLaunchPermTimer: number = -1;
   private pendingToolOrigin: ToolRowOrigin | undefined = undefined;
   private activeRootOrigin: ActiveToolOrigin | undefined = undefined;
   private reductionListener: (enabled: boolean) => void = (enabled: boolean): void => {
@@ -180,11 +181,11 @@ struct Index {
     }).catch((): void => {});
     this.conn.setDiagnosticsReceiverMounted(true);
     this.syncProfiles();
-    // 加载账号与云备份状态；首次启动尚未完成引导时弹出官方 Account Kit 授权与权限申请卡片，不阻塞首屏渲染。
+    // 加载账号与云备份状态；首次启动依次拉起 Account Kit 官方登录卡片弹窗与系统通知权限申请弹窗。
     this.cloud.refresh(this.context).catch((): void => {});
     this.account.load(this.context).then((): void => {
       if (!this.account.onboardingDone && !this.installShown) {
-        this.setupShown = true;
+        this.startFirstLaunchOfficialFlow();
       }
     }).catch((): void => {});
     this.scrollers.forEach((scroller: Scroller, index: number) => this.tabs.bindScroller(index, scroller));
@@ -192,6 +193,7 @@ struct Index {
 
   aboutToDisappear(): void {
     this.cancelProxiesPreload();
+    this.cancelFirstLaunchPermTimer();
     this.rowTransition.cancelImmediately();
     this.pendingToolOrigin = undefined;
     this.activeRootOrigin = undefined;
@@ -275,72 +277,72 @@ struct Index {
     }
   }
 
-  private openSetupSheet(): void {
-    this.account.refreshPermissions().catch((): void => {});
-    this.cloud.refresh(this.context).catch((): void => {});
-    this.setupShown = true;
-  }
-
-  private finishSetupSheet(): void {
-    this.setupShown = false;
-    if (!this.account.onboardingDone) {
-      this.account.completeOnboarding(this.context).catch((): void => {});
+  private cancelFirstLaunchPermTimer(): void {
+    if (this.firstLaunchPermTimer !== -1) {
+      clearTimeout(this.firstLaunchPermTimer);
+      this.firstLaunchPermTimer = -1;
     }
   }
 
-  private handleSetupCredential(credential: loginComponentManager.HuaweiIDCredential): void {
+  /** 首次启动官方流程：先展示 Account Kit 官方 LoginPanel 卡片弹窗，再拉起系统权限申请弹窗。 */
+  private startFirstLaunchOfficialFlow(): void {
+    if (this.account.onboardingDone || this.firstLaunchHandled) {
+      return;
+    }
+    if (canIUse('SystemCapability.AuthenticationServices.HuaweiID.UIComponent')) {
+      this.loginPanelOpen = true;
+      return;
+    }
+    // 设备缺少 UIComponent 能力时直接走官方 AuthorizationWithHuaweiIDRequest，结束后继续申请权限。
+    this.account.login(this.context).catch((): boolean => false).finally((): void => {
+      this.scheduleFirstLaunchPermission();
+    });
+  }
+
+  /** 等登录/授权半模态退场且窗口焦点稳定后，再拉起系统官方通知权限申请弹窗，避免双弹窗焦点冲突导致闪退。 */
+  private scheduleFirstLaunchPermission(): void {
+    if (this.firstLaunchHandled) {
+      return;
+    }
+    this.firstLaunchHandled = true;
+    this.cancelFirstLaunchPermTimer();
+    this.firstLaunchPermTimer = setTimeout((): void => {
+      this.firstLaunchPermTimer = -1;
+      if (!this.foreground) {
+        this.account.completeOnboarding(this.context).catch((): void => {});
+        return;
+      }
+      this.account.requestNotificationPermission(this.context, false)
+        .catch((): boolean => false)
+        .finally((): void => {
+          this.account.completeOnboarding(this.context).catch((): void => {});
+        });
+    }, 350);
+  }
+
+  private handleLoginPanelCredential(credential: loginComponentManager.HuaweiIDCredential): void {
+    this.loginPanelOpen = false;
     this.account.completeButtonLogin(this.context, credential).then((ok: boolean): void => {
       if (!ok && this.account.loginError !== '' && this.account.loginError !== 'cancel') {
         this.getUIContext().getPromptAction().showToast({ message: accountLoginErrorLabel(this.account.loginError) });
       }
     }).catch((): void => {
       this.getUIContext().getPromptAction().showToast({ message: $r('app.string.account_login_err_general') });
+    }).finally((): void => {
+      this.scheduleFirstLaunchPermission();
     });
   }
 
-  private handleSetupButtonError(error: BusinessError): void {
+  private handleLoginPanelError(error: BusinessError): void {
     const key = this.account.handleButtonLoginError(error);
     if (key !== 'cancel') {
       this.getUIContext().getPromptAction().showToast({ message: accountLoginErrorLabel(key) });
     }
   }
 
-  private handleSetupFallbackLogin(): void {
-    this.account.login(this.context).then((ok: boolean): void => {
-      if (!ok && this.account.loginError !== '' && this.account.loginError !== 'cancel') {
-        this.getUIContext().getPromptAction().showToast({ message: accountLoginErrorLabel(this.account.loginError) });
-      }
-    }).catch((): void => {
-      this.getUIContext().getPromptAction().showToast({ message: $r('app.string.account_login_err_general') });
-    });
-  }
-
-  private handleSetupAuthorizeProfile(): void {
-    this.account.authorizeProfile(this.context).then((ok: boolean): void => {
-      if (ok) {
-        this.getUIContext().getPromptAction().showToast({ message: $r('app.string.account_profile_updated') });
-      } else if (this.account.loginError !== '' && this.account.loginError !== 'cancel') {
-        this.getUIContext().getPromptAction().showToast({ message: accountLoginErrorLabel(this.account.loginError) });
-      }
-    }).catch((): void => {});
-  }
-
-  private handleSetupNotification(): void {
-    if (this.requestingNotification) {
-      return;
-    }
-    this.requestingNotification = true;
-    this.account.requestNotificationPermission(this.context, true).finally((): void => {
-      this.requestingNotification = false;
-    });
-  }
-
-  private handleSetupOpenCloud(): void {
-    this.cloud.openCloudSettings(this.context).then((opened: boolean): void => {
-      if (!opened) {
-        this.getUIContext().getPromptAction().showToast({ message: $r('app.string.backup_cloud_open_failed') });
-      }
-    }).catch((): void => {});
+  private handleLoginPanelDismiss(): void {
+    this.loginPanelOpen = false;
+    this.scheduleFirstLaunchPermission();
   }
 
   private activeProfile(): ProfileItem | undefined {
@@ -400,9 +402,6 @@ struct Index {
     this.foreground = true;
     this.scheduleProxiesPreload();
     this.account.foreground(this.context);
-    if (this.setupShown) {
-      this.cloud.refresh(this.context).catch((): void => {});
-    }
   }
 
   onPageHide(): void {
@@ -792,35 +791,6 @@ struct Index {
   }
 
   @Builder
-  SetupSheet() {
-    FirstLaunchSheet({
-      signedIn: this.account.signedIn,
-      accountId: this.account.accountId,
-      nickName: this.account.nickName,
-      avatarSrc: this.account.displayAvatar,
-      profileAuthorized: this.account.profileAuthorized,
-      loggingIn: this.account.loggingIn,
-      loginErrorKey: this.account.loginError,
-      syncing: this.account.syncing || this.cloud.busy,
-      syncErrorKey: this.account.syncError !== '' ? this.account.syncError : this.cloud.lastError,
-      profilesCount: this.cloud.profilesCount,
-      notificationGranted: this.account.notificationGranted,
-      notificationBusy: this.requestingNotification,
-      cloudStatus: this.cloud.status,
-      cloudErrorKey: this.cloud.lastError,
-      reduceMotion: this.reduceMotion,
-      onButtonCredential: (credential: loginComponentManager.HuaweiIDCredential): void =>
-        this.handleSetupCredential(credential),
-      onButtonError: (error: BusinessError): void => this.handleSetupButtonError(error),
-      onFallbackLogin: (): void => this.handleSetupFallbackLogin(),
-      onAuthorizeProfile: (): void => this.handleSetupAuthorizeProfile(),
-      onRequestNotification: (): void => this.handleSetupNotification(),
-      onOpenCloudSettings: (): void => this.handleSetupOpenCloud(),
-      onFinish: (): void => this.finishSetupSheet()
-    })
-  }
-
-  @Builder
   InstallSheet() {
     ProfileImportSheet({ store: this.profiles, initialSource: this.installSource,
       onBusy: (busy: boolean): void => { this.installingProfile = busy; },
@@ -957,8 +927,7 @@ struct Index {
               transitionHostId: TRANSITION_HOST_ID,
               closeSearchSignal: this.closeToolsSearchSignal,
               onSearchingChanged: (searching: boolean): void => { this.toolsSearching = searching; },
-              onOpen: (route: ToolRoute, origin?: ToolRowOrigin): void => this.openToolRoute(route, origin),
-              onOpenSetup: (): void => this.openSetupSheet()
+              onOpen: (route: ToolRoute, origin?: ToolRowOrigin): void => this.openToolRoute(route, origin)
             })
           }
           .tabBar(this.TabItem('tools', $r('app.string.tab_tools'), Tab.Tools))
@@ -1025,20 +994,14 @@ struct Index {
           ghost: (): void => this.TransitionRowGhost()
         })
       }
-      Column()
-        .bindSheet($$this.setupShown, this.SetupSheet, {
-          scrollSizeMode: ScrollSizeMode.CONTINUOUS,
-          height: SheetSize.LARGE,
-          preferType: SheetType.BOTTOM,
-          showClose: false,
-          systemMaterial: this.appStyle.sheetMaterial(),
-          onWillDismiss: (action: DismissSheetAction): void => {
-            if (!this.account.loggingIn) {
-              action.dismiss();
-            }
-          },
-          onDisappear: (): void => this.finishSetupSheet()
-        })
+      // Account Kit 官方 LoginPanel 必须直接挂载在页面层，不能放在自定义弹窗或 bindSheet 内。
+      OfficialLoginPanel({
+        visibleFlag: this.loginPanelOpen,
+        onCredential: (credential: loginComponentManager.HuaweiIDCredential): void =>
+          this.handleLoginPanelCredential(credential),
+        onLoginError: (error: BusinessError): void => this.handleLoginPanelError(error),
+        onDismiss: (): void => this.handleLoginPanelDismiss()
+      })
     }
     .width('100%')
     .height('100%')

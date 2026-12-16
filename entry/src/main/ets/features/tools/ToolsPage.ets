@@ -66,7 +66,6 @@ export struct ToolsPage {
   @Event onSearchingChanged: (searching: boolean) => void = (_searching: boolean): void => {};
   @Event onOpen: (route: ToolRoute, origin?: ToolRowOrigin) => void =
     (_route: ToolRoute, _origin?: ToolRowOrigin): void => {};
-  @Event onOpenSetup: () => void = (): void => {};
   private readonly searchIndex: ToolSearchItem[] = buildToolSearchIndex();
   private afterAccountSheet?: () => void;
 
@@ -236,7 +235,10 @@ export struct ToolsPage {
       return;
     }
     if (key === 'permissions') {
-      this.dismissAccountSheet((): void => this.onOpenSetup());
+      this.dismissAccountSheet((): void => {
+        // 直接拉起系统官方通知权限申请弹窗或官方半模态通知设置页。
+        this.account.requestNotificationPermission(context, true).catch((): boolean => false);
+      });
       return;
     }
     if (key === 'revoke') {
