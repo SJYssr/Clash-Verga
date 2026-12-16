@@ -172,6 +172,8 @@ struct Index {
   private firstLaunchPermTimer: number = -1;
   private pendingOrigin: RootExpandOrigin | undefined = undefined;
   private activeRootOrigin: ActiveRootOrigin | undefined = undefined;
+  private popTransitionArmed: boolean = false;
+  private navBarCleanupTimer: number = -1;
   private reductionListener: (enabled: boolean) => void = (enabled: boolean): void => {
     this.reduceMotion = enabled;
     this.appStyle.reduceButtonMotion = enabled;
@@ -179,6 +181,8 @@ struct Index {
       if (this.tabAlpha !== 1) {
         this.getUIContext().animateTo({ duration: 0 }, () => { this.tabAlpha = 1; });
       }
+      this.clearNavBarCleanup();
+      this.popTransitionArmed = false;
       this.pendingOrigin = undefined;
       this.rowTransition.cancelImmediately();
       this.ghostOrigin = undefined;
@@ -216,6 +220,8 @@ struct Index {
   aboutToDisappear(): void {
     this.cancelProxiesPreload();
     this.cancelFirstLaunchPermTimer();
+    this.clearNavBarCleanup();
+    this.popTransitionArmed = false;
     this.rowTransition.cancelImmediately();
     this.pendingOrigin = undefined;
     this.activeRootOrigin = undefined;
@@ -497,7 +503,28 @@ struct Index {
     this.miniBarExpanded = false;
   }
 
+  private clearNavBarCleanup(): void {
+    if (this.navBarCleanupTimer >= 0) {
+      clearTimeout(this.navBarCleanupTimer);
+      this.navBarCleanupTimer = -1;
+    }
+  }
+
+  private scheduleNavBarCleanup(): void {
+    this.clearNavBarCleanup();
+    this.navBarCleanupTimer = setTimeout((): void => {
+      this.navBarCleanupTimer = -1;
+      if (this.mainVisible && !this.rowTransition.active && !this.popTransitionArmed && this.stack.size() === 0) {
+        this.activeRootOrigin = undefined;
+        this.pendingOrigin = undefined;
+        destinationMask.clear();
+      }
+    }, 48);
+  }
+
   private armRootTransition(origin: RootExpandOrigin | undefined): void {
+    this.clearNavBarCleanup();
+    this.popTransitionArmed = false;
     if (origin !== undefined && !this.reduceMotion && this.tab === origin.tab && this.stack.size() === 0) {
       this.pendingOrigin = origin;
       destinationMask.pendingHiddenRoute = origin.route;
@@ -674,9 +701,11 @@ struct Index {
     allowFallback: boolean): RowExpandRect | undefined {
     const ui = this.getUIContext();
     const fresh = measureRowRect(ui, rowId, TRANSITION_HOST_ID, corners);
-    if (fresh !== undefined) {
-      return isRectVisibleInHost(fresh) ? fresh : undefined;
+    if (fresh !== undefined && isRectVisibleInHost(fresh)) {
+      return fresh;
     }
+    // 返回首帧 NavBar 仍处隐藏/偏移态或尚未完成重排时，getRectangleById 可能返回离屏坐标；
+    // 此时若允许回退则沿用进入时采样的位置，待淡出阶段结束后再由 refreshRect 采样实时位置。
     if (!allowFallback) {
       return undefined;
     }
@@ -686,7 +715,7 @@ struct Index {
       if (host !== undefined && savedRect.hostWidth > 0 && savedRect.hostHeight > 0) {
         const curW = ui.px2vp(host.size.width);
         const curH = ui.px2vp(host.size.height);
-        if (Math.abs(curW - savedRect.hostWidth) > 1 || Math.abs(curH - savedRect.hostHeight) > 1) {
+        if (Math.abs(curW - savedRect.hostWidth) > 2 || Math.abs(curH - savedRect.hostHeight) > 2) {
           return undefined;
         }
       }
@@ -746,11 +775,10 @@ struct Index {
       if (corners === undefined) {
         return undefined;
       }
-      // 详情页里把备用订阅切换为当前订阅后卡片形态与分区都会变化，此时退回系统默认返回转场避免错位。
-      if ((this.profiles.selectedId() === profileOrigin.profileId) !== profileOrigin.wasSelected) {
-        return undefined;
-      }
-      return this.resolveLiveOrFallbackRect(origin.rowId, origin.rect, corners, true);
+      // 详情页里把备用订阅切换为「正在使用」后，优先直接收回到新的「正在使用」卡片实时位置；
+      // 仅在新卡片不在当前可视区时才退回默认转场，不再一刀切回退系统侧滑。
+      const selectedChanged = (this.profiles.selectedId() === profileOrigin.profileId) !== profileOrigin.wasSelected;
+      return this.resolveLiveOrFallbackRect(origin.rowId, origin.rect, corners, !selectedChanged);
     }
     return undefined;
   }
@@ -758,6 +786,8 @@ struct Index {
   private customRouteTransition(from: NavContentInfo, to: NavContentInfo,
     operation: NavigationOperation): NavigationAnimatedTransition | undefined {
     if (operation === NavigationOperation.PUSH && from.index === -1) {
+      this.clearNavBarCleanup();
+      this.popTransitionArmed = false;
       const pending = this.pendingOrigin;
       this.pendingOrigin = undefined;
       if (pending === undefined || this.reduceMotion || this.tab !== pending.tab ||
@@ -782,37 +812,45 @@ struct Index {
       return animation;
     }
     if (operation === NavigationOperation.POP && to.index === -1) {
+      this.clearNavBarCleanup();
       this.pendingOrigin = undefined;
       const tracked = this.activeRootOrigin;
       this.activeRootOrigin = undefined;
       if (tracked === undefined || this.reduceMotion || this.tab !== tracked.origin.tab ||
         from.navDestinationId !== tracked.destId) {
+        this.popTransitionArmed = false;
         destinationMask.clear();
         return undefined;
       }
       const initialRect = this.resolveCurrentOriginRect(tracked.origin);
       if (initialRect === undefined) {
+        this.popTransitionArmed = false;
         destinationMask.clear();
         return undefined;
       }
       const destId = tracked.destId;
       const origin = tracked.origin;
+      this.popTransitionArmed = true;
       let token = 0;
       const animation: NavigationAnimatedTransition = {
         timeout: ROW_EXPAND_TIMEOUT_MS,
         transition: (proxy: NavigationTransitionProxy): void => {
+          this.popTransitionArmed = false;
           this.ghostOrigin = origin;
           const live = this.resolveCurrentOriginRect(origin) ?? initialRect;
           token = this.rowTransition.beginClose(live, destId, proxy,
             (): RowExpandRect | undefined => this.resolveCurrentOriginRect(origin), origin.profile);
         },
         onTransitionEnd: (_success: boolean): void => {
+          this.popTransitionArmed = false;
           this.rowTransition.onSystemEnd(token);
         }
       };
       return animation;
     }
     if (operation === NavigationOperation.REPLACE && (from.index <= 0 || to.index <= 0)) {
+      this.clearNavBarCleanup();
+      this.popTransitionArmed = false;
       this.pendingOrigin = undefined;
       this.activeRootOrigin = undefined;
       destinationMask.clear();
@@ -1141,13 +1179,18 @@ struct Index {
       .hideToolBar(true)
       .onNavBarStateChange((visible: boolean): void => {
         this.mainVisible = visible;
-        if (visible && !this.rowTransition.active && this.stack.size() === 0) {
-          this.activeRootOrigin = undefined;
-          this.pendingOrigin = undefined;
-          destinationMask.clear();
-        } else if (!visible && !this.rowTransition.active && this.pendingOrigin === undefined &&
-          destinationMask.pendingHiddenRoute !== '') {
-          destinationMask.pendingHiddenRoute = '';
+        if (visible) {
+          if (!this.rowTransition.active && !this.popTransitionArmed && this.stack.size() === 0) {
+            // stack.pop() 触发返回时 NavBar 可见回调可能早于 customNavContentTransition(POP)，
+            // 延后清理避免误抹 activeRootOrigin 导致退场退化为系统侧滑。
+            this.scheduleNavBarCleanup();
+          }
+        } else {
+          this.clearNavBarCleanup();
+          if (!this.rowTransition.active && this.pendingOrigin === undefined &&
+            destinationMask.pendingHiddenRoute !== '') {
+            destinationMask.pendingHiddenRoute = '';
+          }
         }
       })
       .customNavContentTransition((from: NavContentInfo, to: NavContentInfo,

@@ -344,18 +344,22 @@ export struct RowExpandLayer {
   private mounted: boolean = false;
   private startedToken: number = 0;
   private expandingPhase: boolean = false;
+  private closeStageTimer: number = -1;
   private callbacks: RowLayerCallbacks = {
     onOpen: (rect: RowExpandRect, destId: string, token: number): void => {
       if (this.mounted && this.hostW > 0 && this.hostH > 0) {
+        this.clearCloseStageTimer();
         this.runOpen(rect, destId, token, false);
       }
     },
     onClose: (rect: RowExpandRect, destId: string, token: number): void => {
       if (this.mounted && this.hostW > 0 && this.hostH > 0) {
-        this.runClose(rect, destId, token, this.expandingPhase);
+        this.clearCloseStageTimer();
+        this.runClose(rect, destId, token, this.expandingPhase, false);
       }
     },
     onCancel: (): void => {
+      this.clearCloseStageTimer();
       if (!this.mounted) {
         return;
       }
@@ -370,6 +374,13 @@ export struct RowExpandLayer {
       });
     }
   };
+
+  private clearCloseStageTimer(): void {
+    if (this.closeStageTimer >= 0) {
+      clearTimeout(this.closeStageTimer);
+      this.closeStageTimer = -1;
+    }
+  }
 
   @Builder
   private noGhost(): void {}
@@ -445,6 +456,7 @@ export struct RowExpandLayer {
   aboutToDisappear(): void {
     this.mounted = false;
     this.expandingPhase = false;
+    this.clearCloseStageTimer();
     this.controller.detachLayer(this.callbacks);
   }
 
@@ -532,9 +544,11 @@ export struct RowExpandLayer {
     });
   }
 
-  private runClose(rect: RowExpandRect, destId: string, token: number, interruptExpanding: boolean): void {
+  private runClose(rect: RowExpandRect, destId: string, token: number,
+    interruptExpanding: boolean, initialMount: boolean): void {
     this.startedToken = token;
     this.expandingPhase = false;
+    this.clearCloseStageTimer();
     const ui = this.getUIContext();
     const profile = this.controller.profile;
     if (interruptExpanding) {
@@ -542,23 +556,25 @@ export struct RowExpandLayer {
       this.runCloseShrink(rect, destId, token, true);
       return;
     }
-    ui.animateTo({ duration: 0 }, (): void => {
-      this.frameX = 0;
-      this.frameY = 0;
-      this.frameW = this.hostW;
-      this.frameH = this.hostH;
-      this.radiusTop = 0;
-      this.radiusBottom = 0;
-      this.cardAlpha = 0;
-      this.ghostW = rect.width;
-      this.ghostH = rect.height;
-      this.ghostX = rect.x;
-      this.ghostY = this.expandedGhostY(rect.height, profile);
-      this.controller.accessoryAlpha = 0;
-      this.controller.titleAlpha = 0;
-      this.controller.titleScale = this.expandedTitleScale(profile);
-      this.controller.titleShiftX = this.expandedTitleShiftX(rect.x, profile);
-    });
+    if (!initialMount || this.frameW !== this.hostW || this.frameH !== this.hostH) {
+      ui.animateTo({ duration: 0 }, (): void => {
+        this.frameX = 0;
+        this.frameY = 0;
+        this.frameW = this.hostW;
+        this.frameH = this.hostH;
+        this.radiusTop = 0;
+        this.radiusBottom = 0;
+        this.cardAlpha = 0;
+        this.ghostW = rect.width;
+        this.ghostH = rect.height;
+        this.ghostX = rect.x;
+        this.ghostY = this.expandedGhostY(rect.height, profile);
+        this.controller.accessoryAlpha = 0;
+        this.controller.titleAlpha = 0;
+        this.controller.titleScale = this.expandedTitleScale(profile);
+        this.controller.titleShiftX = this.expandedTitleShiftX(rect.x, profile);
+      });
+    }
     // 返回键与正文随 pageAlpha 淡出；标题滑移模式下同时把影子标题接力到 1，确保标题从标题栏无缝跟回原行。
     ui.animateTo({
       duration: CLOSE_CONTENT_OUT_MS,
@@ -578,29 +594,12 @@ export struct RowExpandLayer {
     });
   }
 
-  private runCloseShrink(rect: RowExpandRect, destId: string, token: number, fromMidFlight: boolean): void {
+  private launchCloseShrinkAnimation(rect: RowExpandRect, token: number, fromMidFlight: boolean): void {
+    if (!this.mounted || token !== this.controller.token) {
+      return;
+    }
     const ui = this.getUIContext();
     const profile = this.controller.profile;
-    if (!fromMidFlight) {
-      ui.animateTo({ duration: 0 }, (): void => {
-        this.cardAlpha = 1;
-        destinationMask.hiddenRouteId = destId;
-        this.ghostW = rect.width;
-        this.ghostH = rect.height;
-        this.pageAlpha = 1;
-        this.ghostX = rect.x;
-        this.ghostY = this.expandedGhostY(rect.height, profile);
-        this.controller.accessoryAlpha = 0;
-        this.controller.titleAlpha = profile.titleGlide ? 1 : 0;
-        this.controller.titleScale = this.expandedTitleScale(profile);
-        this.controller.titleShiftX = this.expandedTitleShiftX(rect.x, profile);
-      });
-    } else {
-      this.cardAlpha = 1;
-      destinationMask.hiddenRouteId = destId;
-      this.ghostW = rect.width;
-      this.ghostH = rect.height;
-    }
     ui.animateTo({ duration: CLOSE_SURFACE_MS, curve: Curve.EaseOut }, (): void => {
       this.pageAlpha = 0;
     });
@@ -638,6 +637,36 @@ export struct RowExpandLayer {
       this.controller.titleScale = 1;
       this.controller.titleShiftX = 0;
     });
+  }
+
+  private runCloseShrink(rect: RowExpandRect, destId: string, token: number, fromMidFlight: boolean): void {
+    const profile = this.controller.profile;
+    this.clearCloseStageTimer();
+    if (!fromMidFlight) {
+      // 先在全屏 pageAlpha=1 遮罩下提交目标页隐藏与最新影子几何，下一帧再启动收缩，
+      // 防止二级页在外框收缩首帧漏出边框外或影子起点被同帧批处理覆盖。
+      this.cardAlpha = 1;
+      destinationMask.hiddenRouteId = destId;
+      this.ghostW = rect.width;
+      this.ghostH = rect.height;
+      this.pageAlpha = 1;
+      this.ghostX = rect.x;
+      this.ghostY = this.expandedGhostY(rect.height, profile);
+      this.controller.accessoryAlpha = 0;
+      this.controller.titleAlpha = profile.titleGlide ? 1 : 0;
+      this.controller.titleScale = this.expandedTitleScale(profile);
+      this.controller.titleShiftX = this.expandedTitleShiftX(rect.x, profile);
+      this.closeStageTimer = setTimeout((): void => {
+        this.closeStageTimer = -1;
+        this.launchCloseShrinkAnimation(rect, token, false);
+      }, 16);
+      return;
+    }
+    this.cardAlpha = 1;
+    destinationMask.hiddenRouteId = destId;
+    this.ghostW = rect.width;
+    this.ghostH = rect.height;
+    this.launchCloseShrinkAnimation(rect, token, true);
   }
 
   build() {
@@ -694,7 +723,7 @@ export struct RowExpandLayer {
       if (this.controller.mode === 'open') {
         this.runOpen(rect, this.controller.destId, token, true);
       } else if (this.controller.mode === 'close') {
-        this.runClose(rect, this.controller.destId, token, false);
+        this.runClose(rect, this.controller.destId, token, false, true);
       }
     })
   }
