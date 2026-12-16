@@ -5,6 +5,8 @@ import { HeroScrollState, PARALLAX_SHRINK, parallaxProgress, parallaxShift } fro
 
 const SKY_HEIGHT = 354;
 const MASK_CENTER = 92;
+const SKY_FADE_OUT = 900;
+const SKY_CURVE = curves.cubicBezierCurve(0.28, 0.06, 0.22, 1);
 // 首屏淡没时天色保留四成，标题栏背后还留一点主题色。
 const SCROLL_FADE = 0.6;
 // 入场：光晕从 1.08 倍收回并淡入，像连接开关的光亮起来。
@@ -26,6 +28,7 @@ struct SkyBloom {
   @Param driftY: number = 0;
   @Param period: number = 20000;
   @Param active: boolean = false;
+  @Param settle: boolean = false;
   @Local private offsetX: number = 0;
   @Local private offsetY: number = 0;
   @Local private grow: number = 1;
@@ -42,7 +45,7 @@ struct SkyBloom {
   @Monitor('active')
   sync(): void {
     if (this.timer >= 0) { clearTimeout(this.timer); this.timer = -1; }
-    // 监听回调里改的状态不进动画事务，跳出回调再开始；停止时用零时长动画终止旧的无限动画。
+    // 跳出监听回调后再开启动画。断开时随背景缓慢归位，离屏与减弱动态时立即停止。
     this.timer = setTimeout((): void => {
       this.timer = -1;
       const ui = this.getUIContext();
@@ -51,7 +54,9 @@ struct SkyBloom {
           expectedFrameRateRange: DRIFT_FRAME_RATE },
           (): void => { this.offsetX = this.driftX; this.offsetY = this.driftY; this.grow = 1.3; });
       } else {
-        ui.animateTo({ duration: 0 }, (): void => { this.offsetX = 0; this.offsetY = 0; this.grow = 1; });
+        ui.animateTo({ duration: this.settle ? SKY_FADE_OUT : 0, curve: Curve.EaseInOut,
+          expectedFrameRateRange: DRIFT_FRAME_RATE },
+          (): void => { this.offsetX = 0; this.offsetY = 0; this.grow = 1; });
       }
     }, 0);
   }
@@ -119,9 +124,25 @@ export struct DashboardSky {
     return this.power === 'on' ? 0 : 1;
   }
 
-  private bloomsActive(): boolean {
-    // 首屏滚出视野后暂停 5 团色晕漂移，避免后台持续重绘并反复失效标题栏模糊缓存。
-    return this.motionEnabled && this.power !== 'off' && this.scroll.offset < 240;
+  @Computed
+  get skyVisible(): boolean {
+    return this.motionEnabled && this.scroll.offset < 240;
+  }
+
+  @Computed
+  get drifting(): boolean {
+    return this.skyVisible && this.power !== 'off';
+  }
+
+  private skyMotion(): AnimateParam {
+    if (!this.skyVisible) { return { duration: 0 }; }
+    return { duration: this.power === 'off' ? SKY_FADE_OUT : this.power === 'busy' ? 720 : 1200, curve: SKY_CURVE };
+  }
+
+  private silkOpacity(): number {
+    const rest = 0.15;
+    const connected = this.appStyle.isDark ? 0.25 : 0.44;
+    return rest + (connected - rest) * this.layerOpacity(true);
   }
 
   // 参数只用来区分两层；随状态变化的值都在内部读 this，按值传参的 @Builder 才能刷新。
@@ -131,15 +152,15 @@ export struct DashboardSky {
       if (on) {
         // 几团小而软的色晕，散在左边缘 / 右上 / 右下，连接开关周围和大部分区域保持干净的底色（设计稿「流动晕染」）
         SkyBloom({ centerX: this.skyWidth * 0.64, centerY: this.contentTop + 62, radius: 156, color: this.bloom(0), driftX: 130, driftY: 70,
-          period: 9000, active: this.bloomsActive() })
+          period: 9000, active: this.drifting, settle: this.skyVisible })
         SkyBloom({ centerX: this.skyWidth - 30, centerY: this.contentTop - 10, radius: 125, color: this.bloom(1), driftX: -120, driftY: 80,
-          period: 11000, active: this.bloomsActive() })
+          period: 11000, active: this.drifting, settle: this.skyVisible })
         SkyBloom({ centerX: this.skyWidth - 60, centerY: this.contentTop + 195, radius: 135, color: this.bloom(2), driftX: -130, driftY: -70,
-          period: 13000, active: this.bloomsActive() })
+          period: 13000, active: this.drifting, settle: this.skyVisible })
         SkyBloom({ centerX: 40, centerY: this.contentTop + 220, radius: 110, color: this.bloom(3), driftX: 110, driftY: -55,
-          period: 10000, active: this.bloomsActive() })
+          period: 10000, active: this.drifting, settle: this.skyVisible })
         SkyBloom({ centerX: this.skyWidth - 10, centerY: this.contentTop + 180, radius: 100, color: this.bloom(4), driftX: -100, driftY: 60,
-          period: 12000, active: this.bloomsActive() })
+          period: 12000, active: this.drifting, settle: this.skyVisible })
       } else {
         // 未连接：珍珠白底上几乎看不见的冷蓝 / 淡紫 / 暖桃，静止不动
         SkyBloom({ centerX: 10, centerY: this.contentTop + 90, radius: 125, color: this.offBloom(0), active: false })
@@ -157,7 +178,7 @@ export struct DashboardSky {
     })
     .opacity(this.layerOpacity(on))
     // 只淡入淡出，不缩放：这一层是整块矩形，缩放时它的边会像一个方形在扩散。
-    .animation({ duration: this.motionEnabled ? 1200 : 0, curve: Curve.EaseInOut })
+    .animation(this.skyMotion())
   }
 
   // 上滑时让光晕中心和连接开关中心走同样的距离，包括首屏缩小带来的那一段。
@@ -178,7 +199,10 @@ export struct DashboardSky {
       this.Layer(true)
       Image($r('app.media.verga_silk')).draggable(false).objectFit(ImageFit.Fill)
         .width('100%').height(228).position({ x: 0, y: this.contentTop - 33 })
-        .opacity(this.power === 'on' ? (this.appStyle.isDark ? 0.25 : 0.44) : 0.15)
+        .opacity(this.silkOpacity())
+        .translate({ y: (1 - this.layerOpacity(true)) * 8 })
+        .scale({ x: 1.04 - this.layerOpacity(true) * 0.04, y: 1, centerX: '72%' })
+        .animation(this.skyMotion())
       // 卡片全部关闭时色晕底边直接露出；叠加底部淡出，避免漂移放大后在 SKY_HEIGHT 处被硬裁切。
       Column()
         .width('100%')
@@ -199,7 +223,7 @@ export struct DashboardSky {
     .opacity(this.shown ? 1 : 0)
     .scale({ x: this.shown ? 1 : 1.08, y: this.shown ? 1 : 1.08, centerX: '50%',
       centerY: this.contentTop + MASK_CENTER })
-    .animation({ duration: this.entering ? 800 : 0, curve: ENTER_CURVE })
+    .animation({ duration: this.entering && this.motionEnabled ? 800 : 0, curve: ENTER_CURVE })
     .onAppear((): void => { this.shown = true; })
   }
 
