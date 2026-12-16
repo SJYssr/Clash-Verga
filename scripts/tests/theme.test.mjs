@@ -493,6 +493,20 @@ test('设置、关于和保活预览共用桌面图标的粉紫渐变，避免�
   }
 });
 
+test('关于页只显示版本号，GitHub 主页在开源项目与免责声明之间独占一张卡片', () => {
+  const root = new URL('../../entry/src/main/', import.meta.url);
+  const page = readFileSync(new URL('ets/features/tools/AboutPage.ets', root), 'utf8');
+  assert.doesNotMatch(page, /arm64/i);
+  const profile = page.slice(page.indexOf('  GitHubRow() {'), page.indexOf('  LegalRows() {'));
+  assert.match(profile, /title:\s*'SJYssr'/);
+  assert.match(profile, /avatar:\s*\$r\('app\.media\.sjyssr_avatar'\)/);
+  assert.match(profile, /onTap:.*openGitHub\('https:\/\/github\.com\/SJYssr'\)/);
+  assert.ok(readFileSync(new URL('resources/base/media/sjyssr_avatar.jpg', root)).length > 0);
+  assert.match(page, /LegalRows\(\)\s*\{\s*ListRow\(\{\s*title:\s*\$r\('app\.string\.about_disclaimer'\)/);
+  const sections = [...page.matchAll(/SettingsSection\(\{[^}]*?this\.(\w+)\(\)\s*\}\)/g)];
+  assert.deepEqual(sections.slice(-3).map(match => match[1]), ['CommunityRows', 'GitHubRow', 'LegalRows']);
+});
+
 test('Verga menu variants keep the original strokes in dark mode and destructive actions', () => {
   const read = (scheme, name) => readFileSync(new URL(
     `../../entry/src/main/resources/${scheme}/media/verga_${name}.svg`, import.meta.url), 'utf8');

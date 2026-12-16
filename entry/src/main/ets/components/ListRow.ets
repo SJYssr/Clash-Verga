@@ -10,6 +10,7 @@ import { SymbolIcon } from './SymbolIcon';
 export struct ListRow {
   @Local private appStyle: AppearanceState = appAppearance;
   @Param icon: Resource | undefined = undefined;
+  @Param avatar: Resource | undefined = undefined;
   // 设计稿图标集里的键；设了就优先用它。
   @Param settingsIcon: boolean = false;
   @Param iconName: string = '';
@@ -47,7 +48,12 @@ export struct ListRow {
     Stack({ alignContent: Alignment.TopStart }) {
       PressRipple({ feedback: this.press })
     Row({ space: this.vergaTile ? VERGA_TILE_GAP : this.tonalIcon ? 10 : 14 }) {
-      if (this.vergaTile) {
+      if (this.avatar !== undefined) {
+        Image(this.avatar)
+          .width(36).height(36).objectFit(ImageFit.Cover)
+          .borderRadius(18).clip(true).draggable(false)
+          .opacity(this.accessoryOpacity).accessibilityLevel('no')
+      } else if (this.vergaTile) {
         VergaTile({ name: this.iconName }).opacity(this.accessoryOpacity)
       } else if (this.tonalIcon) {
         Stack() {

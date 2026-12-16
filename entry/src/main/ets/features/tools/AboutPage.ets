@@ -81,6 +81,14 @@ export struct AboutPage {
     return '';
   }
 
+  private async openGitHub(url: string): Promise<void> {
+    try {
+      await this.context().openLink(url);
+    } catch (_error) {
+      this.toast($r('app.string.about_github_failed'));
+    }
+  }
+
   private openSheet(kind: AboutSheetKind): void {
     this.sheetKind = kind;
     this.sheetOpen = true;
@@ -114,7 +122,7 @@ export struct AboutPage {
         .fontWeight(FontWeight.Bold)
         .fontColor($r('sys.color.font_primary'))
         .margin({ top: 16 })
-      Text(`v${this.version} · arm64`)
+      Text(`v${this.version}`)
         .fontFamily(this.appStyle.fontFamily)
         .fontSize(14)
         .lineHeight(20)
@@ -146,10 +154,20 @@ export struct AboutPage {
   @Builder
   CommunityRows() {
     ListRow({ title: 'Clash Verge Rev', value: $r('app.string.verge_desktop'),
-      onTap: (): void => { this.context().openLink('https://github.com/clash-verge-rev/clash-verge-rev').catch((): void => {}); } })
+      onTap: (): void => { this.openGitHub('https://github.com/clash-verge-rev/clash-verge-rev'); } })
     this.Rule()
     ListRow({ title: 'MetaCubeX / mihomo', value: $r('app.string.verge_engine'),
-      onTap: (): void => { this.context().openLink('https://github.com/MetaCubeX/mihomo').catch((): void => {}); } })
+      onTap: (): void => { this.openGitHub('https://github.com/MetaCubeX/mihomo'); } })
+  }
+
+  @Builder
+  GitHubRow() {
+    ListRow({
+      avatar: $r('app.media.sjyssr_avatar'),
+      title: 'SJYssr',
+      value: 'GitHub',
+      onTap: (): void => { this.openGitHub('https://github.com/SJYssr'); }
+    })
   }
 
   @Builder
@@ -258,6 +276,7 @@ export struct AboutPage {
             heading: $r('app.string.about_section_community'),
             rows: (): void => this.CommunityRows()
           })
+          SettingsSection({ rows: (): void => this.GitHubRow() })
           SettingsSection({ rows: (): void => this.LegalRows() })
         }
         .width('100%')
