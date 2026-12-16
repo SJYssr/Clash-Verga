@@ -4,7 +4,7 @@
 
 ## 背景
 
-FlClash v0.9.3 的图标集清单使用 JSON，包含名称和图标地址。ArkClash 的代理页和仪表盘已经显示配置中的 `icon`。 [FlClash 图标集](https://github.com/chen08209/FlClash/blob/v0.9.3/lib/views/config/icon_sets.dart)
+FlClash v0.9.3 的图标集清单使用 JSON，包含名称和图标地址。Clash Verga 的代理页通过配置中的 `icon` 字段显示代理组图标。 [FlClash 图标集](https://github.com/chen08209/FlClash/blob/v0.9.3/lib/views/config/icon_sets.dart)
 
 ## 决定
 
@@ -14,4 +14,4 @@ FlClash v0.9.3 的图标集清单使用 JSON，包含名称和图标地址。Ark
 
 ## 后果
 
-更新或删除图标集只修改库，已选择的图标地址保存在各自的配置里。导入、预览和同步都由页面操作发起。真机需验证远程及文件导入、可见网格图片渲染、配置生效后代理页和仪表盘的图标显示，以及在线同步期间代理转发。当前没有 HDC 设备，尚无真机验收数据。
+更新或删除图标集只修改库，已选择的图标地址保存在各自的配置里。导入、预览和同步都由页面操作发起。真机需验证远程及文件导入、可见网格图片渲染、配置生效后代理页的图标显示，以及在线同步期间代理转发。当前没有 HDC 设备，尚无真机验收数据。

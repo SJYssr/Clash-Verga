@@ -6,20 +6,20 @@
 
 ## 背景
 
-完成阶段一至阶段三（[ADR-0040](0040-core-build-tags-and-host-tests.md)、[ADR-0041](0041-core-internal-deep-modules.md)、[ADR-0042](0042-core-engine-and-reload-tx.md)）后，`core/` 模块已实现构建标签隔离、核心状态机与单向锁序，但代码布局仍残留五类收口问题（GitHub Issue #128）：
+完成阶段一至阶段三（[ADR-0040](0040-core-build-tags-and-host-tests.md)、[ADR-0041](0041-core-internal-deep-modules.md)、[ADR-0042](0042-core-engine-and-reload-tx.md)）后，`core/` 模块已实现构建标签隔离、核心状态机与单向锁序，但代码布局仍残留五类收口问题：
 
 1. **入口与业务混居**：`core/` 根目录平铺 20 余个业务与平台 `.go` 文件，独立备份库位于 `core/backupstore/` 而非标准 `cmd/` 入口目录，无法直接从目录树辨认动态库边界与分层依赖。
 2. **零核心锁子系统滞留根包**：探测（`probe`）、订阅下载与预取（`subfetch`）、诊断采集与流推送（`diagnostics`）、Geo 调度与热换（`geo`）以及纯配置解析/组装/校验（`config`）虽已不直接持有核心锁，仍与核心状态机共享同一 Go 包，编译期无法阻止回退耦合。
 3. **OHOS 平台层与业务耦合**：`hilog.go` 直接调用诊断日志脱敏函数，若直接抽包会形成平台层反向依赖诊断层的错误边；且 `//go:build ohos` 与原生 Cgo 文件散落在根目录。
-4. **控制面路由隐式装配与锁共享**：`api.go` 依赖包级 `init()` 自动向 mihomo 全局路由列表注册 `/arkclash/*`，测试难以按路由器实例隔离验证；外部面板（`127.0.0.1:9090`）与控制面写入路由共用的跨进程配置存储锁守卫需要单向归属，同时面板默认监听宿主机 9090 端口容易导致本机并发测试冲突。
+4. **控制面路由隐式装配与锁共享**：`api.go` 依赖包级 `init()` 自动向 mihomo 全局路由列表注册应用专用子路由，测试难以按路由器实例隔离验证；外部面板（`127.0.0.1:9090`）与控制面写入路由共用的跨进程配置存储锁守卫需要单向归属，同时面板默认监听宿主机 9090 端口容易导致本机并发测试冲突。
 5. **静态门禁覆盖面不足**：此前 `check-core-arch` 仅对根包检查顶层可变变量与锁边界，缺少对全部 `internal/*` 包级变量的统一白名单、拓扑无环校验以及门禁自身的负向单测。
 
 ## 决定
 
 ### 1. `core/` 零根 `.go` 文件与 `cmd/` 双动态库入口
 
-- `core/` 根目录不再存放任何 `.go` 文件（含测试文件），仅保留 `go.mod`、`go.sum`、`arkclash.h` 与 `cmd/`、`internal/` 目录。
-- `core/cmd/clash/lib.go`（`//go:build ohos`）作为 `libclash.so` 唯一 C ABI 入口与进程装配点，保留全部 16 个 `//export ArkClash*` 符号；在 `init()` 中核对 `platform.TunDNS`/`TunDNS6` 与 `engine.TunDNS`/`TunDNS6` 一致、向 `platform.StartHilog` 注入 `diagnostics.DescribeLog` 脱敏回调，并调用 `api.InstallOnce(runtimeEngine)`。
+- `core/` 根目录不再存放任何 `.go` 文件（含测试文件），仅保留 `go.mod`、`go.sum`、C 接口头文件与 `cmd/`、`internal/` 目录。
+- `core/cmd/clash/lib.go`（`//go:build ohos`）作为 `libclash.so` 唯一 C ABI 入口与进程装配点，保留全部 16 个由 `//export` 声明的符号；在 `init()` 中核对 `platform.TunDNS`/`TunDNS6` 与 `engine.TunDNS`/`TunDNS6` 一致、向 `platform.StartHilog` 注入 `diagnostics.DescribeLog` 脱敏回调，并调用 `api.InstallOnce(runtimeEngine)`。
 - `core/cmd/backupstore/main.go` 作为独立备份库 `libarkstore_impl.so` 入口，保留 `ArkStoreRun`/`ArkStoreFree` 两个导出符号，仅允许依赖 `internal/backup`，严格维持零 mihomo 依赖。
 
 ### 2. 5 层单向 `internal/` DAG（15 个包）
@@ -42,14 +42,14 @@
 | L4 独立子系统 | `internal/geo` | `backup`、`ctrl`、`ruletunnel` | Geo 资源设置契约、串行可取消下载、校验热换与状态推送 |
 | L3 配置域 | `internal/config` | `backup`、`geo`、`proxylink`、`ruleset`、`ruletunnel`、`script` | 零核心锁配置域：`StartOptions`、`ApplyOverrides` 与预览组装、常规/DNS/附加规则/规则集/脚本设置与自定义代理/筛选正则校验 |
 | L2 核心引擎 | `internal/engine` | `backup`、`config`、`ctrl`、`diagnostics`、`geo`、`providers`、`ruletunnel` | 唯一持有 `lifecycle` 与 `mu` 锁的核心状态机、热切换与回滚事务、业务入口与 TUN 句柄、外部面板控制器、代理身份与选择事务、测速取消、Tailscale 登录及 `WithPortableMutation` 跨进程存储锁守卫 |
-| L1 控制面 | `internal/api` | `backup`、`config`、`ctrl`、`diagnostics`、`engine`、`geo`、`probe`、`providers`、`subfetch` | 零 `init()` 控制面路由装配器，经 `Mount(chi.Router)` 显式挂载全部 `/arkclash/*` 路由，并由进程级 `sync.Once` 的 `InstallOnce(eng)` 幂等接入 mihomo `route` |
+| L1 控制面 | `internal/api` | `backup`、`config`、`ctrl`、`diagnostics`、`engine`、`geo`、`probe`、`providers`、`subfetch` | 零 `init()` 控制面路由装配器，经 `Mount(chi.Router)` 显式挂载全部应用专用子路由，并由进程级 `sync.Once` 的 `InstallOnce(eng)` 幂等接入 mihomo `route` |
 
 关键解耦取舍：
 
 - **共享规则拨号抽离为 `internal/ruletunnel`**：使 `probe`、`subfetch`、`geo`、`config` 与 `engine` 共用统一拨号与取消契约，消除原根包隐式共享。
 - **跨进程配置存储锁守卫下沉至 `engine.WithPortableMutation`**：`engine/panel.go` 与 `api/api.go` 共用同一把文件锁与存储代次校验，彻底避免 `api <-> engine` 反向依赖。
 - **外部面板地址可注入**：`Engine.SetPanelAddr` 允许测试覆盖默认的 `127.0.0.1:9090`，消除宿主环境端口冲突。
-- **`internal/api` 取消 `init()` 并以 `InstallOnce` 保幂等**：独立测试可直接 `api.New(eng).Mount(chi.NewRouter())` 验证路由与存储锁冲突，连续 `Start -> Stop -> Start` 也不会重复挂载 `/arkclash`。
+- **`internal/api` 取消 `init()` 并以 `InstallOnce` 保幂等**：独立测试可直接 `api.New(eng).Mount(chi.NewRouter())` 验证路由与存储锁冲突，连续 `Start -> Stop -> Start` 也不会重复挂载控制面子路由。
 
 ### 3. 构建、测试与全包 fail-closed 架构门禁
 

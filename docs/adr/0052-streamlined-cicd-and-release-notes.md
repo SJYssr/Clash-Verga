@@ -20,7 +20,7 @@
    - `ci.yml`（`CI`）：合并原 `pr-title.yml`（转为快速检查中的非阻断 warning）与 `website.yml` 的 PR 预检；`pull_request` 仅监听 `opened`、`reopened`、`synchronize`，不再监听 `edited`；保持 `CI 通过` 汇总检查名不变，兼容现有 `main 保护` ruleset。
    - `release.yml`（`Release`）：合并原 `release-please.yml` 与 `release.yml`，**改为默认手动发版 + Draft Release**——普通 PR 合并到 `main` 不再触发；手动 `Run workflow (action=prepare)` 才创建/更新发版 PR；合并发版 PR 改动 `.release-please-manifest.json` 后自动构建并生成 **Draft Release**（`release-please-config.json` 开启 `"draft": true`），预览确认后手动点击 Publish 公开并打 tag。
    - `pages.yml`（`Pages`）：仅负责 `main` 命中官网/文档路径或手动触发时的 GitHub Pages 部署。
-   - `maintenance.yml`（`Maintenance`）：合并原 `scheduled.yml` 与 `codeql.yml` 的每周定时任务；`vuln` 在存量漏洞（#8）修复前使用 `continue-on-error: true`，不把整条定时运行标红。
+   - `maintenance.yml`（`Maintenance`）：合并原 `scheduled.yml` 与 `codeql.yml` 的每周定时任务；`vuln` 在存量漏洞修复前使用 `continue-on-error: true`，不把整条定时运行标红。
 2. **细粒度变更检测、缓存与单测接入**：
    - `scripts/ci/changes.py` 输出 `core` / `ui` / `build` / `website` / `deps`，同时识别 merge commit 与 squash 合并的 `release-please` 提交。
    - `build-core` 与 `build-hap` 支持分层缓存与两档干净开关（`fresh-tools` / `fresh-build`）：
@@ -30,7 +30,7 @@
      - `build-hap` 单次执行依赖安装与脚本编辑器打包（`SKIP_PREP=1`、`SKIP_OHPM=1`），并在 `ui=true` 时运行 14 个客户端/界面宿主单测；`checks` 每次执行 `scripts/tests/ci.test.mjs`。
 3. **移除 CI 调试签名包（`debug-signed.hap`）**：
    - 删除 `scripts/ci/setup-signing.sh`、`scripts/ci/export-signing-bundle.sh` 及全部 workflow 中的 `HARMONYOS_SIGNING_BUNDLE` 注入。
-   - CI 与 GitHub Release 仅产出未签名包（`ArkClash-<版本>-unsigned.hap`、`ArkClash-<版本>-tablet-pc-unsigned.hap`）、`SHA256SUMS` 与来源证明。
+   - CI 与 GitHub Release 仅产出手机和平板 / PC 两种未签名 HAP、`SHA256SUMS` 与来源证明。
    - 本机 `make hap` / `make run` 仍读取开发者本机未提交的 `build-profile.json5` 自动签名，不受影响；`AppUpdate.ets` 保留对历史 Release 资产名的兼容。
 4. **简洁正式的双层发布说明**：
    - `release-please-config.json` 统一分组为「新增功能 / 体验优化 / 问题修复」，隐藏 `refactor`。

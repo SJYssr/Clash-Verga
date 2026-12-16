@@ -1,5 +1,7 @@
 # CI/CD
 
+Clash Verga 的默认分支为 `harmony/verge`。目前，只有推送到 `main` 才会触发对应的推送检查和站点部署。
+
 任务使用 GitHub 托管的 Ubuntu runner。应用构建与静态检查通过 `Makefile` 运行，官网流水线使用 `website/package.json` 中与本地 Makefile 对应的 Bun 脚本。设计取舍见 [ADR-0006](adr/0006-layered-ci.md) 与 [ADR-0052](adr/0052-streamlined-cicd-and-release-notes.md)。
 
 ## 脚本目录
@@ -54,7 +56,7 @@ CI 和本机都只经 `Makefile` 进入 `scripts/`。脚本按领域组织：一
 
 - **合并规则只要求「CI 通过」**。以后增减任务只改 `ci.yml` 里它的 `needs`，不用改仓库设置。
 - **不监听 PR `edited`**：修改 PR 正文或标题不会重复触发运行。
-- **依赖漏洞暂不计入**：现有依赖还有已知漏洞（见 `#8`），修完后去掉 `continue-on-error` 并把 `vuln` 加进「CI 通过」的 `needs`。
+- **依赖漏洞暂不计入**：现有依赖还有已知漏洞，修完后去掉 `continue-on-error` 并把 `vuln` 加进「CI 通过」的 `needs`。
 - **发版提交去重**：`changes.py` 同时识别 merge commit 与 squash 合并的发版提交（`chore(main): release x.y.z`），避免与 `release.yml` 重复构建。
 - **PR 上新的推送会取消旧的运行**；`main` 上每个提交按 `before..head` 增量检查并完整跑完。
 - **CI 不再产出 `debug-signed.hap`**：CI 与 Release 均只产出未签名 HAP；本机 `make hap` / `make run` 仍继续读取本机未提交的 `build-profile.json5` 自动签名。
@@ -67,7 +69,7 @@ CI 和本机都只经 `Makefile` 进入 `scripts/`。脚本按领域组织：一
 
 ## 合并规则与仓库设置
 
-仓库是公开的，`main` 用 ruleset「main 保护」：
+若要保护合并分支，可为目标分支设置以下规则。
 
 - 只能通过 PR 合并，merge commit、squash、rebase 都可以，怎么选见 `docs/agents/git.md`「合并」。squash 合并的提交只用 PR 标题、正文为空，发版说明里不会重复。
 - 评审意见全部处理（resolve）后才能合并。
@@ -76,14 +78,14 @@ CI 和本机都只经 `Makefile` 进入 `scripts/`。脚本按领域组织：一
 
 发版 tag（`v*`）用 ruleset「发版 tag 保护」：不能删除，也不能移动。
 
-其他设置：外部贡献者的 PR 首次运行 CI 需要维护者批准；合并后自动删除分支；开启了 Dependabot 告警、secret 扫描和推送拦截、私密漏洞报告。
+其他可选设置包括首次运行 CI 前审批、合并后自动删除分支、Dependabot 告警和密钥扫描。请根据仓库可见性和账号支持的功能配置。
 
 ## Geo 数据
 
 上游 meta-rules-dat 的 latest Release 和 `release` 分支每天都被覆盖，没有可以长期引用的版本。所以：
 
 1. `geodata.lock` 记录每个文件的 sha256 和下载地址，`make geodata` 按它下载并校验。
-2. 下载地址是本仓库的预发布 `geodata`，文件名带内容哈希，旧文件保留，历史版本可以重新构建。
+2. 下载地址以锁文件记录的 `geodata` 镜像为准，文件名带内容哈希，旧文件保留，历史版本可以重新构建。
 3. 每周任务运行 `scripts/geodata/update.sh`：下载上游最新数据、核对上游公布的 sha256、镜像到 `geodata` 预发布、更新锁文件，再开 PR（`bot/geodata` 分支）。合并后，下一个版本的安装包带上新数据。
 
 本机想立刻更新：`make geodata-update`，需要能写本仓库的 `gh` 登录。
@@ -98,7 +100,7 @@ CI 和本机都只经 `Makefile` 进入 `scripts/`。脚本按领域组织：一
 
 | 名称 | 位置 | 必需 | 内容 |
 |---|---|---|---|
-| `HARMONYOS_TOOLS_REPO` | Actions variable | 打 HAP 时 | 存放 Command Line Tools 的私有仓库，如 `VOD-Studio/arkclash-toolchain` |
+| `HARMONYOS_TOOLS_REPO` | Actions variable | 打 HAP 时 | 存放 Command Line Tools 的私有仓库，如 `SJYssr/clash-verga-toolchain` |
 | `HARMONYOS_TOOLS_TAG` | Actions variable | 打 HAP 时 | 该仓库里的 Release tag，如 `clt-26.0.0.865` |
 | `HARMONYOS_TOOLS_TOKEN` | Actions secret | 打 HAP 时 | fine-grained token，只授予上面那个仓库的 Contents: Read |
 | `HARMONYOS_TOOLS_TOKEN` | **Dependabot** secret | 依赖 PR 打 HAP 时 | 同一个 token 再配一份：dependabot 的 PR 读不到 Actions secrets，缺了 HAP 任务会报错提示 |
@@ -120,14 +122,14 @@ CI 和本机都只经 `Makefile` 进入 `scripts/`。脚本按领域组织：一
    echo "<页面上的 SHA-256>  $Z" > SHA256
    # 单个附件不能超过 2GB，超过就分卷，CI 会按文件名顺序拼回去
    split -b 1900m "$Z" "$Z.part-"
-   gh repo create VOD-Studio/arkclash-toolchain --private
-   gh release create clt-26.0.0.865 -R VOD-Studio/arkclash-toolchain --title "Command Line Tools 26.0.0.865" \
-     --notes "华为 SDK，仅供 ArkClash CI 使用，禁止公开" "$Z".part-* SHA256
+   gh repo create SJYssr/clash-verga-toolchain --private
+   gh release create clt-26.0.0.865 -R SJYssr/clash-verga-toolchain --title "Command Line Tools 26.0.0.865" \
+     --notes "华为 SDK，仅供 Clash Verga CI 使用，禁止公开" "$Z".part-* SHA256
    ```
 3. 在 GitHub 的 Settings → Developer settings → Fine-grained tokens 新建 token：Resource owner 选仓库所在的组织，只选这个私有仓库，权限 Contents: Read-only。
-4. 在 ArkClash 仓库设置：
+4. 在 Clash Verga 仓库设置：
    ```sh
-   gh variable set HARMONYOS_TOOLS_REPO -b VOD-Studio/arkclash-toolchain
+   gh variable set HARMONYOS_TOOLS_REPO -b SJYssr/clash-verga-toolchain
    gh variable set HARMONYOS_TOOLS_TAG -b clt-26.0.0.865
    gh secret set HARMONYOS_TOOLS_TOKEN                 # 粘贴上一步的 token
    gh secret set HARMONYOS_TOOLS_TOKEN --app dependabot  # 同一个 token 再给 dependabot 一份
@@ -138,8 +140,8 @@ CI 和本机都只经 `Makefile` 进入 `scripts/`。脚本按领域组织：一
 `main` 的常规 CI 在配置了工具链时产出未签名调试包（`default` 与 `tablet-pc`），保留 14 天。选择一条 HAP 任务成功的 CI 运行并用运行编号下载后自行签名：
 
 ```sh
-gh run list -R VOD-Studio/ArkClash -w CI -b main -s success
-gh run download <运行编号> -R VOD-Studio/ArkClash -n hap-debug
+gh run list -R SJYssr/Clash-Verga -w CI -b main -s success
+gh run download <运行编号> -R SJYssr/Clash-Verga -n hap-debug
 ```
 
 ## 升级工具链
@@ -159,7 +161,7 @@ gh run download <运行编号> -R VOD-Studio/ArkClash -n hap-debug
 3. （可选）合入发版 PR 前，在 `docs/releases/v<版本>.md` 写入面向用户的纯文本商店级更新说明（见 `docs/releases/README.md`，不使用表情）。
 4. 审核并合并发版 PR。该提交改动了 `.release-please-manifest.json`，自动触发 `release.yml`：
    - 构建任务以 `fetch-depth: 0` 拉取完整历史并执行 `node scripts/tools/gen-about-data.mjs --strict` 刷新贡献者与开源组件清单，再复用经 SHA-256 校验的 NDK / CLT 工具链下载缓存（`fresh-tools: false`），但**不复用任何编译产物缓存**（`fresh-build: true`），同机干净构建一次 release 模式的未签名包；
-   - 生成 **Draft Release**（`draft: true`），上传 `ArkClash-<版本>-unsigned.hap`、`ArkClash-<版本>-tablet-pc-unsigned.hap`、`SHA256SUMS` 与来源证明；
+   - 生成 **Draft Release**（`draft: true`），上传 `Clash-verga-<版本>-unsigned.hap`、`Clash-verga-<版本>-tablet-pc-unsigned.hap`、`SHA256SUMS` 与来源证明；
    - 发布说明由 `scripts/ci/format-release-notes.py` 自动排版为双层结构：顶部为纯文本「新增功能 / 体验优化 / 问题修复」（优先采用 `docs/releases/v<版本>.md`，否则自动去除英文 scope、commit SHA 链接与内部项），底部以 `<details>` 折叠保留原始技术变更与校验命令；
    - 维护者在 GitHub Releases 页面预览草稿确认无误后，点击 **Publish release** 正式公开并创建 `v<版本>` tag。
 5. 补传或演练：

@@ -2,7 +2,7 @@
 
 ## 状态
 
-已采纳。扩展 [ADR-0040](0040-core-build-tags-and-host-tests.md)，关联 Issue #126。
+已采纳。扩展 [ADR-0040](0040-core-build-tags-and-host-tests.md)。
 
 ## 背景
 
@@ -29,5 +29,5 @@
 
 - 纯引擎与独立子系统可脱离根包完整夹具单独执行 `go test` 与 `-race` 回归，并由 CI `core-test` 自动覆盖。
 - 新增 `core/internal/*` 包必须同步在 `scripts/ci/check-core-arch/main.go` 登记依赖白名单并更新 `docs/architecture.md`。
-- Wave A 与 Wave B 均不触碰 `//go:build ohos` 文件或 C ABI 入口，验证以宿主回归、架构门禁与 CI NDK `core` 构建为主；阶段一（#125）的真机门禁仍需独立闭环。
+- Wave A 与 Wave B 均不触碰 `//go:build ohos` 文件或 C ABI 入口，验证以宿主回归、架构门禁与 CI NDK `core` 构建为主；阶段一的真机门禁仍需独立闭环。
 - 阶段三（收敛核心裸全局状态与 `Engine` 接口）将另开 issue 先评审接口，再决定后续拆包形态。

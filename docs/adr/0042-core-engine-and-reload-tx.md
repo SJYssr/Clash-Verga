@@ -13,7 +13,7 @@
 3. **子系统锁方向倒置**：`diagnostics`（9 处）与 `geo`（6 处）在后台协程、定时器或 HTTP 处理器中直接获取核心锁 `mu`，使锁顺序难以静态证明，且备份恢复改变 `CaptureLogs` 后未自动同步日志采集器。
 4. **平台入口耦合与缺少竞态门禁**：`core/lib.go`（`//go:build ohos`）直接操作核心锁与快照变量；CI 宿主测试尚未运行 `-race`。
 
-按 GitHub Issue #127 评审结论，本阶段聚焦状态机收口、事务统一、子系统锁倒置与门禁落地；目录拆包（原 Wave 3D）留待核心状态机稳定后另立独立 issue，上游 mihomo 非原子全局变量也单独立项，不在本阶段修改上游依赖。
+本阶段聚焦状态机收口、事务统一、子系统锁倒置与门禁落地；目录拆包（原 Wave 3D）留待核心状态机稳定后另立独立 issue，上游 mihomo 非原子全局变量也单独立项，不在本阶段修改上游依赖。
 
 ## 决定
 
@@ -43,9 +43,9 @@ e.lifecycle -> e.mu -> { providers.mu, geo.mu, diag.mu -> collector.mu -> diag.s
 ```
 
 - **`diagnosticsHub`**：由 `coreEngine` 持有，引擎在 `Start`、`BeginReload`、`EndReload(diagIdentity)`、`SetCaptureLogs`、`Stop` 节点按值下推运行身份与采集开关；`core/diagnostics*.go` 消除全部 9 处 `eng.mu` 锁调用，统计会话与 `statsMu` 并入 hub，且 `EndReload` 统一同步 `CaptureLogs`，顺带修复备份恢复修改日志开关后日志采集器未同步的问题。
-- **`geoHub`（`geoManager`）**：原包级 `activeGeo` 迁入 `coreEngine.geo`；定时器回调、worker 收尾、`beginAttempt` 与 `POST /arkclash/geo/update` 均改为只锁 `m.mu`，消除全部 6 处核心锁直接调用。
+- **`geoHub`（`geoManager`）**：原包级 `activeGeo` 迁入 `coreEngine.geo`；定时器回调、worker 收尾、`beginAttempt` 与 资源更新子路由 `POST /geo/update` 均改为只锁 `m.mu`，消除全部 6 处核心锁直接调用。
 - **Geo 设置与热换提交经引擎向下进入**：
-  - `POST /arkclash/geo/settings` 经 `e.ApplyGeoSettings`（`e.mu -> m.mu`）统一校验磁盘修订、下推设置并同步 `current.Geo` 与 mihomo 全局 URL，与备份恢复共用单向下推路径。
+  - 资源设置子路由 `POST /geo/settings` 经 `e.ApplyGeoSettings`（`e.mu -> m.mu`）统一校验磁盘修订、下推设置并同步 `current.Geo` 与 mihomo 全局 URL，与备份恢复共用单向下推路径。
   - 候选文件落盘与 reader/缓存热换在锁外完成下载、哈希、校验后，经 `e.CommitGeoSwap`（`e.mu -> m.mu`）串行提交并在内容变化时推进运行快照代次。保持该提交经过 `e.mu`，是因为上游 mihomo 在 `ParseRawConfig` 中调用的 `geodata.Init*` 会对缺失或损坏的 Geo 文件执行非原子 `os.Remove` + `os.OpenFile`，必须与配置热切换串行隔离。
 
 ### 5. 架构门禁收紧与 CI `-race` 覆盖

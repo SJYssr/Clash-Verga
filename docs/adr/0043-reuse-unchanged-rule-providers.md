@@ -13,8 +13,8 @@
 ## 决定
 
 - `scripts/core/patches/mihomo/provider-reuse.patch` 给 mihomo 加两个钩子：
-  - `config.ArkClashSetRuleProviderReuse` 登记的判断：`parseRuleProviders` 新建实例前先询问；返回运行中的实例时直接放进 provider 表。规则、DNS `nameserver-policy`、fake-ip 过滤和嗅探都在之后按这张表取 provider，所有引用一致指向同一个实例。只在这里替换，不在 `ApplyConfig` 里换：那时 DNS 等已经引用了新建的空实例。
-  - `executor.ArkClashSetProviderLoaded` 登记的判断：`loadProvider` 跳过已完成 `Initial` 的复用实例。再次 `Initial` 会重新解析，还会重复启动定时更新或文件监听。
+  - `config` 包在 `parseRuleProviders` 新建实例前调用复用判断函数；返回运行中的实例时直接放进 provider 表。规则、DNS `nameserver-policy`、fake-ip 过滤和嗅探都在之后按这张表取 provider，所有引用一致指向同一个实例。只在这里替换，不在 `ApplyConfig` 里换：那时 DNS 等已经引用了新建的空实例。
+  - `executor` 包在 `loadProvider` 中检查加载状态，跳过已完成 `Initial` 的复用实例。再次 `Initial` 会重新解析，还会重复启动定时更新或文件监听。
 - `core/rule_provider_reuse.go` 实现判断：
   - `prepareRawConfig` 在 `ParseRawConfig` 之前，对每个 rule-provider 定义（叠加覆写和规则集库之后）的 JSON 编码取 SHA-256 指纹，随 `inboundSettings` 传到应用阶段。
   - 钩子在每次启动内核时以原子方式登记，不用 `init()`（[0040](0040-core-build-tags-and-host-tests.md) 的白名单只留给路由注册和平台钩子）。

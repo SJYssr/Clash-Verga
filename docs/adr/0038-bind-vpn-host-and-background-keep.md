@@ -38,7 +38,7 @@ VPN 扩展因此处在第一档查杀范围，先于普通后台应用（400）�
 
 ## 决定
 
-**绑定（默认开启）**：VPN 扩展的 `onConnect` 返回空 `RemoteObject`，不承载业务调用，业务仍走 controller（[ADR-0003](0003-ui-core-via-external-controller.md)）。界面在认证状态确认宿主运行后，按 `bootId` 绑定一次，绑定失败不重试同一宿主。完整停止扩展前先解绑。绑定 Want 携带 `arkclashHostBinding`：宿主恰好退出时系统会借绑定拉起扩展，扩展据此直接停止，不写实例和停止回执。
+**绑定（默认开启）**：VPN 扩展的 `onConnect` 返回空 `RemoteObject`，不承载业务调用，业务仍走 controller（[ADR-0003](0003-ui-core-via-external-controller.md)）。界面在认证状态确认宿主运行后，按 `bootId` 绑定一次，绑定失败不重试同一宿主。完整停止扩展前先解绑。绑定 Want 携带 [`HOST_BINDING_PARAM`](../../entry/src/main/ets/shared/Runtime.ets) 标志：宿主恰好退出时系统会借绑定拉起扩展，扩展据此直接停止，不写实例和停止回执。
 
 **绑定断开即宿主退出**：用户希望保持连接、且没有停止回执（系统设置断开、其他 VPN 接管都会留下回执）时恢复连接，流程沿用启动和连接的单飞与代次保护。30 分钟内最多恢复 4 次，间隔依次为 2 秒、15 秒、1 分钟、5 分钟，之后等用户回到前台（[ADR-0037](0037-resume-after-vpn-reclaim.md)）。界面在前台时总是立即恢复；在后台时界面会被挂起，只有后台保持开启才恢复。
 

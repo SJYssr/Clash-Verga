@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SITE_DIR = path.resolve(__dirname, '..');
 const REPO_DIR = path.resolve(SITE_DIR, '..');
-const GITHUB_BLOB = 'https://github.com/VOD-Studio/ArkClash/blob/main';
+const GITHUB_BLOB = 'https://github.com/SJYssr/Clash-Verga/blob/harmony/verge';
 
 function ensureDir(dir) {
   fs.mkdirSync(dir, { recursive: true });
@@ -100,16 +100,17 @@ function rewriteLinks(markdown, rewriter) {
 
 function syncAssets() {
   const docsAssets = path.join(REPO_DIR, 'docs/assets');
+  const appIcon = path.join(REPO_DIR, 'entry/src/main/resources/base/media/startIcon.png');
   copyIfExists(
-    path.join(docsAssets, 'icon.png'),
+    appIcon,
     path.join(SITE_DIR, 'public/favicon.png'),
   );
   copyIfExists(
-    path.join(docsAssets, 'icon.png'),
+    appIcon,
     path.join(SITE_DIR, 'public/assets/icon.png'),
   );
   copyIfExists(
-    path.join(docsAssets, 'icon.png'),
+    appIcon,
     path.join(SITE_DIR, 'src/assets/icon.png'),
   );
   copyIfExists(
@@ -135,6 +136,12 @@ function syncAssets() {
   }
 }
 
+function adrSourceLink(target, parent) {
+  if (target === '../agents/platform-pitfalls.md') return `${parent}platform-pitfalls/`;
+  if (target.startsWith('../../')) return `${GITHUB_BLOB}/${target.slice(6)}`;
+  return null;
+}
+
 function syncDocs() {
   const devDir = path.join(SITE_DIR, 'src/content/docs/developer');
   const adrOutDir = path.join(devDir, 'adr');
@@ -146,7 +153,7 @@ function syncDocs() {
       src: 'docs/architecture.md',
       dest: path.join(devDir, 'architecture.md'),
       title: '系统架构',
-      description: 'ArkClash 双进程结构、连接时序、状态归属、ArkTS 分层与 Go 内核模块总览。',
+      description: 'Clash Verga 双进程结构、连接时序、状态归属、ArkTS 分层与 Go 内核模块总览。',
       sidebarOrder: 2,
       rewriter: (p) => {
         const m = p.match(/^adr\/([0-9]{4}-[^/]+)\.md$/);
@@ -213,7 +220,7 @@ function syncDocs() {
       src: 'GLOSSARY.md',
       dest: path.join(devDir, 'glossary.md'),
       title: '领域术语表',
-      description: 'ArkClash 界面、文档、issue 与架构决策中统一使用的领域词汇定义。',
+      description: 'Clash Verga 界面、文档、issue 与架构决策中统一使用的领域词汇定义。',
       sidebarOrder: 8,
       rewriter: () => null,
     },
@@ -221,7 +228,7 @@ function syncDocs() {
       src: 'CHANGELOG.md',
       dest: path.join(devDir, 'changelog.md'),
       title: '更新日志',
-      description: 'ArkClash 各版本的新增功能、架构演进与修复记录。',
+      description: 'Clash Verga 各版本的新增功能、架构演进与修复记录。',
       sidebarOrder: 9,
       rewriter: () => null,
     },
@@ -278,7 +285,7 @@ function syncDocs() {
     const transformed = rewriteLinks(body, (p) => {
       const m = p.match(/^([0-9]{4}-[^/]+)\.md$/);
       if (m) return `../${m[1]}/`;
-      return null;
+      return adrSourceLink(p, '../../');
     });
 
     const fm = buildFrontmatter({
@@ -297,11 +304,11 @@ function syncDocs() {
   const adrIndexTransformed = rewriteLinks(adrReadmeBody, (p) => {
     const m = p.match(/^([0-9]{4}-[^/]+)\.md$/);
     if (m) return `./${m[1]}/`;
-    return null;
+    return adrSourceLink(p, '../');
   });
   const adrIndexFm = buildFrontmatter({
     title: '架构决策记录（ADR）',
-    description: `ArkClash 关键技术取舍与设计理由的完整记录，共收录 ${adrFiles.length} 篇决策文档。`,
+    description: `Clash Verga 关键技术取舍与设计理由的完整记录，共收录 ${adrFiles.length} 篇决策文档。`,
     sidebarLabel: '索引总览',
     sidebarOrder: 0,
     editPath: 'docs/adr/README.md',
@@ -312,15 +319,17 @@ function syncDocs() {
 }
 
 function writeMetadata(adrList) {
-  const manifest = JSON.parse(readUtf8(path.join(REPO_DIR, '.release-please-manifest.json')));
+  const appConfig = readUtf8(path.join(REPO_DIR, 'AppScope/app.json5'));
+  const version = appConfig.match(/"versionName"\s*:\s*"([^"]+)"/)?.[1];
+  if (!version) throw new Error('无法读取 Clash Verga 应用版本');
   const goVersion = readUtf8(path.join(REPO_DIR, '.go-version')).trim();
   const meta = {
-    version: manifest['.'] || '0.6.0',
+    version,
     goVersion,
     adrCount: adrList.length,
-    repoUrl: 'https://github.com/VOD-Studio/ArkClash',
-    releasesUrl: 'https://github.com/VOD-Studio/ArkClash/releases/latest',
-    issuesUrl: 'https://github.com/VOD-Studio/ArkClash/issues',
+    repoUrl: 'https://github.com/SJYssr/Clash-Verga',
+    releasesUrl: 'https://github.com/SJYssr/Clash-Verga/releases',
+    issuesUrl: 'https://github.com/SJYssr/Clash-Verga/issues',
   };
   writeIfChanged(
     path.join(SITE_DIR, 'src/generated/meta.json'),

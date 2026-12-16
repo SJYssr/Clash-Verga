@@ -11,14 +11,14 @@ body:
     id: device
     attributes:
       label: 设备型号与系统版本
-      placeholder: Pura 70 Ultra，HarmonyOS 6.x（API 26）
+      placeholder: Pura 70 Ultra，HarmonyOS 7（API 26）
     validations:
       required: true
   - type: input
     id: version
     attributes:
-      label: ArkClash 版本
-      placeholder: 0.2.0
+      label: Clash Verga 版本
+      placeholder: 0.1.0
     validations:
       required: true
   - type: textarea
@@ -31,5 +31,5 @@ body:
     id: logs
     attributes:
       label: 日志
-      description: "`make log` 或 `hdc hilog | grep -E \"ArkClashCore|ClashVpnAbility\"` 的输出"
+      description: "请从 `make log` 中仅摘录与问题有关的日志，并遮盖敏感信息。"
       render: text

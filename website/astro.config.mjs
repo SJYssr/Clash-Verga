@@ -4,13 +4,13 @@ import tailwindcss from '@tailwindcss/vite';
 
 // 默认指向 GitHub Pages 子路径；CI 中由 configure-pages 注入真实 origin/base_path（支持自定义域名）。
 const hasPagesEnv = Boolean(process.env.PAGES_ORIGIN);
-const site = process.env.SITE_URL || process.env.PAGES_ORIGIN || 'https://vod-studio.github.io';
+const site = process.env.SITE_URL || process.env.PAGES_ORIGIN || 'https://sjyssr.github.io';
 const base =
   process.env.SITE_BASE !== undefined
     ? process.env.SITE_BASE
     : hasPagesEnv
       ? (process.env.PAGES_BASE_PATH ?? '')
-      : '/ArkClash';
+      : '/Clash-Verga';
 
 export default defineConfig({
   site,
@@ -18,7 +18,7 @@ export default defineConfig({
   trailingSlash: 'always',
   integrations: [
     starlight({
-      title: 'ArkClash',
+      title: 'Clash Verga',
       description: '基于 mihomo 的原生 HarmonyOS NEXT 代理客户端，双进程隔离、轻量省电、支持热切换与进阶覆写。',
       defaultLocale: 'root',
       locales: {
@@ -29,18 +29,18 @@ export default defineConfig({
       },
       logo: {
         src: './src/assets/icon.png',
-        alt: 'ArkClash 图标',
+        alt: 'Clash Verga 图标',
       },
       favicon: '/favicon.png',
       social: [
         {
           icon: 'github',
           label: 'GitHub',
-          href: 'https://github.com/VOD-Studio/ArkClash',
+          href: 'https://github.com/SJYssr/Clash-Verga',
         },
       ],
       editLink: {
-        baseUrl: 'https://github.com/VOD-Studio/ArkClash/edit/main/website/',
+        baseUrl: 'https://github.com/SJYssr/Clash-Verga/edit/harmony/verge/website/',
       },
       lastUpdated: false,
       customCss: ['./src/styles/starlight.css'],

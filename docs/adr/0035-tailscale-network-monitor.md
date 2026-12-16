@@ -2,7 +2,7 @@
 
 ## 背景
 
-ArkClash 的 mihomo 内核以 Linux 为构建目标。Tailscale 出站首次拨号或解析 DNS 时启动 tsnet，其网络监视器需要读取网卡和默认路由。鸿蒙应用沙箱限制 Linux netlink，而代理配置校验只创建适配器，无法验证这一步。[平台约束](../agents/platform-pitfalls.md)
+Clash Verga 的 mihomo 内核以 Linux 为构建目标。Tailscale 出站首次拨号或解析 DNS 时启动 tsnet，其网络监视器需要读取网卡和默认路由。鸿蒙应用沙箱限制 Linux netlink，而代理配置校验只创建适配器，无法验证这一步。[平台约束](../agents/platform-pitfalls.md)
 
 ## 决定
 
@@ -18,6 +18,6 @@ VPN 进程通过 Network Kit 获取默认物理网络的网卡名称、地址和
 
 两个 tailnet 可以把同一 IP 分给名称不同的同伴。先用域名访问第一个同伴，再热切到第二个 tailnet，mihomo 可能仍保留旧域名供规则匹配。Tailscale 的 TCP 出站在此时使用报文里的真实目标 IP。修复前，按规则访问该 IP 连续两次返回 503；修复后同一真机两次均收到新同伴的响应，分别耗时 19 和 20 ms，直接使用新域名也成功。
 
-通过 USB 连接的测试 DERP 中继预热后，用设备内核连续向同伴发起 20 次 HTTP 请求，每次新建 TCP 连接，端到端耗时中位数为 7 ms，P95 为 13 ms。热切换测试期间系统三次回收 VPN 进程，`hidumper -e --list com.vodstudio.arkclash:vpn` 的原因均为 `SwapFull`，安装测试包前也有同类记录。8 小时耗电和 24 小时稳定性仍待同机对照测量。
+通过 USB 连接的测试 DERP 中继预热后，用设备内核连续向同伴发起 20 次 HTTP 请求，每次新建 TCP 连接，端到端耗时中位数为 7 ms，P95 为 13 ms。热切换测试期间系统三次回收 VPN 进程，系统退出记录中的原因均为 `SwapFull`，安装测试包前也有同类记录。8 小时耗电和 24 小时稳定性仍待同机对照测量。
 
 蜂窝用例仅把测试控制服务经 USB 转发，数据使用 Tailscale 公网香港 DERP。手机浏览器成功访问同伴，指定出口节点也返回了预期正文。验证期间蜂窝接口 `rmnet0` 收发计数分别增加 27,411 和 16,280 字节，VPN 进程保持不变。现场没有可加入的 Wi-Fi，Wi-Fi 与蜂窝之间的双向切换仍待真机验证。

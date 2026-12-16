@@ -4,34 +4,24 @@ description: 管理全局与配置级附加规则、命名出口、本地代理�
 ---
 
 import { Aside } from '@astrojs/starlight/components';
-import { Image } from 'astro:assets';
-import advancedConfig from '../../../assets/screenshot-advanced-config.webp';
 
 ## 附加规则与命名出口
 
 ### 全局与配置级附加规则
 
-- **全局附加规则**：在「工具 → 进阶配置 → 附加规则」管理，可供订阅与普通本地配置使用。结构化自定义配置在编辑器中管理自己的规则。
-- **配置级附加规则**：在「配置 → 更多 → 覆写 → 配置附加规则」中为单份配置单独增补规则、指定最终 `MATCH` 目标，或临时停用某条全局规则。
+- **全局附加规则**：在「设置 → 附加规则」管理，可供订阅与普通本地配置使用。结构化自定义配置在编辑器中管理自己的规则。
+- **配置级附加规则**：在「订阅 → 更多 → 覆写 → 配置附加规则」中为单份配置单独增补规则、指定最终 `MATCH` 目标，或临时停用某条全局规则。
 
 ### 命名出口
 
 用命名出口可在不同配置中复用同一条附加规则：
 
 1. 添加规则时，选择或新建命名出口，例如「流媒体」。
-2. 在「配置 → 更多 → 覆写 → 命名出口」为该名称指定当前配置中的节点或代理组。
+2. 在「订阅 → 更多 → 覆写 → 命名出口」为该名称指定当前配置中的节点或代理组。
 
 ## 自定义资源库
 
-打开「工具 → 进阶配置」，在「自定义资源」分组中选择相应入口。
-
-<Image
-  src={advancedConfig}
-  alt="进阶配置页下方的自定义资源分组显示代理、规则集、筛选和图标集"
-  class="doc-screenshot"
-  width={360}
-  densities={[1, 2]}
-/>
+打开「设置 → 扩展」，选择要管理的资源。
 
 ### 1. 自定义代理库（「代理」）
 
@@ -53,7 +43,7 @@ import advancedConfig from '../../../assets/screenshot-advanced-config.webp';
 ### 4. 图标集（「图标集」）
 
 - 支持从本地 JSON 文件或远程 URL 导入图标集。VPN 已连接时，清单下载遵循当前分流规则。
-- 编辑配置时点「选择图标」，可给代理组选择图标、填写图标 URL 或移除图标。保存并应用配置后，可在代理页和仪表盘查看效果。
+- 编辑配置时点「选择图标」，可给代理组选择图标、填写图标 URL 或移除图标。保存并应用配置后，可在代理页和首页查看效果。
 
 <Aside type="note">
   相关存储格式与内核校验架构可参阅 [ADR-0024](../../developer/adr/0024-local-proxy-library/)、[ADR-0025](../../developer/adr/0025-managed-rule-sets/)、[ADR-0026](../../developer/adr/0026-proxy-filter-presets/) 与 [ADR-0027](../../developer/adr/0027-icon-set-library/)。

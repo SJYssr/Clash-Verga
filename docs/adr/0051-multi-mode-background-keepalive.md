@@ -6,7 +6,7 @@
 
 ## 背景
 
-[ADR-0046](0046-adaptive-background-keepalive-and-run-settings.md) 引入了设备自适应原生保活（`2in1` 优先 `taskKeeping`，其余设备用 `dataTransfer` + 系统实况窗）。在实际使用中，部分用户因低速流量被系统暂停、不想常驻实况窗、或在不同机型/系统策略下测试留存效果，明确要求在「运行」页提供可选的四种保活方式：
+[ADR-0046](0046-adaptive-background-keepalive-and-run-settings.md) 引入了设备自适应原生保活（`2in1` 优先 `taskKeeping`，其余设备用 `dataTransfer` + 系统实况窗）。在实际使用中，部分用户因低速流量被系统暂停、不想常驻实况窗、或在不同机型/系统策略下测试留存效果，明确要求在「后台保活」页提供可选的四种保活方式：
 
 1. **通知（默认）**：沿用现有自适应通道（`taskKeeping` / `dataTransfer` + `LIVE_VIEW`）。
 2. **音频**：`audioPlayback` 长时任务 + `AVSession` + 静音混音 `AudioRenderer`。
@@ -28,8 +28,8 @@
    - **通知（`notice`）**：保持 `taskKeeping` 优先、回退 `dataTransfer` + `LIVE_VIEW` 的既有行为。
    - **音频（`audio`）**：先创建并激活 `'audio'` 类型 `AVSession`（绑定 `WantAgent` 与 `play`/`pause`/`stop` 回调），启动 `STREAM_USAGE_MUSIC`、`16kHz` 单声道 `S16LE` 的 `AudioRenderer` 并调用 `setSilentModeAndMixWithOthers(true)` 输出零值 PCM（不抢占其他应用音频焦点），随后申请 `audioPlayback` 长时任务；若被拒或取消则立即释放渲染器与会话；用户在播控中心暂停/停止时同步结束任务并标记 `removed`。
    - **定位（`location`）**：授权流程遵循 HarmonyOS 规范——先通过 `requestPermissionsFromUser` 申请 `APPROXIMATELY_LOCATION`，获得前台权限后再通过 `requestPermissionOnSetting` 引导用户授予 `LOCATION_IN_BACKGROUND`（「始终允许」）；订阅使用 `LOW_POWER_CONSUMPTION`、`interval: 60` 秒以降低耗电；回调直接丢弃 `Location` 对象，不记录、不落盘、不上报任何坐标。
-   - **画中画（`pip`）**：在 `pages/PipKeepHost.ets` 实现 `KeepPipHost` 接口并在 `Index.aboutToAppear` 注入 `BackgroundKeep`，保持 `client/` 层不依赖 ArkUI `BuilderNode` / `NodeController` / 主题模块（满足 `scripts/check-arch.py`）。使用 `PiPWindow.create(config, contentNode)`（`typeNode.XComponent` + `customUIController` 状态卡片、`VIDEO_LIVE`、`controlGroups: []`），调用 `setAutoStartEnabled(true)` 实现退到后台自动弹出小窗，同时在「运行」页提供手动「开启小窗 / 收起小窗」按钮。`running` 仅在小窗实际展开（`STARTED`）时返回 `true`；不调用 `startBackgroundRunning` / `stopBackgroundRunning`。
-4. **运行页交互与如实状态反馈**：
+   - **画中画（`pip`）**：在 `pages/PipKeepHost.ets` 实现 `KeepPipHost` 接口并在 `Index.aboutToAppear` 注入 `BackgroundKeep`，保持 `client/` 层不依赖 ArkUI `BuilderNode` / `NodeController` / 主题模块（满足 `scripts/check-arch.py`）。使用 `PiPWindow.create(config, contentNode)`（`typeNode.XComponent` + `customUIController` 状态卡片、`VIDEO_LIVE`、`controlGroups: []`），调用 `setAutoStartEnabled(true)` 实现退到后台自动弹出小窗，同时在「后台保活」页提供手动「开启小窗 / 收起小窗」按钮。`running` 仅在小窗实际展开（`STARTED`）时返回 `true`；不调用 `startBackgroundRunning` / `stopBackgroundRunning`。
+4. **后台保活页交互与状态反馈**：
    - `RunPage` 在「后台保活」展开区内加入「保活方式」四段 `CapsuleSeg`（`通知 | 音频 | 定位 | 画中画`）与等高胶囊预览卡，切换分段不产生垂直抖动。
    - `BackgroundKeep` 记录 `continuousTaskSuspend` 的 `suspendReason`，`RunPage` 映射展示具体暂停原因（低速流量 / 静音播放 / 音频未播放 / 定位未活动 / 设备静止 / 权限不足）与内联「重试」；选择「定位」且设备支持定位时，「权限」分组就地展示「后台定位」授权行。
    - 修正 `BackgroundKeep.apply()`：当 `wanted === true` 且启动失败（非权限缺失，例如系统拒绝、定位服务关闭或设备不支持）时保留 `state = 'failed'`，不再被覆写回 `'idle'`。

@@ -1,6 +1,6 @@
-# ArkClash
+# Clash Verga
 
-原生 HarmonyOS NEXT 代理客户端：ArkTS/ArkUI 界面，mihomo 内核（Go，交叉编译成 `libclash.so`）。交互参考 FlClash，许可证 GPL-3.0。
+面向 HarmonyOS 7 的原生代理客户端：ArkTS/ArkUI 界面，mihomo 内核（Go，交叉编译成 `libclash.so`）。许可证 GPL-3.0。
 
 ## 第一次接手
 
@@ -16,7 +16,7 @@
 
 ## 架构
 
-UI 进程只做界面，内核和 TUN 在 VPN 进程里，两者只通过 mihomo controller 和 `filesDir` 文件通信。新增目录、跨进程改动、调整依赖方向前读 `docs/architecture.md`。做出新的架构取舍时在 `docs/adr/` 写一份决策记录。ArkClash 接管的配置项（TUN、controller、进程查找、DNS 开关、节点选择存储，以及用户在界面上选过的出站模式和局域网代理）统一由 `core/lifecycle.go` 的 `applyOverrides` 强制，热切换后也保持。节点选择用 `profiles/<id>.selected.json`，关闭 mihomo 的全局 `profile.store-selected`，恢复每配置选择后才启用转发。
+UI 进程只做界面，内核和 TUN 在 VPN 进程里，两者只通过 mihomo controller 和 `filesDir` 文件通信。新增目录、跨进程改动、调整依赖方向前读 `docs/architecture.md`。做出新的架构取舍时在 `docs/adr/` 写一份决策记录。Clash Verga 接管的配置项（TUN、controller、进程查找、DNS 开关、节点选择存储，以及用户在界面上选过的出站模式和局域网代理）统一由 `core/internal/config/compose.go` 的 `ApplyOverrides` 强制，热切换后也保持。节点选择用 `profiles/<id>.selected.json`，关闭 mihomo 的全局 `profile.store-selected`，恢复每配置选择后才启用转发。
 
 ## 提交
 
@@ -34,7 +34,7 @@ UI 进程只做界面，内核和 TUN 在 VPN 进程里，两者只通过 mihomo
 动到内核、NAPI 或 VPN 的改动，以真机跑通为完成标准：`make hap && make run`，连接后用浏览器打开一个被墙的站点，并在 `make log` 里看到这条连接命中了代理节点。
 
 - 点界面自己来：`hdc shell uitest dumpLayout` 找按钮坐标，`uitest uiInput click x y` 点击；打开网页用 `aa start -A ohos.want.action.viewData -U <网址>`。布局文件里有输入框中的订阅链接，只解析 Button 节点，设备上和本地的布局文件用完立即删除。
-- 崩溃日志只按文件名精确拉取 ArkClash 自己的（`/data/log/faultlog/faultlogger/cppcrash-com.vodstudio.arkclash-*`）。设备上其他应用的日志是用户隐私。
+- 崩溃日志只按文件名精确拉取 Clash Verga 自己的（`/data/log/faultlog/faultlogger/cppcrash-io.verge.harmony.client-*`，包名以 `AppScope/app.json5` 为准）。设备上其他应用的日志是用户隐私。
 - 符号化：去掉 `-s -w` 另编一份到临时目录，用 `llvm-symbolizer --obj` 解析崩溃地址。
 
 ## 平台陷阱
@@ -56,7 +56,7 @@ UI 进程只做界面，内核和 TUN 在 VPN 进程里，两者只通过 mihomo
 
 写或改 ArkUI 页面、组件前读 `docs/agents/ui.md`。
 
-所有可纵向滚动的页面沿用「工具」页的沉浸滚动。一级页面复用 `TabPage`，二级页面复用 `ScrollDestination`。停在顶部时，首项完整显示在标题栏下方。上滑时，正文从固定的标题和操作按钮背后穿过，标题区呈现渐变模糊。标题与按钮避让系统状态栏，按钮保持可点击。验收覆盖首屏、滚动中和回到顶部三个状态。
+所有可纵向滚动的页面沿用「设置」页的沉浸滚动。一级页面复用 `TabPage`，二级页面复用 `ScrollDestination`。停在顶部时，首项完整显示在标题栏下方。上滑时，正文从固定的标题和操作按钮背后穿过，标题区呈现渐变模糊。标题与按钮避让系统状态栏，按钮保持可点击。验收覆盖首屏、滚动中和回到顶部三个状态。
 
 ## Agent skills
 

@@ -1,6 +1,6 @@
 # 0031 原子恢复配置库与 WebDAV 备份
 
-议题 [#85](https://github.com/VOD-Studio/ArkClash/issues/85) 描述的独立 Store 尚未进入本分支。备份保留现有配置与资源模型，并采用一个明确的提交点切换配置库。应用继续使用 mihomo 控制器与沙箱完成跨进程通信。
+备份保留现有配置与资源模型，并采用一个明确的提交点切换配置库。应用继续使用 mihomo 控制器与沙箱完成跨进程通信。
 
 - `libarkstore.so` 是独立的异步 NAPI 入口。首次备份操作才加载 ZIP、SHA-256 和离线 WebDAV 实现，界面进程不加载 `libclash.so`。
 - `.profile-storage.lock` 位于配置库外。ArkTS 文件锁和 Go flock 共用同一文件。配置下载的临时文件与任务锁留在 `profile-work/`，运行态、Geo 数据库和其他缓存留在库外。

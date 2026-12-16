@@ -11,7 +11,7 @@ ADR-0029 将日志观察器绑定在日志页订阅期间，离开页面或热�
 ## 决定
 
 - **按内核 boot 持续采集**：开启「日志捕获」后，内核在启动完成或保存常规设置时立即注册日志观察器，将最近 5,000 条记录保存在内核内存环形缓冲中，不落盘。离开日志页、应用进入后台或热切换配置均不停止采集、不清空缓冲；关闭「日志捕获」或内核完全停止时释放观察器与缓冲。
-- **按 boot 订阅与显式清空**：`/arkclash/diagnostics/logs` 只校验 `expectedBootId`（不再绑定 `configRevision`），页面可见时订阅实时帧，不可见时退订以节省界面电量，重新打开时从当前 boot 的环形快照恢复完整历史。新增 `POST /arkclash/diagnostics/logs/clear`（带 `expectedBootId`），允许用户清空内核日志缓冲并向在线页面推送空 `reset`。
+- **按 boot 订阅与显式清空**：日志子路由 `/diagnostics/logs` 只校验 `expectedBootId`（不再绑定 `configRevision`），页面可见时订阅实时帧，不可见时退订以节省界面电量，重新打开时从当前 boot 的环形快照恢复完整历史。新增 `POST /diagnostics/logs/clear`（带 `expectedBootId`），允许用户清空内核日志缓冲并向在线页面推送空 `reset`。
 - **结构化字段与安全脱敏**：
   - 连接路由、拨号失败与 DNS 日志按 mihomo 固定模板（对齐 FlClash v0.9.3）拆出 `tag`、`target`、`source`、`rule`、`proxy`、`reason` 和 `detail` 等可选字段，便于界面分层排版和按关键字检索；来源中的进程与 UID 仍不输出。
   - 拨号错误正文与组件动态日志（sing-tun、gVisor、WireGuard 等）保留诊断语义，但统一脱敏 URL、凭据/令牌、`private_key`/`preshared_key`、WireGuard IPC 配置正文、`lookup` 上游域名以及裸 IPv4/IPv6 地址；DNS 上游保留公开协议与主机名并剥离凭据、查询参数与私有路径。

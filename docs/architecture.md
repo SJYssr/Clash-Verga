@@ -11,12 +11,12 @@ flowchart LR
     features --> client["client/CoreClient"]
   end
   subgraph VPN["VPN 进程（ClashVpnAbility）"]
-    ability["vpn/ClashVpnAbility"] --> bridge["libarkclash.so（NAPI）"]
+    ability["vpn/ClashVpnAbility"] --> bridge["NAPI 桥接库"]
     bridge --> core["libclash.so（mihomo）"]
     core -- "配置 / VPN 命令<br/>（线程安全函数）" --> ability
   end
   sys["系统 VPN 服务"]
-  client -- "HTTP / WebSocket<br/>127.0.0.1:19090 + secret<br/>mihomo API 和 /arkclash/" --> core
+  client -- "HTTP / WebSocket<br/>127.0.0.1:19090 + secret<br/>mihomo API 和应用控制接口" --> core
   client -- "filesDir 文件<br/>runtime.json / core_error.txt<br/>profiles/" --> ability
   client -- "startVpnExtensionAbility" --> sys
   sys -- "拉起 / 销毁" --> ability
@@ -27,10 +27,10 @@ flowchart LR
 - **VPN 进程**是内核的唯一宿主，可先启动无 TUN 的核心。只有连接时才创建系统 VPN 并附加 TUN；普通断开保留核心。系统销毁扩展后不承诺驻留或转发（[ADR-0017](adr/0017-core-ready-without-vpn.md)）；已连接时宿主被回收、没有留下停止回执的，回到前台、内核就绪后恢复一次连接（[ADR-0037](adr/0037-resume-after-vpn-reclaim.md)）。
 - UI 在宿主运行时绑定 VPN 扩展，扩展回收优先级随 UI 降为 UI 加 100；绑定不传数据，断开回调用作宿主退出信号，前台立即恢复连接。用户开启「后台保持连接」时，UI 连接期间按设备能力持有长时任务（支持 `taskKeeping` 时优先计算任务，否则使用数据传输与实况窗，并可选通知栏断开按钮），后台也立即恢复（[ADR-0038](adr/0038-bind-vpn-host-and-background-keep.md)、[ADR-0046](adr/0046-adaptive-background-keepalive-and-run-settings.md)）。
 - 两个进程之间只有两条通道（[ADR-0003](adr/0003-ui-core-via-external-controller.md)）：
-  - **内核控制面**：mihomo external-controller 承载运行查询、节点选择、测速、规则探测、流量与事件。ArkClash 路由在 `/arkclash/` 下：Go 处理运行快照、选择事务和热切换，订阅命令经 NAPI 转给 VPN 进程的 ArkTS（[ADR-0009](adr/0009-controller-commands.md)）。独立进程专用的 `PUT`/`PATCH /configs`、`/restart`、`/upgrade` 保持关闭。
+  - **内核控制面**：mihomo external-controller 承载运行查询、节点选择、测速、规则探测、流量与事件。Clash Verga 的专用接口由 `core/internal/api/api.go` 中的 `Server.Mount` 统一注册。下文用相对于该子路由的路径表示应用接口，完整请求需加上 `Mount` 中声明的公共前缀。Go 处理运行快照、选择事务和热切换，订阅命令经 NAPI 转给 VPN 进程的 ArkTS（[ADR-0009](adr/0009-controller-commands.md)）。独立进程专用的 `PUT`/`PATCH /configs`、`/restart`、`/upgrade` 保持关闭。
   - **文件通道**：`shared/Runtime.ets` 交接启动设置、错误和停止回执；`shared/profiles/Store.ets` 保存配置列表、内容、摘要及每配置节点选择。跨进程短提交持有存储锁，下载使用独立资源任务锁，不占住提交锁等待网络。
-- 配置覆写脚本与绑定保存在 `profiles/scripts.json`，由 UI 和 VPN 扩展在配置存储锁下提交。运行中的脚本和规则修订随状态推送，已保存修订通过认证的 `/arkclash/scripts/apply` 应用。订阅和普通本地配置先执行已选 QuickJS 脚本，再合并附加规则。结构化自定义配置使用自身的规则。两种路径都经 `applyOverrides` 应用平台、常规和 DNS 设置。参见 [ADR-0023](adr/0023-profile-scripts-in-vpn.md)、[ADR-0030](adr/0030-composed-overrides-and-live-status.md) 和 [ADR-0032](adr/0032-structured-custom-profile.md)。
-- UI 进程通过 `protectProcessNet()` 和应用排除名单保持直连；Go 出站由 `core/internal/platform/socket.go` 逐 socket 绑定物理网络，使用 Network Kit 回调驱动的默认网络句柄缓存与并发槽位控制并保持 fail-closed（[ADR-0008](adr/0008-bind-core-sockets-to-physical-network.md)、[ADR-0053](adr/0053-memory-footprint-and-isolated-source-editor.md)）。在线出口与服务检查走 `POST /arkclash/probe`，由内核按当前规则拨号，不要求订阅开放 HTTP 代理端口；停止时用 SDK 流式直连。两条路径共用 `client/ServiceRules.ets` 的 FlClash `be847366` 服务协议，不能统一用首页 HEAD 或仅凭 HTTP 状态判断服务可用性。
+- 配置覆写脚本与绑定保存在 `profiles/scripts.json`，由 UI 和 VPN 扩展在配置存储锁下提交。运行中的脚本和规则修订随状态推送，已保存修订通过认证的 `/scripts/apply` 应用。订阅和普通本地配置先执行已选 QuickJS 脚本，再合并附加规则。结构化自定义配置使用自身的规则。两种路径都经 `applyOverrides` 应用平台、常规和 DNS 设置。参见 [ADR-0023](adr/0023-profile-scripts-in-vpn.md)、[ADR-0030](adr/0030-composed-overrides-and-live-status.md) 和 [ADR-0032](adr/0032-structured-custom-profile.md)。
+- UI 进程通过 `protectProcessNet()` 和应用排除名单保持直连；Go 出站由 `core/internal/platform/socket.go` 逐 socket 绑定物理网络，使用 Network Kit 回调驱动的默认网络句柄缓存与并发槽位控制并保持 fail-closed（[ADR-0008](adr/0008-bind-core-sockets-to-physical-network.md)、[ADR-0053](adr/0053-memory-footprint-and-isolated-source-editor.md)）。在线出口与服务检查走 `POST /probe`，由内核按当前规则拨号，不要求订阅开放 HTTP 代理端口；停止时用 SDK 流式直连。两条路径共用 `client/ServiceRules.ets` 的 FlClash `be847366` 服务协议，不能统一用首页 HEAD 或仅凭 HTTP 状态判断服务可用性。
 - 探测请求携带目标 URL、方法、正文模式、可选目标请求头/正文与重定向策略；controller 凭据不进入目标请求，跨源跳转移除目标 Authorization，并禁止 307/308 跨源重放非空正文。UI 与内核各约束四个实际执行名额，旧请求结束才释放；单步最多 10 秒、整批服务最多 60 秒，多步检查也必须保持同一 boot/revision。
 - 探测响应包含目标状态、正文片段、最终 URL、Location、响应头延迟及 boot/revision。目标 403 等状态仍放在成功的 controller 信封内，不混同 controller 的 409/429/503/504。正文按用途限制：`none` 不收集正文，`small`/`html` 保留 16/512 KiB 前缀，`json` 必须是完整的至多 64 KiB，`scan` 最多扫描 8 MiB、返回首次命中起的当前窗口（32 KiB 加 256 字节重叠），保留同窗口内优先于地区的拒绝证据，不积存整页 HTML。
 - 内核取得响应头后可立即停止无正文请求或命中的扫描。SDK 直连若没有提供状态行，则必须等 `requestInStream()` 完成才能可靠取得状态码：正文收集停止后丢弃后续块，应用累计接收超过 8 MiB 或超时即失败；该数值不是包含压缩、在途数据的网络流量上限。直连延迟保留头事件时间，没有状态行时无法严格区分中间响应头与最终响应头。
@@ -51,10 +51,10 @@ sequenceDiagram
   Ext->>Core: start（配置可为空，不带 fd）
   Core->>Core: 加载 resolver、节点与选择，屏蔽业务入口
   loop 有界等待认证核心就绪
-    UI->>Core: GET /arkclash/status（running）
+    UI->>Core: GET /status（running）
   end
   UI->>UI: 点击连接，短锁写 intent + operation token
-  UI->>Core: POST /arkclash/vpn/connect（boot/profile/configRevision）
+  UI->>Core: POST /vpn/connect（boot/profile/configRevision）
   Core->>Ext: 进入统一操作队列
   Ext->>Sys: create(VpnConfig，排除本应用 UID)
   Sys-->>Ext: 原始 TUN fd
@@ -64,7 +64,7 @@ sequenceDiagram
   Note over Ext,UI: 每个异步返回重核 secret/token/intent；失败保留真实资源事实
 ```
 
-断开：UI 先原子写停止意图和新 token，再发 `/arkclash/vpn/disconnect`。扩展在同一队列里关闭业务入口、已接受的转发连接和 Go TUN，并独立尝试销毁系统 VPN；清理失败保留 `vpnCreated/tunAttached/listenersOpen` 与错误，不报停止成功。controller、resolver/fake-IP、节点、选择、测速结果和 scheduler 保留，boot/configRevision 不变；完整换配置才更新配置身份并取消旧测速。系统持有原 fd，Go 只持有 Linux 获取接口时复制的 `F_DUPFD_CLOEXEC` 副本；关闭失败不重复 close 可能已复用的描述符。
+断开：UI 先原子写停止意图和新 token，再发 `/vpn/disconnect`。扩展在同一队列里关闭业务入口、已接受的转发连接和 Go TUN，并独立尝试销毁系统 VPN；清理失败保留 `vpnCreated/tunAttached/listenersOpen` 与错误，不报停止成功。controller、resolver/fake-IP、节点、选择、测速结果和 scheduler 保留，boot/configRevision 不变；完整换配置才更新配置身份并取消旧测速。系统持有原 fd，Go 只持有 Linux 获取接口时复制的 `F_DUPFD_CLOEXEC` 副本；关闭失败不重复 close 可能已复用的描述符。
 
 扩展销毁后 3 秒内释放不了资源（启动卡在内核调用、清理失败），宿主记一条运行事件后结束自身进程，不写停止回执，由进程取证确认停止；用户主动启动遇到连不上的残留宿主时先停掉它再启动（[ADR-0047](adr/0047-persistent-run-events-and-log-redaction-switch.md)）。完整关闭仅用于扩展销毁、启动失败或明确恢复未知宿主：等待启动和操作队列收尾，分别停止核心与销毁平台 VPN，两者都成功才写 `runtime-stopped.json`。启动从等待配置短提交起由 `CoreClient` 单飞 Promise 和宿主代次保护，覆盖 runtime 已写好但系统尚未创建 VPN 进程的窗口；此时宿主查询仍为 unknown。停止回执绑定 secret+instance；系统直接杀死进程或重启没有回执时，沿用系统仅剩调用方 UI 进程的前后文件取证。controller 失联、空进程列表或查询异常均不证明停止（[ADR-0013](adr/0013-runtime-host-process-evidence.md)）。完整关闭同步退休 controller 的 HTTP/WebSocket 连接，旧流不能越过新 boot。
 
@@ -101,30 +101,30 @@ sequenceDiagram
 | 应用更新设置和临时 HAP | UI 的 `app-update` preferences 与缓存 | UI、系统下载服务 | UI |
 | 应用主题（深浅色、色板、导航及字体） | UI 的 `appearance` preferences | UI | UI；不进入 VPN 进程 |
 | 运行时状态（节点选择、连接、流量、正在运行的配置） | 内核内存 | 内核 | UI，经 controller |
-| `traffic-usage.json`（最近 31 天按小时的流量用量与明细） | 应用沙箱 | Go 内核（[ADR-0048](adr/0048-hourly-traffic-usage-in-core.md)） | 首页与流量统计页：离线读文件，在线订阅轻量 `/arkclash/usage`，统计页按需查询 `/arkclash/usage/breakdown` |
+| `traffic-usage.json`（最近 31 天按小时的流量用量与明细） | 应用沙箱 | Go 内核（[ADR-0048](adr/0048-hourly-traffic-usage-in-core.md)） | 首页与流量统计页：离线读文件，在线订阅轻量 `/usage`，统计页按需查询 `/usage/breakdown` |
 | 连接 recent/live 与 DNS 诊断历史 | 内核与 UI 内存，不落盘 | 内核观察 hook 写入有界历史，应用级接收端维持采集 | 对应工具页，经独立诊断 WebSocket |
 
-Geo 资源页使用 `/arkclash/geo`、`/arkclash/geo/settings`、`/arkclash/geo/update` 和独立 `/arkclash/geo/events` 最新值快照流。离线只读文件信息和编辑设置，页面可见且本次 boot 转发就绪后才订阅、下载；隐藏不取消内核任务。下载串行、可取消，文件与 reader/cache 原子切换，不重建 TUN。归属与 bundle 保护见 [ADR-0015](adr/0015-geo-resource-management.md)。
+Geo 资源页使用 `/geo`、`/geo/settings`、`/geo/update` 和独立 `/geo/events` 最新值快照流。离线只读文件信息和编辑设置，页面可见且本次 boot 转发就绪后才订阅、下载；隐藏不取消内核任务。下载串行、可取消，文件与 reader/cache 原子切换，不重建 TUN。归属与 bundle 保护见 [ADR-0015](adr/0015-geo-resource-management.md)。
 
-运行中 Provider 管理使用 `/arkclash/providers`、`/arkclash/providers/events`、`/arkclash/providers/update` 与 `/arkclash/providers/replace`，按 `(kind, name)` 唯一区分同名 `proxy-provider` 与 `rule-provider`，所有操作均带 `bootId` 与 `configRevision` 核对并按单项互斥；本地替换文件由 UI 暂存到 `profile-work/`，校验通过后才原位写入并生效。代理节点入库通过 `POST /arkclash/proxies/definition` 按节点实例 `id`（而非显示名）提取原始定义，再走自定义代理库校验与存储流程。
+运行中 Provider 管理使用 `/providers`、`/providers/events`、`/providers/update` 与 `/providers/replace`，按 `(kind, name)` 唯一区分同名 `proxy-provider` 与 `rule-provider`，所有操作均带 `bootId` 与 `configRevision` 核对并按单项互斥；本地替换文件由 UI 暂存到 `profile-work/`，校验通过后才原位写入并生效。代理节点入库通过 `POST /proxies/definition` 按节点实例 `id`（而非显示名）提取原始定义，再走自定义代理库校验与存储流程。
 
-全局 DNS 由 `applyOverrides` 在解析配置时逐项合并，再按常规设置补入 `system://`。在线保存使用 `/arkclash/dns/settings`，在原有控制器和 TUN 上应用配置。设置页读取本地设置文件，DNS 记录页通过诊断接口读取数据。见 [ADR-0021](adr/0021-global-dns-overrides.md) 和 [ADR-0034](adr/0034-harmonyos-system-dns.md)。
+全局 DNS 由 `applyOverrides` 在解析配置时逐项合并，再按常规设置补入 `system://`。在线保存使用 `/dns/settings`，在原有控制器和 TUN 上应用配置。设置页读取本地设置文件，DNS 记录页通过诊断接口读取数据。见 [ADR-0021](adr/0021-global-dns-overrides.md) 和 [ADR-0034](adr/0034-harmonyos-system-dns.md)。
 
-常规设置通过 `/arkclash/general/settings` 提交。用户启用的面板单独使用 `127.0.0.1:9090`，密钥与内部通道独立。开启日志捕获后，内核按 boot 生命周期持续将最近 5000 条结构化脱敏日志留在内存，热切换和离页不丢失；日志页可见时订阅 `/arkclash/diagnostics/logs`（按 `expectedBootId` 校验），可通过 `POST /arkclash/diagnostics/logs/clear` 清空。见 [ADR-0029](adr/0029-general-settings-and-log-capture.md) 与 [ADR-0039](adr/0039-boot-scoped-structured-logs.md)。
+常规设置通过 `/general/settings` 提交。用户启用的面板单独使用 `127.0.0.1:9090`，密钥与内部通道独立。开启日志捕获后，内核按 boot 生命周期持续将最近 5000 条结构化脱敏日志留在内存，热切换和离页不丢失；日志页可见时订阅 `/diagnostics/logs`（按 `expectedBootId` 校验），可通过 `POST /diagnostics/logs/clear` 清空。见 [ADR-0029](adr/0029-general-settings-and-log-capture.md) 与 [ADR-0039](adr/0039-boot-scoped-structured-logs.md)。
 
-附加规则在线保存使用 `/arkclash/rules/settings`。按配置级规则、启用的全局规则、脚本输出中的规则顺序合并，未选脚本时最后一层来自源配置。配置级规则和命名出口保存后在覆写页应用，或随下次配置加载生效。全局规则变更只有影响当前已应用的规则时才热应用。仪表盘可见时订阅 Geo 下载进度。应用版本检查在首次前台显示后异步触发，也可从仪表盘手动发起。应用更新使用 UI 进程的系统接口。见 [ADR-0030](adr/0030-composed-overrides-and-live-status.md)。
+附加规则在线保存使用 `/rules/settings`。按配置级规则、启用的全局规则、脚本输出中的规则顺序合并，未选脚本时最后一层来自源配置。配置级规则和命名出口保存后在覆写页应用，或随下次配置加载生效。全局规则变更只有影响当前已应用的规则时才热应用。仪表盘可见时订阅 Geo 下载进度。应用版本检查在首次前台显示后异步触发，也可从仪表盘手动发起。应用更新使用 UI 进程的系统接口。见 [ADR-0030](adr/0030-composed-overrides-and-live-status.md)。
 
-自定义规则集通过 `/arkclash/rule-sets` 保存和同步。内核只加载附加规则明确引用的规则集，使用稳定 ID 将规则集加入相应的运行配置。见 [ADR-0025](adr/0025-managed-rule-sets.md)。
+自定义规则集通过 `/rule-sets` 保存和同步。内核只加载附加规则明确引用的规则集，使用稳定 ID 将规则集加入相应的运行配置。见 [ADR-0025](adr/0025-managed-rule-sets.md)。
 
-自定义代理库通过认证的 `/arkclash/local-proxies/{operation}` 在 VPN 进程编解码分享链接和校验节点定义。表单和库快照由 UI 管理。见 [ADR-0024](adr/0024-local-proxy-library.md)。
+自定义代理库通过认证的 `/local-proxies/{operation}` 在 VPN 进程编解码分享链接和校验节点定义。表单和库快照由 UI 管理。见 [ADR-0024](adr/0024-local-proxy-library.md)。
 
-筛选预设由 UI 保存，表达式通过 `/arkclash/proxy-filters/validate` 交给 mihomo 使用的正则引擎校验。选用预设后，表达式追加到当前配置草稿的 `filter` 或 `exclude-filter` 字段。见 [ADR-0026](adr/0026-proxy-filter-presets.md)。
+筛选预设由 UI 保存，表达式通过 `/proxy-filters/validate` 交给 mihomo 使用的正则引擎校验。选用预设后，表达式追加到当前配置草稿的 `filter` 或 `exclude-filter` 字段。见 [ADR-0026](adr/0026-proxy-filter-presets.md)。
 
-图标集经文件或 URL 导入。VPN 转发就绪时通过 `/arkclash/profiles/icon-set-download` 按当前规则下载清单。代理组的图标地址写入配置草稿的 `icon` 字段，由现有的代理页和仪表盘显示。见 [ADR-0027](adr/0027-icon-set-library.md)。
+图标集经文件或 URL 导入。VPN 转发就绪时通过 `/profiles/icon-set-download` 按当前规则下载清单。代理组的图标地址写入配置草稿的 `icon` 字段，由现有的代理页和仪表盘显示。见 [ADR-0027](adr/0027-icon-set-library.md)。
 
-`/arkclash/diagnostics/capture` 是随 UI 接收端存活的应用级采集通道，不传记录；仪表盘「连接统计」卡片可见时订阅轻量的 `/arkclash/diagnostics/stats`，只推送计数：活跃连接、最近请求、DNS 查询、拨号失败、缓存命中的 DNS 记录，以及请求和查询的累计值（至多 1Hz、无变化不发帧，不触发连接流量采样）。走势图由界面按流量推送的节奏对累计值取差，离页期间的增量不入图。连接与 DNS 工具只在页面可见、应用在前台且核心就绪时分别订阅 `/arkclash/diagnostics/connections`、`/arkclash/diagnostics/dns`；重新打开读取同代次完整有界历史，包括此前离页和后台期间的记录。连接首帧 live 基线不算 recent；FindProcessOff 不变，DNS initiator 不是应用身份。连接 ring 2000、DNS ring 3000，页面会话队列 256；溢出以 reset 补齐，dropped（会话内中间事件合并）与 evicted（历史淘汰）分开计数。详见 [ADR-0019](adr/0019-app-diagnostics-capture.md)。
+`/diagnostics/capture` 是随 UI 接收端存活的应用级采集通道，不传记录；仪表盘「连接统计」卡片可见时订阅轻量的 `/diagnostics/stats`，只推送计数：活跃连接、最近请求、DNS 查询、拨号失败、缓存命中的 DNS 记录，以及请求和查询的累计值（至多 1Hz、无变化不发帧，不触发连接流量采样）。走势图由界面按流量推送的节奏对累计值取差，离页期间的增量不入图。连接与 DNS 工具只在页面可见、应用在前台且核心就绪时分别订阅 `/diagnostics/connections`、`/diagnostics/dns`；重新打开读取同代次完整有界历史，包括此前离页和后台期间的记录。连接首帧 live 基线不算 recent；FindProcessOff 不变，DNS initiator 不是应用身份。连接 ring 2000、DNS ring 3000，页面会话队列 256；溢出以 reset 补齐，dropped（会话内中间事件合并）与 evicted（历史淘汰）分开计数。详见 [ADR-0019](adr/0019-app-diagnostics-capture.md)。
 
-关闭连接使用 `POST /arkclash/diagnostics/connections/close`，清理全部网络 DNS 缓存/传输使用 `POST /arkclash/diagnostics/dns/clear-cache`（不清 FakeIP 或诊断历史）。动作和页面流均以 bootId/configRevision 保护，旧代次动作在核心事务内拒绝；成功热切换退休旧数据会话与历史，不关闭绑定 bootId 的采集通道。普通 VPN 断开保留同代次历史。秒级增量及有界 reset 不经过允许丢事件的通用事件通道。
+关闭连接使用 `POST /diagnostics/connections/close`，清理全部网络 DNS 缓存/传输使用 `POST /diagnostics/dns/clear-cache`（不清 FakeIP 或诊断历史）。动作和页面流均以 bootId/configRevision 保护，旧代次动作在核心事务内拒绝；成功热切换退休旧数据会话与历史，不关闭绑定 bootId 的采集通道。普通 VPN 断开保留同代次历史。秒级增量及有界 reset 不经过允许丢事件的通用事件通道。
 
 同一个应用的 UI 进程和扩展进程共享模块级的 `filesDir`。preferences 只在 UI 进程里用，扩展进程需要的信息都要落到文件通道里。两个进程都会写的文件一律先写临时文件再改名（`shared/Files.ets`），同一时刻只有一方在更新订阅，交接见 ADR-0009。
 
@@ -142,11 +142,11 @@ ZIP 快照与恢复机制、旧版目录兼容及 WebDAV 路由见 [ADR-0031](ad
 | `components/` | 跨功能复用的界面组件及 UI 专属外观状态，不带网络或代理业务逻辑 | `shared/` |
 | `pages/` | 路由入口，只负责把 feature 组装成页面 | 上面所有 UI 层 |
 | `entryability/` | UI 进程入口、桌面卡片提供方、卡片调用入口与独立源码编辑器嵌入扩展（`SourceEditorExtensionAbility`） | `pages/` |
-| `vpn/` | VPN 进程：核心宿主、可选 TUN、Geo、核心运行期间的订阅更新与统一命令队列 | `shared/`、`libarkclash.so` |
+| `vpn/` | VPN 进程：核心宿主、可选 TUN、Geo、核心运行期间的订阅更新与统一命令队列 | `shared/`、内核 NAPI 桥接库 |
 
 规则：
 
-- UI 层（除 `vpn/` 外的目录）不 import `vpn/`，也不 import `libarkclash.so`。
+- UI 层（除 `vpn/` 外的目录）不 import `vpn/`，也不 import 内核 NAPI 桥接库。
 - `vpn/` 不 import 任何 UI 层目录。
 - feature 之间不直接 import；被第二个 feature 用到的东西上提到 `components/`、`client/` 或 `shared/`。
 - 这些规则由 `scripts/check-arch.py` 检查（`make lint`）；新增目录时同时更新本表和脚本里的 `ALLOWED`。
@@ -157,9 +157,9 @@ ZIP 快照与恢复机制、旧版目录兼容及 WebDAV 路由见 [ADR-0031](ad
 
 | 路径 | 层级 | 职责 |
 |---|---|---|
-| `core/cmd/clash/lib.go` | L0 入口 | `//go:build ohos`：`libclash.so` 唯一 C ABI 入口（全部 16 个 `ArkClash*` 导出符号）、平台日志回调装配与 `api.InstallOnce` 初始化，不直接访问核心状态或锁 |
+| `core/cmd/clash/lib.go` | L0 入口 | `//go:build ohos`：`libclash.so` 唯一 C ABI 入口（导出函数声明见 `core/` 下的公共头文件）、平台日志回调装配与 `api.InstallOnce` 初始化，不直接访问核心状态或锁 |
 | `core/cmd/backupstore/main.go` | L0 入口 | `libarkstore_impl.so` 独立备份库入口（`ArkStoreRun`/`ArkStoreFree`），仅依赖 `internal/backup`，零 mihomo 依赖 |
-| `core/internal/api/` | L1 控制面 | 零 `init()`：显式 `Mount(chi.Router)` 装配全部 `/arkclash/*` 路由、进程级幂等 `InstallOnce(eng)` 与跨进程存储锁路由中间件 |
+| `core/internal/api/` | L1 控制面 | 零 `init()`：显式 `Mount(chi.Router)` 装配全部应用子路由、进程级幂等 `InstallOnce(eng)` 与跨进程存储锁路由中间件 |
 | `core/internal/engine/` | L2 核心引擎 | 唯一持有 `lifecycle` 与 `mu` 锁的 `Engine` 状态机：无 TUN 启动/热切换/回滚事务（`ReloadTx`）、业务入口与 `TunHandle`、`127.0.0.1:9090` 外部面板、代理身份表、幂等节点选择、8 槽测速取消、Tailscale 登录、未变 `rule-provider` 复用与 `WithPortableMutation` 锁守卫 |
 | `core/internal/config/` | L3 配置域 | 零核心锁配置域：`StartOptions`、`ApplyOverrides` 与只读预览组装、常规/DNS/附加规则/规则集/QuickJS 脚本设置与自定义代理/筛选正则校验 |
 | `core/internal/providers/` | L4 子系统 | 零核心锁的运行中 Provider 管理、单飞更新、本地校验替换与快照推送（依赖 `ctrl`、`ruleset`） |
@@ -193,10 +193,10 @@ entry/ ── hvigor（CMake 编 NAPI 桥 + ArkTS）──► HAP
 ## 后续演进的约束
 
 - **rule-provider 复用**：热切换时定义没变、已加载出内容的 Domain/IPCIDR rule-provider 沿用运行中的实例，不重新解析，应用阶段不再随规则集大小变长（[ADR-0043](adr/0043-reuse-unchanged-rule-providers.md)）。
-- **provider 预下载**：热切换要等新配置的 provider 全部加载完。`core/internal/subfetch/prefetch.go` 在后台预先下载 rule-provider，触发方是 VPN 进程（订阅更新后、连接 10 秒后）和界面（连接中导入本地配置后，经 `POST /arkclash/prefetch`）。proxy-provider 不预下载（原因见 ADR-0010）。
-- **新的 ArkClash 命令**：挂在 `core/internal/api/api.go` 的 `/arkclash/` 下。内核自己能完成的由 Go 处理；要用到 ArkTS 侧逻辑的，走 `/arkclash/profiles/{name}` 这类转发路由（ADR-0009）。
+- **provider 预下载**：热切换要等新配置的 provider 全部加载完。`core/internal/subfetch/prefetch.go` 在后台预先下载 rule-provider，触发方是 VPN 进程（订阅更新后、连接 10 秒后）和界面（连接中导入本地配置后，经 `POST /prefetch`）。proxy-provider 不预下载（原因见 ADR-0010）。
+- **新的应用控制命令**：在 `core/internal/api/api.go` 的 `Server.Mount` 中注册。内核自己能完成的由 Go 处理；要用到 ArkTS 侧逻辑的，走 `/profiles/{name}` 这类转发路由（ADR-0009）。
 - **VpnConfig 级设置**（协议栈、IPv6、分应用代理、VpnConfig 里的 DNS 地址和 MTU）不能热切换，改了只能断开重连（ADR-0010）。
 - **网络设置**保存在 UI preferences，连接时随操作 token 写入 `runtime.json`。系统 VPN 和内核 TUN 使用同一份快照（[ADR-0020](adr/0020-vpn-network-settings.md)）。
-- **应用访问控制**：支持关闭、黑名单（`blockedApplications`，上限 255，与 ArkClash 自身去重合并）与白名单（`trustedApplications`，上限 256，剔除自身且拒绝空白名单）三种模式，双名单独立保存；入口在「工具 → 设置 → 应用访问控制」及「网络」页摘要行，内置常用鸿蒙应用目录与免权限 `PasteButton` 批量导入，不在 `module.json5` 声明 `querySchemes`。[ADR-0020](adr/0020-vpn-network-settings.md)
-- **流量与诊断**：流量使用 `/traffic`，应用的连接、DNS 和日志使用独立的 `/arkclash/diagnostics/` 数据流。内核之外与内核就绪前的经过写落盘运行事件，每个写入方一个文件，只记低频事件。日志页与导出按 `redactLogs` 开关脱敏，系统 hilog 始终全量脱敏。[ADR-0019](adr/0019-app-diagnostics-capture.md) · [ADR-0029](adr/0029-general-settings-and-log-capture.md) · [ADR-0039](adr/0039-boot-scoped-structured-logs.md) · [ADR-0047](adr/0047-persistent-run-events-and-log-redaction-switch.md)
+- **应用访问控制**：支持关闭、黑名单（`blockedApplications`，上限 255，与 Clash Verga 自身去重合并）与白名单（`trustedApplications`，上限 256，剔除自身且拒绝空白名单）三种模式，双名单独立保存；入口在「设置 → 访问控制」及「网络」页摘要行，内置常用鸿蒙应用目录与免权限 `PasteButton` 批量导入，不在 `module.json5` 声明 `querySchemes`。[ADR-0020](adr/0020-vpn-network-settings.md)
+- **流量与诊断**：流量使用 `/traffic`，应用的连接、DNS 和日志使用独立的 `/diagnostics/` 数据流。内核之外与内核就绪前的经过写落盘运行事件，每个写入方一个文件，只记低频事件。日志页与导出按 `redactLogs` 开关脱敏，系统 hilog 始终全量脱敏。[ADR-0019](adr/0019-app-diagnostics-capture.md) · [ADR-0029](adr/0029-general-settings-and-log-capture.md) · [ADR-0039](adr/0039-boot-scoped-structured-logs.md) · [ADR-0047](adr/0047-persistent-run-events-and-log-redaction-switch.md)
 - **IPv6**：`VpnConfig` 和 `core/internal/engine/tun.go` 使用同一份网络设置快照，地址族和路由需同时生效。开启 IPv6 时，最小 MTU 为 1280。[ADR-0020](adr/0020-vpn-network-settings.md)

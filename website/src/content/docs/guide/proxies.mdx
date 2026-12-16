@@ -17,9 +17,9 @@ import { Aside } from '@astrojs/starlight/components';
 
 ## 出口 IP 与服务探测
 
-仪表盘的「状态」卡显示出口 IP。「服务状态」支持探测 Google、GitHub、YouTube、ChatGPT、Claude、Gemini、Netflix、Disney+、Prime Video、Spotify、TikTok、Discord 和哔哩哔哩。部分服务还会返回出口地区或服务限制。
+首页自动显示当前出口 IP。「服务状态」支持探测 Google、GitHub、YouTube、ChatGPT、Claude、Gemini、Netflix、Disney+、Prime Video、Spotify、TikTok、Discord 和哔哩哔哩。部分服务还会返回出口地区或服务限制。
 
-连接 VPN 时，探测经过内核并遵循当前分流规则。断开时，探测走系统网络。仪表盘检测前 4 项已启用服务，打开抽屉后补测其余项，并复用同一出站条件下 1 分钟内的结果。
+连接 VPN 时，探测经过内核并遵循当前分流规则。断开时，探测走系统网络。首页检测前 4 项已启用服务，打开抽屉后补测其余项，并复用同一出站条件下 1 分钟内的结果。
 
 <Aside type="tip">
   在服务抽屉的「服务管理」中，你可以自由调整服务显示/隐藏与排序，前 4 项已启用服务将自动呈现在首页卡片上。

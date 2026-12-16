@@ -1,4 +1,4 @@
-# ArkClash
+# Clash Verga 术语表
 
 原生 HarmonyOS NEXT 代理客户端。这里定义 issue、spec、ADR 和界面文字里用到的领域词。
 

@@ -8,9 +8,9 @@
 
 ## 决定
 
-- mihomo 编成 `libclash.so`（`-buildmode=c-shared`），通过 NAPI 桥 `libarkclash.so` 只在 `ClashVpnAbility` 所在的 VPN 进程里加载。
+- mihomo 编成 `libclash.so`（`-buildmode=c-shared`），仅由 `ClashVpnAbility` 所在的 VPN 进程通过 [NAPI 桥](../../entry/src/main/cpp/napi_init.cpp) 加载。
 - UI 进程不加载内核，只通过 controller 访问。
-- TUN 由 `core/tun.go` 单独创建和持有，不走配置文件里的 `tun` 段。
+- TUN 由 [TUN 适配层](../../core/internal/engine/tun.go) 单独创建和持有，不走配置文件里的 `tun` 段。
 
 ## 后果
 

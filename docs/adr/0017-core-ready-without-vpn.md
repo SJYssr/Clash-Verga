@@ -6,7 +6,7 @@
 
 节点选择和 mihomo URLTest 不需要系统 TUN。把核心启动和 VPN 创建绑在一起，会使未连接时无法测速，普通断开也会丢掉节点实例、测速状态和 fake-IP 映射。
 
-API 26 的手机应用不能把 ArkTS/native 子进程、独立 UIAbility 或 AppServiceExtensionAbility 当作通用后台内核服务。继续使用唯一的 VPN 扩展宿主，UI 进程不加载 `libarkclash.so` 或 `libclash.so`。
+API 26 的手机应用不能把 ArkTS/native 子进程、独立 UIAbility 或 AppServiceExtensionAbility 当作通用后台内核服务。继续使用唯一的 VPN 扩展宿主，UI 进程不加载 NAPI 桥或内核库 `libclash.so`。
 
 `startVpnExtensionAbility()` 与 `VpnConnection.create()` 是两个步骤。首次授权由前者触发。因此自动预热会把系统授权提前到打开应用时；批准授权不等于已经接管系统流量。用户已选择这一流程，不采用第二个测速内核、UI 内核或 TCP ping 替代 URLTest。
 
@@ -42,7 +42,7 @@ attach 新建自定义 listener，并恢复普通入口和 DNS 监听。detach �
 
 ### 命令、意图和代次
 
-唯一的 `vpn/Commands.ets` 注册 native 命令回调，统一路由 profile 与 VPN 命令。经原 controller secret 鉴权的 `/arkclash/vpn/connect`、`/disconnect` 复用命令转发与回复；HTTP 请求超时不取消已入队的操作。
+唯一的 `vpn/Commands.ets` 注册 native 命令回调，统一路由 profile 与 VPN 命令。经原 controller secret 鉴权的 应用子路由 `/vpn/connect`、`/vpn/disconnect` 复用命令转发与回复；HTTP 请求超时不取消已入队的操作。
 
 UI 在原有配置存储短锁中原子写入 `vpnIntent` 和随机 `vpnOperation`，再发送命令。请求携带 `bootId/operationId`；连接还携带 profile/configRevision，Go attach 在同一锁内验证。断开不绑定配置修订。扩展在入队和异步返回后重读 secret/token/intent，迟到 connect 不能越过较新的断开。
 
@@ -62,7 +62,7 @@ create/attach/detach/destroy 共用一条队列。onDestroy 立即作废宿主�
 
 宿主回归执行实际生命周期、入口控制和扩展逻辑；本地 HTTP/SOCKS 夹具验证真实 URLTest 经过未选中的节点且不改变出口。Linux 容器验证补丁的 fd 副本、回滚和复用安全；它不能替代手机 TUN 成功转发。
 
-API 26 真机（HBP-AL00）上 `make run` 安装、启动成功。锁屏时观察到 ArkClash VPN 扩展进程存活、controller 在 `127.0.0.1:19090` 监听，`vpn-tun` 没有 ArkClash 的 `172.19.0.1` 地址。这只证明采样时的状态，不代表首次授权流程或长期驻留已验收。HDC shell 可读本应用线程数，不可读该进程的 `/proc/<pid>/fd`。
+API 26 真机（HBP-AL00）上 `make run` 安装、启动成功。锁屏时观察到 VPN 扩展进程存活、controller 在 `127.0.0.1:19090` 监听，`vpn-tun` 没有应用分配的 `172.19.0.1` 地址。这只证明采样时的状态，不代表首次授权流程或长期驻留已验收。HDC shell 可读本应用线程数，不可读该进程的 `/proc/<pid>/fd`。
 
 授权观察者修复后，同一真机在已有授权下开应用可预热且不创建 TUN；通过界面连断 4 轮，TUN 地址随操作出现和移除，UI 与 VPN 进程均未重启，断开后 controller 继续监听。浏览器访问 Google 的连接命中代理。未重置手机已有授权；系统 Promise 拒绝与显式重试由宿主回归覆盖。
 

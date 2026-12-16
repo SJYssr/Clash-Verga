@@ -1,11 +1,11 @@
 # 参与贡献
 
-感谢你愿意改进 ArkClash。人和 AI agent 遵守同一套规范，详细规则在 [AGENTS.md](AGENTS.md) 和它指向的 `docs/agents/` 里，这里只列提 issue 和 PR 时最常用的几条。
+感谢你愿意改进 Clash Verga。人和 AI agent 遵守同一套规范，详细规则在 [AGENTS.md](AGENTS.md) 和它指向的 `docs/agents/` 里，这里只列提 issue 和 PR 时最常用的几条。
 
 ## 提 issue
 
-- 用 [新建 issue](https://github.com/VOD-Studio/ArkClash/issues/new/choose) 里的模板，标题写成 `[模块] 描述`，比如 `[vpn] 冷启动时 TUN 创建失败`。
-- 带上设备型号、系统版本和 ArkClash 版本；连接问题附上 `make log` 或 hilog 里 `ArkClashCore`、`ClashVpnAbility` 的日志。
+- 用 [新建 issue](https://github.com/SJYssr/Clash-Verga/issues/new/choose) 里的模板，标题写成 `[模块] 描述`，比如 `[vpn] 冷启动时 TUN 创建失败`。
+- 带上设备型号、系统版本和 Clash Verga 版本。遇到连接问题时，附上 `make log` 中与故障时间匹配的内核和 VPN 扩展日志。
 - 先给日志打码：订阅链接、节点地址和 secret 都不要出现在 issue 里。
 - 安全漏洞走[私密报告](SECURITY.md)，不要公开提 issue。
 
@@ -17,7 +17,7 @@
 4. 提交前跑 `make lint`，并按 PR 模板填写。
 5. 签名配置（`build-profile.json5` 的 `signingConfigs`）只留在本机，不要提交。
 
-外部贡献者第一次提 PR 时，CI 需要维护者批准后才会运行。维护者按 PR 的内容选择合并方式；squash 合并时，PR 标题会成为 main 上的提交信息和发版说明里的一条，所以 PR 标题也要符合提交信息格式。
+外部贡献者第一次提 PR 时，CI 需要维护者批准后才会运行。维护者按 PR 的内容选择合并方式；squash 合并时，PR 标题会成为 目标分支上的提交信息和发版说明里的一条，所以 PR 标题也要符合提交信息格式。
 
 ## 宿主回归
 
@@ -27,7 +27,7 @@ Go 宿主用例使用 `.go-version` 固定的工具链；依赖下载和编译�
 
 ## 真机性能基准
 
-同一台真机安装要测的签名 Release HAP。先选定基准配置、完成 VPN 授权、断开代理并退出首页编辑。测量期间保持亮屏解锁，固定屏幕方向、网络、节点和温度范围。脚本会反复停止和启动 ArkClash，最终断开代理。多设备时设置 `HDC_TARGET`。
+同一台真机安装要测的签名 Release HAP。先选定基准配置、完成 VPN 授权、断开代理并回到首页。测量期间保持亮屏解锁，固定屏幕方向、网络、节点和温度范围。脚本会反复停止和启动 Clash Verga，最终断开代理。多设备时设置 `HDC_TARGET`。
 
 ```sh
 make bench BENCH_ARGS='--scenario startup --label same-hap-a --profile-size 100'
@@ -41,7 +41,7 @@ make bench BENCH_ARGS='--compare dist/bench/基线目录 dist/bench/待比目录
 
 - 默认采集 30 次冷启动、冷暖内核各 30 次接入和 100 次新连接。冷启动到可操作以首页 VPN 按钮可见且启用为准，同时保留系统首帧时间。正式验证 p95 < 500 ms 前，可用 DevEco Launch 跟踪核对按钮时点。
 - 冷接入保留正常的自动预热。若点击时内核已经就绪，该轮标记为 `core_phase_unconfirmed`。接入终点为 UI 确认 TUN 已运行。首个 HTTPS 成功包含浏览器打开采样页的时间，报告用 `tun_to_probe_ms` 单列 TUN 确认到浏览器发起请求的间隔。
-- `dist/bench/` 下的 `samples.csv` 和 `summary.json` 保留各轮数据和汇总。新连接可能命中 DNS 缓存，因此 DNS 耗时可以为零。先用同一 HAP 跑两组观察波动，再轮换测新旧版本。旧版需带同一套测量标记。8 小时耗电和 24 小时稳定性仍按[真机测量规程](https://github.com/VOD-Studio/ArkClash/issues/54)单独验收。
+- `dist/bench/` 下的 `samples.csv` 和 `summary.json` 保留各轮数据和汇总。新连接可能命中 DNS 缓存，因此 DNS 耗时可以为零。先用同一 HAP 跑两组观察波动，再轮换测新旧版本。旧版需带同一套测量标记。8 小时耗电和 24 小时稳定性仍需单独测量。请固定设备、网络、屏幕状态和节点，记录起止电量、运行时长与内核重启次数。
 
 ## 行为准则
 

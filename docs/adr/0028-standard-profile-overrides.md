@@ -6,7 +6,7 @@
 
 ## 背景
 
-FlClash v0.9.3 的标准覆写允许按配置添加规则、停用特定的全局规则并指定 MATCH 目标。ArkClash 已有有序全局规则与脚本模式。参见 [#80](https://github.com/VOD-Studio/ArkClash/issues/80)。
+FlClash v0.9.3 的标准覆写允许按配置添加规则、停用特定的全局规则并指定 MATCH 目标。Clash Verga 已有按顺序匹配的全局规则和脚本模式。
 
 ## 决定
 

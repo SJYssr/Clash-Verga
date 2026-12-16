@@ -22,11 +22,11 @@ VPN 扩展在自己的进程中订阅 `ApplicationContext` 的环境事件。收
 
 ## 真机验证
 
-使用同一台 HBP-AL00、同一组配置和 ARM64 Release 包，将 `3429f1e` 与修复版依次覆盖安装。每次冷启动后从首页连接 VPN，在系统浏览器打开 Google，让 ArkClash 退到后台。以 `hidumper --mem <vpnPID>` 的 Total PSS 取样，同时核对 PID 和系统 TUN。在启动后第 38 秒采样，再用 `aa send-memory-level -p <vpnPID> -l 2` 定向发送严重内存压力通知。
+使用同一台 HBP-AL00、同一组配置和 ARM64 Release 包，将基线版本与修复版依次覆盖安装。每次冷启动后从首页连接 VPN，在系统浏览器打开 Google，让应用退到后台。以 `hidumper --mem <vpnPID>` 的 Total PSS 取样，同时核对 PID 和系统 TUN。在启动后第 38 秒采样，再用 `aa send-memory-level -p <vpnPID> -l 2` 定向发送严重内存压力通知。
 
 冷启动耗时取设备端发起 `aa start` 至首页 `dashboard_interactive` 标记的时间差。新 HTTPS 连接经内核当前规则请求 Google 的 `generate_204`，每次禁用连接复用，统计收到响应头的延迟。这两组测量分别取 5 次和 10 次，公网延迟受网络波动影响。
 
-| 2026-11-26 同机测量 | 原版 0.6.2 | 修复版 |
+| 2026-11-26 同机测量 | 基线版本 | 修复版 |
 |---|---:|---:|
 | 启动后 14 秒，VPN 进程 PSS | 131.1 MiB | 130.7 MiB |
 | 启动后 21 秒，VPN 进程 PSS | 132.2 MiB | 107.7 MiB |
@@ -43,11 +43,11 @@ VPN 扩展在自己的进程中订阅 `ApplicationContext` 的环境事件。收
 
 ## 后台掉线后取证
 
-掉线后连接手机，在仓库根目录运行 `make vpn-exits`。它按 VPN 进程名向系统查询最近保留的最多 50 条退出记录，包括设备时间、前后台状态、原因和记录 ID。掉线当时可以不接电脑。用 `make -s vpn-exits > ~/arkclash-vpn-exits.log` 可保存结果，多台设备时用 `HDC_TARGET` 选择手机。
+掉线后连接手机，在仓库根目录运行 `make vpn-exits`。它按 VPN 进程名向系统查询最近保留的最多 50 条退出记录，包括设备时间、前后台状态、原因和记录 ID。掉线当时可以不接电脑。用 `make -s vpn-exits > ~/clash-verga-vpn-exits.log` 可保存结果，多台设备时用 `HDC_TARGET` 选择手机。
 
-2026-11-26 下午在同一台 HBP-AL00 上复现。15:11:09 确认 ArkClash 已退到后台，系统隧道仍在，VPN 进程 PSS 为 138.0 MiB，`oom_score_adj` 为 500，界面进程为 300。15:11:23 隧道仍在。15:11:34 系统给 VPN 进程记了一条 `SwapFull`，15:11:38 采样时只剩界面进程，隧道已消失。设备当时保留的 17 条 VPN 进程退出记录全部发生在后台，其中 14 条 `SwapFull`、3 条 `LowMemoryKill`。定位具体内存分配还需要进程退出前的堆数据。[华为应用终止原因说明](https://developer.huawei.com/consumer/cn/doc/harmonyos-guides/appkilled-guidelines/)
+2026-11-26 下午在同一台 HBP-AL00 上复现。15:11:09 确认应用已退到后台，系统隧道仍在，VPN 进程 PSS 为 138.0 MiB，`oom_score_adj` 为 500，界面进程为 300。15:11:23 隧道仍在。15:11:34 系统给 VPN 进程记了一条 `SwapFull`，15:11:38 采样时只剩界面进程，隧道已消失。设备当时保留的 17 条 VPN 进程退出记录全部发生在后台，其中 14 条 `SwapFull`、3 条 `LowMemoryKill`。定位具体内存分配还需要进程退出前的堆数据。[华为应用终止原因说明](https://developer.huawei.com/consumer/cn/doc/harmonyos-guides/appkilled-guidelines/)
 
-回到 ArkClash 后，新 VPN 进程完成预热。点击首页连接后隧道重新建立，系统浏览器请求 Google Public DNS 返回 HTTP 200。
+回到应用后，新 VPN 进程完成预热。点击首页连接后隧道重新建立，系统浏览器请求 Google Public DNS 返回 HTTP 200。
 
 ## 内存构成与 Go 堆软上限对照
 

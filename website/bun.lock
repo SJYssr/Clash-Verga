@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "arkclash-website",
+      "name": "clash-verga-website",
       "dependencies": {
         "@astrojs/starlight": "^0.43.1",
         "@astrojs/starlight-tailwind": "^5.0.0",

@@ -1,11 +1,11 @@
 ---
 title: 安装与签名
-description: 下载 ArkClash 发布包、校验 SHA256SUMS、使用华为调试证书签名并安装到 HarmonyOS 手机。
+description: 下载 Clash Verga 发布包、校验 SHA256SUMS、使用华为调试证书签名并安装到 HarmonyOS 手机。
 ---
 
 import { Steps, Aside, Tabs, TabItem } from '@astrojs/starlight/components';
 
-从 GitHub Releases 下载 HAP 后，使用电脑上的 `hdc` 安装。未签名的 HAP 需先签名。[下载 ArkClash](https://github.com/VOD-Studio/ArkClash/releases/latest)
+首次安装推荐[从源码构建](../../developer/build-from-source/)。若[项目发布页](https://github.com/SJYssr/Clash-Verga/releases)已有适合设备的 HAP，可按下文校验、签名和安装。
 
 安装需要 **HarmonyOS 7（API 26）及以上的 ARM64 设备**。在电脑上安装带 HarmonyOS SDK API 26 的 DevEco Studio 或 Command Line Tools。
 
@@ -17,8 +17,8 @@ import { Steps, Aside, Tabs, TabItem } from '@astrojs/starlight/components';
 
 | 文件名 | 适用场景 |
 |---|---|
-| `ArkClash-<版本>-unsigned.hap` | 手机 / 通用：已有匹配包名的调试 Profile（含 `USE_FRAUD_APP_PICKER`）时自行签名安装 |
-| `ArkClash-<版本>-tablet-pc-unsigned.hap` | 平板 / PC（`2in1`）：不含 `phone` 声明与受限 ACL，免受限权限即可自行签名安装 |
+| `Clash-verga-<版本>-unsigned.hap` | 手机 / 通用：已有匹配包名的调试 Profile时自行签名安装 |
+| `Clash-verga-<版本>-tablet-pc-unsigned.hap` | 平板 / PC（`2in1`）：不含 `phone` 声明，需匹配设备的调试 Profile |
 | `SHA256SUMS` | 用于核对安装包完整性的校验和文件 |
 
 <Aside type="caution" title="安全提示">
@@ -43,16 +43,16 @@ Release 仅提供未签名包，完成下方签名步骤后使用 `hdc` 安装�
 2. 在电脑的下载目录运行安装命令，把文件名替换为自行签名后的输出路径。
 
    ```sh
-   hdc install -r "ArkClash-<版本>-signed.hap"
+   hdc install -r "Clash-verga-<版本>-signed.hap"
    ```
 
 </Steps>
 
-如果已解压同版本源码，也可将签名包保存为 `dist/ArkClash-<版本>-release-signed.hap`，在项目根目录运行 `make install MODE=release`。
+如果已解压同版本源码，也可将签名包保存为 `dist/Clash-verga-<版本>-release-signed.hap`，在项目根目录运行 `make install MODE=release`。
 
 ## 给未签名 HAP 签名
 
-校验 `ArkClash-<版本>-unsigned.hap`（平板或 PC 推荐下载不含 `phone` 声明与受限 ACL 的 `ArkClash-<版本>-tablet-pc-unsigned.hap`）后，准备调试密钥库（`.p12`）、签名证书（`.cer`）和调试 Profile（`.p7b`）。Profile 须匹配原包名 `com.vodstudio.arkclash` 与签名证书，并包含目标设备的 UDID（仅手机通用包需要勾选 `ohos.permission.USE_FRAUD_APP_PICKER`）。[华为调试 Profile 指南](https://developer.huawei.com/consumer/cn/doc/App/agc-help-debug-profile-0000002248181278/)
+校验 `Clash-verga-<版本>-unsigned.hap`（平板或 PC 推荐下载不含 `phone` 声明与受限 ACL 的 `Clash-verga-<版本>-tablet-pc-unsigned.hap`）后，准备调试密钥库（`.p12`）、签名证书（`.cer`）和调试 Profile（`.p7b`）。Profile 须匹配 `AppScope/app.json5` 中配置的包名（默认 `io.verge.harmony.client`）与签名证书，并包含目标设备的 UDID。按安装包实际声明的权限申请授权。[华为调试 Profile 指南](https://developer.huawei.com/consumer/cn/doc/App/agc-help-debug-profile-0000002248181278/)
 
 `hap-sign-tool.jar` 位于 `hdc` 同目录下的 `lib/` 中。将示例路径、版本和密钥别名替换成实际值，在终端执行并按提示输入密码。[华为命令行签名指南](https://developer.huawei.com/consumer/cn/doc/HarmonyOS-Guides/ide-hmos-command-line-building-app/)
 
@@ -61,11 +61,11 @@ java -jar "/path/to/hap-sign-tool.jar" sign-app \
   -mode localSign -signAlg SHA256withECDSA -compatibleVersion 26 -pwdInputMode 1 \
   -keystoreFile "/path/to/debug.p12" -keyAlias "debugKey" \
   -appCertFile "/path/to/debug.cer" -profileFile "/path/to/debug.p7b" \
-  -inFile "/path/to/ArkClash-<版本>-unsigned.hap" \
-  -outFile "ArkClash-<版本>-signed.hap"
+  -inFile "/path/to/Clash-verga-<版本>-unsigned.hap" \
+  -outFile "Clash-verga-<版本>-signed.hap"
 ```
 
-用 `hdc install -r "ArkClash-<版本>-signed.hap"` 安装签名输出的 HAP。如果账号无法为原包名申请调试 Profile，可以改用自己的包名从源码构建。
+用 `hdc install -r "Clash-verga-<版本>-signed.hap"` 安装签名输出的 HAP。如果账号无法为原包名申请调试 Profile，可以改用自己的包名从源码构建。
 
 ## 使用 DevEco Studio 自动签名构建
 
@@ -85,12 +85,3 @@ java -jar "/path/to/hap-sign-tool.jar" sign-app \
     完整的环境依赖、Command Line Tools 变量设置与 x86_64 模拟器构建步骤，请查看 [从源码构建](../../developer/build-from-source/)。
   </TabItem>
 </Tabs>
-
-## 其他安装与测试方式
-
-- 小白调试助手提供图形化的 HAP 签名和安装操作。ArkClash 在 HarmonyOS 7 上通过该工具安装的流程尚待真机验证。[小白调试助手](https://github.com/likuai2010/auto-installer/releases/tag/3.1.0)
-- 华为应用市场支持邀请测试和公开测试。维护者发布的测试版本上架后，用户可从邀请链接或应用市场测试专区获取。[邀请测试](https://developer.huawei.com/consumer/cn/doc/App/agc-help-appgallery-invite-test-guide-0000002292711373) · [公开测试](https://developer.huawei.com/consumer/cn/doc/App/agc-help-public-test-guide-0000002293706429)
-
-## 应用内检查更新
-
-GitHub 分发版在应用首次进入前台后自动检查一次更新。也可在仪表盘顶部点「运行状态」，手动检查、下载并保存校验通过的 HAP。安装仍按上面的签名和 HDC 步骤进行。可在「工具 → 常规」关闭「自动检查应用更新」。

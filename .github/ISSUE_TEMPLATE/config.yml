@@ -2,5 +2,5 @@
 blank_issues_enabled: false
 contact_links:
   - name: 安全漏洞
-    url: https://github.com/VOD-Studio/ArkClash/security/advisories/new
-    about: 私密报告，不要公开提 issue
+    url: https://github.com/SJYssr/Clash-Verga/blob/harmony/verge/SECURITY.md
+    about: 查看安全策略，通过私密渠道报告漏洞

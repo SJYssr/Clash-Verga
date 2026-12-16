@@ -11,7 +11,7 @@
   --font-mono:
     'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
-  /* 对齐 ArkClash AppearancePalette.ets 的 OKLab #007AFF 品牌蓝色阶 */
+  /* 文档站的强调色用于链接和选中项，独立于 Clash Verga 的应用配色。 */
   --color-accent-200: #b8d8ff;
   --color-accent-600: #007aff;
   --color-accent-900: #08295c;

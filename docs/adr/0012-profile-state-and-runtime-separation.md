@@ -1,12 +1,12 @@
 # 0012 配置持久状态与实际运行状态分离
 
-- 状态：已采纳；0.5.0 本地实现，真机门禁待统一验收。
+- 状态：已采纳；本地已实现，真机门禁待统一验收。
 
 ## 背景
 
 普通配置管理需要保留用户下一次想使用的目标，即使热切换失败，也必须准确显示仍在转发的旧配置。代理页面允许断开时预选节点，并要求同名分组在不同配置之间互不影响。
 
-mihomo v1.19.33 的 `executor.ApplyConfig` 会在 `updateProfile` 中按全局组名缓存恢复选择。若先恢复 ArkClash 的每配置选择而保留 `profile.store-selected`，之后的 `patchSelectGroup` 会将它覆盖。界面在启动后补发选择又会留下使用错误出站的窗口。
+mihomo v1.19.33 的 `executor.ApplyConfig` 会在 `updateProfile` 中按全局组名缓存恢复选择。若先恢复应用按配置保存的节点选择而保留 `profile.store-selected`，之后的 `patchSelectGroup` 会将它覆盖。界面在启动后补发选择又会留下使用错误出站的窗口。
 
 ## 决定
 

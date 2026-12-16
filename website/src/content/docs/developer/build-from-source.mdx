@@ -88,7 +88,7 @@ import { Steps, Aside, Tabs, TabItem } from '@astrojs/starlight/components';
 | `make core` | 使用补丁版 Go 工具链交叉编译 `libclash.so`（支持 `ABI=arm64-v8a\|x86_64`） |
 | `make hap` | 打包 HAP 到 `dist/`（支持 `MODE=debug\|release` 与 `ABI`） |
 | `make install` / `make run` | 安装当前版本签名包 / 安装并启动 |
-| `make log` | 实时跟踪内核（`ArkClashCore`）与 VPN 进程（`ClashVpnAbility`）日志 |
+| `make log` | 实时跟踪内核与 VPN 扩展进程的日志 |
 | `make lint` | 运行全套静态检查（含 ArkTS 分层规则 `scripts/check-arch.py`、shellcheck、actionlint、zizmor 等） |
 | `make test` | 运行不依赖真机的宿主业务回归与 Go 测试 |
 | `make bench` | 执行真机冷启动、VPN 接入与新连接延迟基准测试 |

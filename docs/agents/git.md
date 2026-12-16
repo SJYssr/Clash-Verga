@@ -34,7 +34,7 @@ PRD 和 issue 拆分是 feature 分支的前几个提交，不单独开文档分
 
 | 改动 | 提交方式 |
 |---|---|
-| `core/` 的 C API 与 ArkTS 调用方 | 能力提供方（Go + `arkclash.h` + NAPI 桥）先提交，调用方（ArkTS）后提交 |
+| `core/` 的 C API 与 ArkTS 调用方 | 能力提供方（Go + C 接口头文件 + NAPI 桥）先提交，调用方（ArkTS）后提交 |
 | 工具链补丁（`scripts/core/patches/go/ohos-arm64.patch`、依赖补丁）与业务代码 | 分开提交，每个补丁连同它的构建脚本改动一起 |
 | UI 进程与 VPN 进程 | 同一个行为跨两个进程时一起提交；无关的分开 |
 | 依赖升级（Go、mihomo、gVisor） | 单独提交，正文写复查结果（见 `platform-pitfalls.md`） |
@@ -67,7 +67,7 @@ fix(ui): 代理页搜索改为标题栏原地展开
 
 ## PR
 
-- base 是 `main`。
+- base 使用仓库默认分支，当前为 `harmony/verge`。
 - assignees、reviewers、labels 默认都不设，需要时由人工在网页上加。
 - 有对应 issue 时在正文写 `Closes #N`；只是相关、不关闭 issue 的，用普通链接。
 - 正文写改动摘要、真机验证结果（设备型号、系统版本、验证了什么），以及对四个产品指标的影响。
@@ -76,7 +76,7 @@ fix(ui): 代理页搜索改为标题栏原地展开
 
 由人工审核后在网页上手动合并，不开 auto-merge。三种方式都可以，按 PR 的内容选：
 
-| 方式 | 适合 | main 上留下什么 |
+| 方式 | 适合 | 目标分支上留下什么 |
 |---|---|---|
 | Squash | 发版 PR、机器人 PR、只做一件事的 PR | 一个提交：标题就是 PR 标题，正文为空。它也是发版说明里的一条，所以 PR 标题要符合上面的提交信息格式 |
 | Merge commit | 分支上有几个值得分开保留的原子提交 | 分支上的每个提交，加一个合并提交 |

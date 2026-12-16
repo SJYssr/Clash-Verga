@@ -1,6 +1,6 @@
 # Issue tracker：GitHub
 
-本仓库的 issue 和 spec 都放在 GitHub Issues（`VOD-Studio/ArkClash`），所有操作用 `gh`。`gh` 在仓库目录里会自动从 `git remote` 识别仓库。
+本仓库的 issue 和 spec 都放在 GitHub Issues（`SJYssr/Clash-Verga`），所有操作用 `gh`。`gh` 在仓库目录里会自动从 `git remote` 识别仓库。
 
 标题写成 `[scope] 描述`，正文里不放订阅链接、节点、secret，其余写法见 `docs/agents/git.md`「Issue」。标签见 `docs/agents/triage-labels.md`。
 
