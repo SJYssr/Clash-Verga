@@ -1,5 +1,7 @@
 # 0031 原子恢复配置库与 WebDAV 备份
 
+> [ADR-0056](0056-backup-destinations.md) 已取代本文的 WebDAV 传输方案。下文保留原决策和当时的验证记录。ZIP 快照、校验与原子恢复机制继续沿用。
+
 备份保留现有配置与资源模型，并采用一个明确的提交点切换配置库。应用继续使用 mihomo 控制器与沙箱完成跨进程通信。
 
 - `libarkstore.so` 是独立的异步 NAPI 入口。首次备份操作才加载 ZIP、SHA-256 和离线 WebDAV 实现，界面进程不加载 `libclash.so`。

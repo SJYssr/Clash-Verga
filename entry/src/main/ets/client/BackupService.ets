@@ -4,7 +4,7 @@ import { http } from '@kit.NetworkKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import storeNative from 'libarkstore.so';
 import {
-  BackupDav, BackupDestination, BackupPhase, BackupPlan, BackupPolicy, BackupScope, BackupSettings
+  BackupPhase, BackupPlan, BackupPolicy, BackupScope, BackupSettings
 } from '../shared/backup/BackupModel';
 import { readRuntime } from '../shared/Runtime';
 import { analyze } from '../shared/profiles/Summary';
@@ -18,7 +18,6 @@ import { readCoreHostStatus } from './CoreClient';
 
 const MAX_ARCHIVE = 256 * 1024 * 1024;
 const BUFFER_SIZE = 1024 * 1024;
-const DAV_TIMEOUT = 280000;
 
 interface BackupStoreRequest {
   action: string;
@@ -27,20 +26,12 @@ interface BackupStoreRequest {
   all?: boolean;
   replace?: boolean;
   revision?: string;
-  dav?: BackupDav;
 }
 
 interface BackupStoreReply {
   error?: string;
   revision?: string;
   plan?: BackupPlan;
-}
-
-interface BackupDavRequest {
-  bootId: string;
-  work: string;
-  action: string;
-  dav: BackupDav;
 }
 
 interface BackupApplyRequest {
@@ -90,19 +81,6 @@ class BackupWorkspace {
     revision: string = ''): Promise<BackupStoreReply> {
     return backupNative({ action: action, home: this.home, work: this.id, all: all, replace: replace, revision: revision });
   }
-
-  async dav(context: common.UIAbilityContext, action: string, dav: BackupDav): Promise<void> {
-    const host = await readCoreHostStatus(context);
-    if (host.state === 'running' && host.status !== undefined) {
-      const request: BackupDavRequest = { bootId: host.status.bootId, work: this.id, action: action, dav: dav };
-      await call(this.home, http.RequestMethod.POST, '/arkclash/backup/dav', JSON.stringify(request), DAV_TIMEOUT);
-      return;
-    }
-    if (host.state !== 'stopped' && !(await waitingForFirstHost(this.home))) {
-      throw new Error('backup_dav_network');
-    }
-    await backupNative({ action: action, home: this.home, work: this.id, dav: dav });
-  }
 }
 
 async function waitingForFirstHost(home: string): Promise<boolean> {
@@ -120,34 +98,17 @@ export async function readBackupSettings(home: string): Promise<BackupSettings> 
 
 function decodeBackupSettings(text: string): BackupSettings {
   const settings = JSON.parse(text) as BackupSettings;
-  if (settings === null || (settings.policy !== 'merge' && settings.policy !== 'replace') ||
-    settings.dav !== undefined && !validBackupDav(settings.dav)) {
+  if (settings === null || (settings.policy !== 'merge' && settings.policy !== 'replace')) {
     throw new Error('backup_invalid');
   }
-  return settings;
+  return { policy: settings.policy };
 }
 
 export async function writeBackupSettings(home: string, settings: BackupSettings): Promise<void> {
   await withProfileStorage<void>(home, async (): Promise<void> => {
     const path = await profileDataPath(home, 'backup-settings.json');
-    await writeProfileText(path, JSON.stringify(settings));
+    await writeProfileText(path, JSON.stringify({ policy: settings.policy }));
   });
-}
-
-export function validBackupDav(dav: BackupDav): boolean {
-  if (dav === null || typeof dav.address !== 'string' || typeof dav.username !== 'string' ||
-    typeof dav.password !== 'string' || typeof dav.fileName !== 'string') { return false; }
-  return /^https?:\/\/[^\s]+$/i.test(dav.address) && dav.address.length <= 2048 &&
-    dav.username.length > 0 && dav.username.length <= 128 && !/[:\r\n]/.test(dav.username) &&
-    dav.password.length > 0 && dav.password.length <= 4096 &&
-    dav.fileName.length > 0 && dav.fileName.length <= 255 && dav.fileName !== '.' && dav.fileName !== '..' &&
-    !/[/\\:*?"<>|\r\n]/.test(dav.fileName);
-}
-
-export async function probeBackupDav(context: common.UIAbilityContext, dav: BackupDav): Promise<void> {
-  const space = new BackupWorkspace(context.filesDir);
-  await space.open();
-  try { await space.dav(context, 'probe', dav); } finally { await space.dispose(); }
 }
 
 export async function chooseBackupFile(context: common.UIAbilityContext): Promise<string | undefined> {
@@ -256,41 +217,31 @@ export async function exportBackupToFile(context: common.UIAbilityContext, scope
   }
 }
 
-export async function exportBackup(context: common.UIAbilityContext, destination: BackupDestination,
-  scope: BackupScope, dav: BackupDav | undefined, control: BackupControl,
+export async function exportBackup(context: common.UIAbilityContext, scope: BackupScope, control: BackupControl,
   chooseTarget: () => Promise<string | undefined>): Promise<boolean> {
   const space = new BackupWorkspace(context.filesDir);
   await space.open();
   try {
     await packBackupWorkspace(context, space, scope, control);
-    if (destination === 'dav' && dav !== undefined) {
-      control.phase('transfer');
-      await space.dav(context, 'upload', dav);
-    } else {
-      control.phase('idle');
-      const target = await chooseTarget();
-      if (target === undefined) { return false; }
-      control.phase('transfer');
-      await saveBackupFile(space.file(), target);
-    }
+    control.phase('idle');
+    const target = await chooseTarget();
+    if (target === undefined) { return false; }
+    control.phase('transfer');
+    await saveBackupFile(space.file(), target);
     return true;
   } finally {
     await space.dispose();
   }
 }
 
-export async function restoreBackup(context: common.UIAbilityContext, destination: BackupDestination,
-  scope: BackupScope, policy: BackupPolicy, source: string, dav: BackupDav | undefined, control: BackupControl,
+export async function restoreBackup(context: common.UIAbilityContext, scope: BackupScope, policy: BackupPolicy,
+  source: string, control: BackupControl,
   confirm: (plan: BackupPlan) => Promise<boolean>): Promise<BackupRestoreOutcome> {
   const space = new BackupWorkspace(context.filesDir);
   await space.open();
   try {
     control.phase('transfer');
-    if (destination === 'dav' && dav !== undefined) {
-      await space.dav(context, 'download', dav);
-    } else {
-      await copyBackupFile(source, space.file(), control);
-    }
+    await copyBackupFile(source, space.file(), control);
     checkCanceled(control);
     control.phase('unpack');
     await space.run('unpack');

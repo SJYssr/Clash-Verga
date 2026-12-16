@@ -6,13 +6,11 @@ package main
 import "C"
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
-	"strings"
 	"syscall"
 	"unsafe"
 
@@ -20,13 +18,12 @@ import (
 )
 
 type request struct {
-	Action   string             `json:"action"`
-	Home     string             `json:"home"`
-	Work     string             `json:"work"`
-	All      bool               `json:"all"`
-	Replace  bool               `json:"replace"`
-	Revision string             `json:"revision"`
-	DAV      backup.DAVSettings `json:"dav"`
+	Action   string `json:"action"`
+	Home     string `json:"home"`
+	Work     string `json:"work"`
+	All      bool   `json:"all"`
+	Replace  bool   `json:"replace"`
+	Revision string `json:"revision"`
 }
 
 type response struct {
@@ -61,10 +58,6 @@ func execute(req request) (response, error) {
 		return response{}, backup.PrepareCommit(req.Home, previous, filepath.Join(root, "fresh"))
 	case "commit":
 		return response{}, backup.Commit(req.Home, target)
-	case "probe", "upload", "download":
-		transport := backup.DirectTransport()
-		defer transport.CloseIdleConnections()
-		return response{}, backup.DAV(context.Background(), transport, req.DAV, req.Action, archive)
 	default:
 		return response{}, backup.ErrIO
 	}
@@ -74,14 +67,10 @@ func userError(err error) string {
 	if err == nil {
 		return ""
 	}
-	for _, sentinel := range []error{backup.ErrInvalid, backup.ErrVersion, backup.ErrLimit, backup.ErrChanged,
-		backup.ErrIO, backup.ErrDAVSettings, backup.ErrDAVResponse, backup.ErrDAVNetwork} {
+	for _, sentinel := range []error{backup.ErrInvalid, backup.ErrVersion, backup.ErrLimit, backup.ErrChanged, backup.ErrIO} {
 		if errors.Is(err, sentinel) {
 			return sentinel.Error()
 		}
-	}
-	if message := err.Error(); strings.HasPrefix(message, "backup_dav_http_") {
-		return strings.Split(message, "\n")[0]
 	}
 	var pathErr *os.PathError
 	var linkErr *os.LinkError

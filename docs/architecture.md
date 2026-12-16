@@ -129,9 +129,10 @@ Geo 资源页使用 `/geo`、`/geo/settings`、`/geo/update` 和独立 `/geo/eve
 
 同一个应用的 UI 进程和扩展进程共享模块级的 `filesDir`。preferences 只在 UI 进程里用，扩展进程需要的信息都要落到文件通道里。两个进程都会写的文件一律先写临时文件再改名（`shared/Files.ets`），同一时刻只有一方在更新订阅，交接见 ADR-0009。
 
-备份入口在 `features/backup/`，归档及网络编排在 `client/BackupService.ets`，共享数据契约在
-`shared/backup/`。独立的 `libarkstore.so` 在后台执行归档与原子目录交换，和 VPN 内核不链接。
-ZIP 快照与恢复机制、旧版目录兼容及 WebDAV 路由见 [ADR-0031](adr/0031-portable-backup.md)。
+备份入口在 `features/backup/`，共享数据契约在 `shared/backup/`。本地文件与华为云空间共用
+`client/BackupService.ets` 的 ZIP 打包、校验和恢复流程。`client/CloudBackup.ets` 通过系统云空间接口同步归档。
+独立的 `libarkstore.so` 在后台执行归档与原子目录交换，和 VPN 内核不链接。
+快照与恢复机制见 [ADR-0031](adr/0031-portable-backup.md)，当前备份方式见 [ADR-0056](adr/0056-backup-destinations.md)。
 
 ## ArkTS 分层与依赖方向
 
@@ -169,7 +170,7 @@ ZIP 快照与恢复机制、旧版目录兼容及 WebDAV 路由见 [ADR-0031](ad
 | `core/internal/diagnostics/` | L4 子系统 | 应用级连接/DNS/日志有界采集、日志脱敏格式化、诊断 WebSocket 流、仪表盘轻量统计与动作事务（依赖 `ctrl`） |
 | `core/internal/usage/` | L4 子系统 | 按小时累计经内核的流量、低频落盘与用量快照推送（依赖 `ctrl`，[ADR-0048](adr/0048-hourly-traffic-usage-in-core.md)） |
 | `core/internal/geo/` | L4 子系统 | Geo 磁盘设置契约、串行可取消调度、候选校验/安全热换与最新快照推送（依赖 `backup`、`ctrl`、`ruletunnel`） |
-| `core/internal/backup/` | L5 基础层 | ZIP 备份、原子目录交换与 WebDAV 客户端（零 mihomo 依赖，`CGO_ENABLED=0`） |
+| `core/internal/backup/` | L5 基础层 | ZIP 归档、校验与原子目录交换（零 mihomo 依赖，`CGO_ENABLED=0`） |
 | `core/internal/script/` | L5 基础层 | QuickJS 配置覆写脚本沙箱与执行限额（零 mihomo 依赖） |
 | `core/internal/ctrl/` | L5 基础层 | controller 错误信封、原生 WebSocket 帧写入、运行时事件总线与命令分发桥（零 mihomo 依赖） |
 | `core/internal/proxylink/` | L5 基础层 | 分享链接与代理配置编解码纯引擎（零磁盘、零网络） |

@@ -46,6 +46,13 @@ type index struct {
 	Files         []entry `json:"files"`
 }
 
+func WorkspaceArchive(home, id string) (string, error) {
+	if !validID(id) || !strings.HasPrefix(id, "backup-") {
+		return "", ErrIO
+	}
+	return filepath.Join(home, id, "archive.zip"), nil
+}
+
 func legalPath(name string) bool {
 	if !filepath.IsLocal(name) || path.Clean(name) != name || strings.ContainsAny(name, "\\:\x00") {
 		return false
@@ -150,16 +157,14 @@ func Pack(root, target, revision string) (err error) {
 }
 
 func packFile(root, name string, dst io.Writer) (int64, string, error) {
-	if name != "dashboard.json" && !strings.HasSuffix(name, ".state.json") {
+	if name != "dashboard.json" && name != "backup-settings.json" && !strings.HasSuffix(name, ".state.json") {
 		return archiveFile(root, name, dst)
 	}
-	value, err := readObject(root, name)
+	value, err := readPortableObject(root, name)
 	if err != nil {
 		return 0, "", err
 	}
-	if name == "dashboard.json" {
-		delete(value, "legacyPreferences")
-	} else {
+	if strings.HasSuffix(name, ".state.json") {
 		delete(value, "error")
 		delete(value, "failedAt")
 		assign(value, "failures", 0)

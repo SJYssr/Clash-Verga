@@ -6,22 +6,19 @@ import { appAppearance, AppearanceState } from '../../components/AppearanceState
 import { CapsuleSeg, CapsuleSegOption } from '../../components/CapsuleSeg';
 import { DestinationTitle } from '../../components/DestinationTitle';
 import { formatBytes, formatUpdatedAgo } from '../../components/Format';
-import { ExpandChevron, InlineExpand } from '../../components/InlineExpand';
 import { ScrollDestination } from '../../components/ScrollDestination';
 import { ListRow } from '../../components/ListRow';
 import {
-  NoteCard, PrimaryButton, SecondaryButton, SHEET_CARD_RADIUS, SheetOptionCard, SheetOptionItem, SheetTitleBar
+  NoteCard, PrimaryButton, SecondaryButton, SheetOptionCard, SheetOptionItem, SheetTitleBar
 } from '../../components/SheetParts';
 import { CARD_RADIUS, PAGE_GUTTER } from '../../components/Theme';
 import {
-  backupDateName, BackupDav, BackupDestination, BackupPhase, BackupPlan, BackupPolicy, BackupScope, BackupSettings,
-  emptyBackupDav
+  backupDateName, BackupPhase, BackupPlan, BackupPolicy, BackupScope, BackupSettings
 } from '../../shared/backup/BackupModel';
 import {
-  applySavedBackup, BackupControl, chooseBackupFile, chooseBackupTarget, exportBackup, probeBackupDav,
-  readBackupSettings, restoreBackup, validBackupDav, writeBackupSettings
+  applySavedBackup, BackupControl, chooseBackupFile, chooseBackupTarget, exportBackup,
+  readBackupSettings, restoreBackup, writeBackupSettings
 } from '../../client/BackupService';
-import { AppIcon } from '../../components/AppIcon';
 import { SymbolIcon } from '../../components/SymbolIcon';
 
 const POLICY_OPTIONS: CapsuleSegOption[] = [
@@ -29,8 +26,8 @@ const POLICY_OPTIONS: CapsuleSegOption[] = [
   { key: 'replace', label: $r('app.string.backup_replace') }
 ];
 
-type BackupPrompt = 'account' | 'export' | 'restore' | 'overwrite' | 'unbind';
-type BackupLinkState = 'idle' | 'checking' | 'ready' | 'failed';
+type BackupOperation = 'export' | 'restore' | 'restoreCloud';
+type BackupPrompt = BackupOperation | 'overwrite';
 
 let cachedBackupSettings: BackupSettings | undefined = undefined;
 
@@ -40,23 +37,17 @@ export struct BackupPage {
   @Event onChanged: () => void = (): void => {};
   @Local private appStyle: AppearanceState = appAppearance;
   @Local private cloud: CloudBackupState = cloudBackupState;
-  @Local private davExpanded: boolean = false;
   @Local private settings: BackupSettings = cachedBackupSettings ?? { policy: 'merge' };
   @Local private configReady: boolean = cachedBackupSettings !== undefined;
-  @Local private draft: BackupDav = emptyBackupDav();
   @Local private busy: boolean = false;
   @Local private restoring: boolean = false;
   @Local private canceled: boolean = false;
   @Local private operationPhase: BackupPhase = 'idle';
-  @Local private linkState: BackupLinkState = 'idle';
-  @Local private linkError: string = '';
   @Local private pendingApply: boolean = false;
   @Local private sheetVisible: boolean = false;
-  @Local private prompt: BackupPrompt = 'account';
-  @Local private target: BackupDestination = 'local';
+  @Local private prompt: BackupPrompt = 'export';
   @Local private removed: number = 0;
   @Local private removedNames: string = '';
-  private probeGeneration: number = 0;
   private visible: boolean = false;
   private afterSheet?: () => void;
   private answerOverwrite?: (choice: boolean) => void;
@@ -69,13 +60,12 @@ export struct BackupPage {
     if (this.visible) { this.getUIContext().getPromptAction().showToast({ message: label }); }
   }
 
-  private async load(test: boolean): Promise<void> {
+  private async load(): Promise<void> {
     try {
       const loaded = await readBackupSettings(this.context().filesDir);
       cachedBackupSettings = loaded;
       this.settings = loaded;
       this.configReady = true;
-      if (test) { this.probe(); }
     } catch (_error) {
       if (cachedBackupSettings === undefined) {
         this.notify($r('app.string.backup_error_io'));
@@ -84,17 +74,11 @@ export struct BackupPage {
   }
 
   private errorText(message: string): ResourceStr {
-    if (/^backup_dav_http_[0-9]{3}$/.test(message)) {
-      return $r('app.string.backup_error_http', Number(message.slice(-3)));
-    }
     switch (message) {
       case 'backup_invalid': return $r('app.string.backup_error_invalid');
       case 'backup_version': return $r('app.string.backup_error_version');
       case 'backup_limit': return $r('app.string.backup_error_limit');
       case 'backup_changed': return $r('app.string.backup_error_conflict');
-      case 'backup_dav_settings': return $r('app.string.backup_error_dav_settings');
-      case 'backup_dav_network': return $r('app.string.backup_error_dav_network');
-      case 'backup_dav_response': return $r('app.string.backup_error_dav_response');
       case 'backup_cloud_empty': return $r('app.string.backup_cloud_err_empty');
       case 'backup_cloud_download': return $r('app.string.backup_cloud_err_download');
       case 'backup_cloud_unavailable': return $r('app.string.backup_cloud_unavailable');
@@ -102,58 +86,15 @@ export struct BackupPage {
     }
   }
 
-  private async probe(): Promise<void> {
-    const connection = this.settings.dav;
-    const generation = ++this.probeGeneration;
-    this.linkError = '';
-    if (connection === undefined || !this.visible) {
-      this.linkState = 'idle';
-      return;
-    }
-    this.linkState = 'checking';
-    try {
-      await probeBackupDav(this.context(), connection);
-      if (generation === this.probeGeneration) { this.linkState = 'ready'; }
-    } catch (error) {
-      if (generation === this.probeGeneration) {
-        this.linkError = (error as Error).message;
-        this.linkState = 'failed';
-      }
-    }
-  }
-
-  private async saveSettings(next: BackupSettings, retest: boolean = false): Promise<void> {
+  private async saveSettings(next: BackupSettings): Promise<void> {
     this.busy = true;
     try {
       await writeBackupSettings(this.context().filesDir, next);
       cachedBackupSettings = next;
       this.settings = next;
-      if (retest) { this.probe(); }
     } catch (error) {
       this.notify(this.errorText((error as Error).message));
     } finally { this.busy = false; }
-  }
-
-  private editAccount(): void {
-    const saved = this.settings.dav;
-    this.draft = saved === undefined ? emptyBackupDav() :
-      { address: saved.address, username: saved.username, password: saved.password, fileName: saved.fileName };
-    this.show('account');
-  }
-
-  private storeAccount(): void {
-    const account: BackupDav = {
-      address: this.draft.address.trim(), username: this.draft.username.trim(),
-      password: this.draft.password, fileName: this.draft.fileName.trim()
-    };
-    if (!validBackupDav(account)) {
-      this.notify($r('app.string.backup_error_dav_settings'));
-      return;
-    }
-    const before = this.settings.dav;
-    const retest = before?.address !== account.address || before.username !== account.username ||
-      before.password !== account.password;
-    this.dismiss((): void => { this.saveSettings({ dav: account, policy: this.settings.policy }, retest); });
   }
 
   private show(prompt: BackupPrompt): void {
@@ -189,18 +130,12 @@ export struct BackupPage {
     });
   }
 
-  private operate(destination: BackupDestination, restoring: boolean): void {
-    this.target = destination;
-    this.show(restoring ? 'restore' : 'export');
-  }
-
-  private async run(scope: BackupScope, restore: boolean): Promise<void> {
+  private async run(scope: BackupScope, operation: BackupOperation): Promise<void> {
+    const restore = operation !== 'export';
     this.canceled = false;
     this.busy = true;
     this.restoring = restore;
     this.operationPhase = 'idle';
-    const target = this.target;
-    const dav = this.settings.dav;
     const policy = this.settings.policy;
     const context = this.context();
     const control: BackupControl = {
@@ -209,16 +144,15 @@ export struct BackupPage {
     };
     try {
       if (restore) {
-        let file: string | undefined = '';
-        if (target === 'local') {
+        let file: string | undefined;
+        if (operation === 'restore') {
           file = await chooseBackupFile(context);
-        } else if (target === 'cloud') {
+        } else {
           this.operationPhase = 'transfer';
           file = await this.cloud.prepareRestoreFile(context);
         }
         if (file === undefined) { return; }
-        const restoreTarget: BackupDestination = target === 'cloud' ? 'local' : target;
-        const outcome = await restoreBackup(context, restoreTarget, scope, policy, file, dav, control,
+        const outcome = await restoreBackup(context, scope, policy, file, control,
           (plan: BackupPlan): Promise<boolean> => this.confirmOverwrite(plan));
         if (outcome.canceled) { return; }
         if (!outcome.plan?.changes && !outcome.plan?.settings) {
@@ -227,11 +161,11 @@ export struct BackupPage {
         }
         this.pendingApply = outcome.pendingApply;
         this.onChanged();
-        await this.load(true);
+        await this.load();
         await this.cloud.refresh(context);
         this.notify(this.pendingApply ? $r('app.string.backup_restore_pending') : $r('app.string.backup_restored'));
       } else {
-        const saved = await exportBackup(context, target, scope, dav, control,
+        const saved = await exportBackup(context, scope, control,
           (): Promise<string | undefined> => chooseBackupTarget(context, backupDateName(new Date())));
         if (saved) { this.notify($r('app.string.backup_exported')); }
       }
@@ -273,22 +207,12 @@ export struct BackupPage {
     }
   }
 
-  private statusText(): ResourceStr {
-    switch (this.linkState) {
-      case 'checking': return $r('app.string.backup_checking');
-      case 'ready': return $r('app.string.backup_connected');
-      case 'failed': return this.errorText(this.linkError);
-      default: return '';
-    }
-  }
-
   private sheetTitle(): ResourceStr {
     switch (this.prompt) {
-      case 'account': return $r('app.string.backup_remote');
       case 'export': return $r('app.string.backup_export');
+      case 'restoreCloud':
       case 'restore': return $r('app.string.backup_restore');
       case 'overwrite': return $r('app.string.backup_replace');
-      case 'unbind': return $r('app.string.backup_unbind');
     }
   }
 
@@ -456,7 +380,7 @@ export struct BackupPage {
         ListRow({
           title: $r('app.string.backup_cloud_restore'),
           value: formatBytes(this.cloud.archiveSize),
-          onTap: (): void => this.operate('cloud', true)
+          onTap: (): void => this.show('restoreCloud')
         }).enabled(!this.busy && !this.cloud.busy)
       }
 
@@ -509,91 +433,20 @@ export struct BackupPage {
   }
 
   @Builder
-  DavExpandedBody() {
-    if (this.settings.dav === undefined) {
-      this.Rule()
-      ListRow({ title: $r('app.string.backup_bind'), onTap: (): void => this.editAccount() })
-    } else {
-      this.Rule()
-      ListRow({ title: this.settings.dav.username, value: this.statusText(), onTap: (): void => this.editAccount() })
-      this.Rule()
-      ListRow({ title: $r('app.string.backup_filename'), value: this.settings.dav.fileName,
-        onTap: (): void => this.editAccount() })
-      this.Rule()
-      ListRow({ title: $r('app.string.backup_export'), onTap: (): void => this.operate('dav', false) })
-      this.Rule()
-      ListRow({ title: $r('app.string.backup_restore'), onTap: (): void => this.operate('dav', true) })
-      this.Rule()
-      Button({ type: ButtonType.Normal, buttonStyle: ButtonStyleMode.TEXTUAL }) {
-        Row() {
-          Text($r('app.string.backup_unbind'))
-            .fontFamily(this.appStyle.fontFamily)
-            .fontSize(16)
-            .fontColor($r('app.color.status_error'))
-            .layoutWeight(1)
-            .textAlign(TextAlign.Start)
-        }
-        .width('100%')
-        .constraintSize({ minHeight: 54 })
-        .padding({ left: 16, right: 16 })
-        .alignItems(VerticalAlign.Center)
-      }
-      .width('100%')
-      .padding(0)
-      .borderRadius(0)
-      .backgroundColor(Color.Transparent)
-      .onClick((): void => this.show('unbind'))
-    }
-  }
-
-  @Builder
-  OtherMethodsSection() {
+  LocalFilesSection() {
     Column({ space: 8 }) {
-      this.Heading($r('app.string.backup_other_methods'))
+      this.Heading($r('app.string.backup_local'))
       Column() {
         ListRow({
           icon: $r('sys.symbol.square_and_arrow_down'),
           title: $r('app.string.backup_export_file'),
-          onTap: (): void => this.operate('local', false)
+          onTap: (): void => this.show('export')
         })
         this.Rule()
         ListRow({
           icon: $r('sys.symbol.arrow_down'),
           title: $r('app.string.backup_restore_file'),
-          onTap: (): void => this.operate('local', true)
-        })
-        this.Rule()
-        Button({ type: ButtonType.Normal, buttonStyle: ButtonStyleMode.TEXTUAL }) {
-          Row({ space: 12 }) {
-            AppIcon({ name: 'localNode', iconSize: 20, iconColor: $r('sys.color.icon_secondary') })
-            Text('WebDAV')
-              .fontFamily(this.appStyle.fontFamily)
-              .fontSize(16)
-              .fontColor($r('sys.color.font_primary'))
-              .layoutWeight(1)
-            if (this.settings.dav !== undefined) {
-              Text($r('app.string.backup_dav_bound'))
-                .fontFamily(this.appStyle.fontFamily)
-                .fontSize(13)
-                .fontColor($r('sys.color.font_secondary'))
-            }
-            ExpandChevron({ expanded: this.davExpanded, reduceMotion: this.reduceMotion })
-          }
-          .width('100%')
-          .constraintSize({ minHeight: 56 })
-          .padding({ left: 16, right: 16 })
-          .alignItems(VerticalAlign.Center)
-        }
-        .width('100%')
-        .padding(0)
-        .borderRadius(0)
-        .backgroundColor(Color.Transparent)
-        .onClick((): void => { this.davExpanded = !this.davExpanded; })
-
-        InlineExpand({
-          expanded: this.davExpanded,
-          reduceMotion: this.reduceMotion,
-          content: (): void => this.DavExpandedBody()
+          onTap: (): void => this.show('restore')
         })
       }
       .width('100%')
@@ -618,7 +471,7 @@ export struct BackupPage {
           onSelect: (index: number): void => {
             const policy: BackupPolicy = index === 1 ? 'replace' : 'merge';
             if (this.settings.policy !== policy) {
-              this.saveSettings({ dav: this.settings.dav, policy: policy });
+              this.saveSettings({ policy: policy });
             }
           }
         })
@@ -651,64 +504,6 @@ export struct BackupPage {
   }
 
   @Builder
-  Field(label: ResourceStr, text: string, kind: InputType, max: number, changed: (text: string) => void,
-    divider: boolean = false) {
-    if (divider) {
-      Divider().color(this.appStyle.palette.divider).margin({ left: 16, right: 16 })
-    }
-    Column({ space: 4 }) {
-      Text(label)
-        .fontFamily(this.appStyle.fontFamily)
-        .fontSize(12.5)
-        .fontColor($r('sys.color.font_secondary'))
-        .width('100%')
-      TextInput({ text: text, placeholder: label })
-        .type(kind)
-        .maxLength(max)
-        .width('100%')
-        .height(30)
-        .padding(0)
-        .backgroundColor(Color.Transparent)
-        .caretColor(this.appStyle.palette.brand)
-        .fontSize(16)
-        .onChange((current: string): void => changed(current))
-    }
-    .width('100%')
-    .padding({ left: 16, right: 16, top: 10, bottom: 10 })
-    .alignItems(HorizontalAlign.Start)
-  }
-
-  @Builder
-  AccountForm() {
-    Column({ space: 14 }) {
-      SheetTitleBar({
-        heading: this.sheetTitle(),
-        onClose: (): void => { this.sheetVisible = false; }
-      })
-      Column() {
-        this.Field($r('app.string.backup_address'), this.draft.address, InputType.URL, 2048,
-          (text: string): void => { this.draft.address = text; }, false)
-        this.Field($r('app.string.backup_username'), this.draft.username, InputType.Normal, 128,
-          (text: string): void => { this.draft.username = text; }, true)
-        this.Field($r('app.string.backup_password'), this.draft.password, InputType.Password, 4096,
-          (text: string): void => { this.draft.password = text; }, true)
-        this.Field($r('app.string.backup_filename'), this.draft.fileName, InputType.Normal, 255,
-          (text: string): void => { this.draft.fileName = text; }, true)
-      }
-      .width('100%')
-      .backgroundColor(this.appStyle.palette.cardBackground)
-      .borderRadius(SHEET_CARD_RADIUS)
-      .clip(true)
-
-      PrimaryButton({
-        label: $r('app.string.backup_save'),
-        onPress: (): void => this.storeAccount()
-      })
-    }
-    .width('100%')
-  }
-
-  @Builder
   ScopePicker() {
     Column({ space: 14 }) {
       SheetTitleBar({
@@ -719,7 +514,7 @@ export struct BackupPage {
         options: this.scopeOptions(),
         onSelect: (key: string): void => this.selectScope(key === 'all' ? 'all' : 'profiles')
       })
-      Text(this.prompt === 'restore' ? $r('app.string.backup_restore_hint') : $r('app.string.backup_sensitive'))
+      Text(this.prompt === 'export' ? $r('app.string.backup_sensitive') : $r('app.string.backup_restore_hint'))
         .fontFamily(this.appStyle.fontFamily)
         .fontSize(12.5)
         .lineHeight(18)
@@ -731,8 +526,10 @@ export struct BackupPage {
   }
 
   private selectScope(scope: BackupScope): void {
-    const restore = this.prompt === 'restore';
-    this.dismiss((): void => { this.run(scope, restore); });
+    const operation = this.prompt;
+    if (operation !== 'overwrite') {
+      this.dismiss((): void => { this.run(scope, operation); });
+    }
   }
 
   @Builder
@@ -740,11 +537,10 @@ export struct BackupPage {
     Column({ space: 14 }) {
       SheetTitleBar({
         heading: this.sheetTitle(),
-        subheading: this.prompt === 'overwrite' ? $r('app.string.backup_confirm_overwrite', this.removed) :
-          $r('app.string.backup_confirm_unbind'),
+        subheading: $r('app.string.backup_confirm_overwrite', this.removed),
         onClose: (): void => { this.sheetVisible = false; }
       })
-      if (this.prompt === 'overwrite' && this.removedNames !== '') {
+      if (this.removedNames !== '') {
         NoteCard({
           icon: $r('sys.symbol.exclamationmark_circle'),
           text: this.removedNames,
@@ -757,15 +553,9 @@ export struct BackupPage {
           onPress: (): void => { this.sheetVisible = false; }
         }).layoutWeight(1)
         PrimaryButton({
-          label: this.prompt === 'overwrite' ? $r('app.string.backup_replace') : $r('app.string.backup_unbind'),
+          label: $r('app.string.backup_replace'),
           danger: true,
-          onPress: (): void => {
-            const overwrite = this.prompt === 'overwrite';
-            this.dismiss((): void => {
-              if (overwrite) { this.finishOverwrite(true); }
-              else { this.saveSettings({ policy: this.settings.policy }, true); }
-            });
-          }
+          onPress: (): void => this.dismiss((): void => { this.finishOverwrite(true); })
         }).layoutWeight(1)
       }
       .width('100%')
@@ -778,9 +568,8 @@ export struct BackupPage {
   Sheet() {
     Scroll() {
       Column() {
-        if (this.prompt === 'account') { this.AccountForm() }
-        else if (this.prompt === 'export' || this.prompt === 'restore') { this.ScopePicker() }
-        else { this.Confirmation() }
+        if (this.prompt === 'overwrite') { this.Confirmation() }
+        else { this.ScopePicker() }
       }
       .width('100%')
       .padding({ left: PAGE_GUTTER, right: PAGE_GUTTER, top: 20, bottom: 24 })
@@ -794,10 +583,10 @@ export struct BackupPage {
       heading: (): void => this.Header(),
       pageShown: (): void => {
         this.visible = true;
-        this.load(true);
+        this.load();
         this.cloud.refresh(this.context()).catch((): void => {});
       },
-      pageHidden: (): void => { this.visible = false; ++this.probeGeneration; }
+      pageHidden: (): void => { this.visible = false; }
     }) {
       Scroll() {
         Column({ space: 16 }) {
@@ -805,7 +594,7 @@ export struct BackupPage {
           if (this.cloud.archiveExists && (this.cloud.status === 'synced' || this.cloud.status === 'pending')) {
             this.CloudSummarySection()
           }
-          this.OtherMethodsSection()
+          this.LocalFilesSection()
           this.Policy()
           if (this.operationPhase !== 'idle') {
             Row({ space: 8 }) {
@@ -822,7 +611,7 @@ export struct BackupPage {
             ListRow({ title: $r('app.string.backup_retry_apply'), onTap: (): void => { this.retryApply(); } }).enabled(!this.busy)
           }
           if (!this.configReady && !this.busy) {
-            Button($r('app.string.action_retry')).onClick((): void => { this.load(true); })
+            Button($r('app.string.action_retry')).onClick((): void => { this.load(); })
           }
         }.width('100%').padding({ left: PAGE_GUTTER, right: PAGE_GUTTER, top: 16, bottom: 28 })
       }
@@ -833,8 +622,7 @@ export struct BackupPage {
         height: SheetSize.FIT_CONTENT,
         preferType: SheetType.BOTTOM,
         showClose: false,
-        keyboardAvoidMode: this.prompt === 'account' ?
-          SheetKeyboardAvoidMode.TRANSLATE_AND_RESIZE : SheetKeyboardAvoidMode.NONE,
+        keyboardAvoidMode: SheetKeyboardAvoidMode.NONE,
         systemMaterial: this.appStyle.sheetMaterial(),
         onDisappear: (): void => this.sheetClosed()
       })

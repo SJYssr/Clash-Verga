@@ -150,8 +150,6 @@ export function toolEntryValue(route: ToolRoute, conn: Connection, keep: Backgro
         return '';
       }
       return summary.dnsOverridden ? $r('app.string.tools_dns_overridden') : $r('app.string.tools_dns_follow');
-    case ToolRoute.Backup:
-      return summary.loaded && summary.backupDavBound ? $r('app.string.tools_backup_webdav_bound') : '';
     case ToolRoute.About:
       if (hasAppUpdate(updates)) {
         return $r('app.string.tools_about_update_available');

@@ -291,7 +291,7 @@ test('openCloudSettings 优先通过 hicloud DeepLink 打开华为云空间，�
   }
 });
 
-test('exportBackupToFile 在 rename 失败且覆写中途出错时恢复旧归档，无旧归档时清理半截文件', async () => {
+function loadBackupService(bindings) {
   const file = new URL('../../entry/src/main/ets/client/BackupService.ets', import.meta.url);
   const source = readFileSync(file, 'utf8');
   const code = ts.transpileModule(source, {
@@ -299,6 +299,42 @@ test('exportBackupToFile 在 rename 失败且覆写中途出错时恢复旧归�
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
   }).outputText;
 
+  const mod = { exports: {} };
+  vm.runInNewContext(code, {
+    ArrayBuffer, Buffer, JSON, Error, Promise, Math, Number, String, Date,
+    require: (id) => {
+      if (id in bindings) return bindings[id];
+      assert.fail(`unexpected module ${id}`);
+    },
+    module: mod, exports: mod.exports
+  });
+  return mod.exports;
+}
+
+test('旧备份设置仅保留恢复策略，忽略历史绑定并拒绝非法策略', async () => {
+  let text;
+  const service = loadBackupService({
+    '@kit.CoreFileKit': {}, '@kit.NetworkKit': {}, '@kit.PerformanceAnalysisKit': {},
+    'libarkstore.so': {}, '../shared/Runtime': {}, '../shared/profiles/Summary': {},
+    './BackupPreferences': {}, './Connection': {}, './Controller': {}, './CoreClient': {},
+    '../shared/profiles/Store': {
+      profileDataPath: (home, name) => `${home}/${name}`,
+      readOptionalText: async () => text,
+      withProfileStorage: async (_home, fn) => fn(),
+      writeProfileText: async (_path, data) => { text = data; }
+    }
+  });
+  assert.equal((await service.readBackupSettings('/sandbox')).policy, 'merge');
+  const legacy = { policy: 'replace', dav: { username: 'old' } };
+  text = JSON.stringify(legacy);
+  assert.deepEqual({ ...await service.readBackupSettings('/sandbox') }, { policy: 'replace' });
+  await service.writeBackupSettings('/sandbox', legacy);
+  assert.deepEqual(JSON.parse(text), { policy: 'replace' });
+  text = JSON.stringify({ policy: 'invalid' });
+  await assert.rejects(service.readBackupSettings('/sandbox'), /backup_invalid/);
+});
+
+test('exportBackupToFile 在 rename 失败且覆写中途出错时恢复旧归档，无旧归档时清理半截文件', async () => {
   const runCase = async (initialContent) => {
     const store = new Map();
     if (initialContent !== null) store.set('/cloud/arkclash-backup.zip', Buffer.from(initialContent));
@@ -359,7 +395,6 @@ test('exportBackupToFile 在 rename 失败且覆写中途出错时恢复旧归�
       async fsync() {},
       async close(f) { fds.delete(f.fd); }
     };
-    const mod = { exports: {} };
     const bindings = {
       '@kit.AbilityKit': {},
       '@kit.CoreFileKit': { fileIo: fsMock, picker: {} },
@@ -399,17 +434,10 @@ test('exportBackupToFile 在 rename 失败且覆写中途出错时恢复旧归�
       './Controller': { call: async () => {} },
       './CoreClient': { readCoreHostStatus: async () => ({ state: 'stopped' }) }
     };
-    vm.runInNewContext(code, {
-      ArrayBuffer, Buffer, JSON, Error, Promise, Math, Number, String, Date,
-      require: (id) => {
-        if (id in bindings) return bindings[id];
-        assert.fail(`unexpected module ${id}`);
-      },
-      module: mod, exports: mod.exports
-    });
+    const service = loadBackupService(bindings);
     const control = { phase() {}, canceled: () => false };
     await assert.rejects(
-      mod.exports.exportBackupToFile({ filesDir: '/sandbox' }, 'all', '/cloud/arkclash-backup.zip', control),
+      service.exportBackupToFile({ filesDir: '/sandbox' }, 'all', '/cloud/arkclash-backup.zip', control),
       /ENOSPC/
     );
     return store;

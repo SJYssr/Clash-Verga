@@ -144,7 +144,6 @@ type Engine struct {
 	routes          atomic.Pointer[runtimeRouteWatch]
 	ruleSetMutation chan struct{}
 	delaySlots      chan struct{}
-	backupDAVBusy   atomic.Bool
 
 	// 仅宿主测试挂载，用于在 withState 解锁前校验 view 与核心状态一致。
 	unlockCheck func(*Engine)

@@ -2,12 +2,9 @@ package backup
 
 import (
 	"archive/zip"
-	"context"
 	"encoding/json"
 	"errors"
 	"io"
-	"net/http"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -215,65 +212,68 @@ func TestRejectUnsafeZIP(t *testing.T) {
 	}
 }
 
-func TestDAVProtocol(t *testing.T) {
+func TestBackupSettingsKeepOnlyPolicy(t *testing.T) {
+	const (
+		name     = "backup-settings.json"
+		local    = `{"policy":"merge","dav":{"username":"local","password":"local-secret"}}`
+		incoming = `{"policy":"replace","dav":{"username":"remote","password":"remote-secret"},"extra":true}`
+	)
 	work := t.TempDir()
-	place(t, work, "source.zip", "archive")
-	source := filepath.Join(work, "source.zip")
-	download := filepath.Join(work, "target.zip")
-	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != "PUT" || r.Header.Get("Authorization") != "" {
-			t.Error("重定向修改了方法或传递了凭据")
-		}
-		bytes, err := io.ReadAll(r.Body)
-		if err != nil || string(bytes) != "archive" || r.Header.Get("Content-Type") != "application/octet-stream" {
-			t.Error("重定向请求未保留内容")
-		}
-		w.WriteHeader(http.StatusCreated)
-	}))
-	defer other.Close()
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch r.Method {
-		case "OPTIONS":
-			if !strings.HasPrefix(r.Header.Get("Authorization"), "Digest ") {
-				w.Header().Set("WWW-Authenticate", `Digest realm="backup", nonce="test", qop="auth", algorithm=MD5`)
-				w.WriteHeader(http.StatusUnauthorized)
-				return
-			}
-			if !strings.Contains(r.Header.Get("Authorization"), `uri="/dav%20root"`) {
-				t.Error("Digest 未使用原始路径")
-			}
-			w.WriteHeader(http.StatusNoContent)
-		case "MKCOL":
-			w.WriteHeader(http.StatusMethodNotAllowed)
-		case "PUT":
-			if r.URL.EscapedPath() != "/dav%20root/ArkClash/my%20file.zip" {
-				t.Error("远程文件路径不正确")
-			}
-			w.Header().Set("Location", other.URL+"/archive")
-			w.WriteHeader(http.StatusSeeOther)
-		case "GET":
-			if strings.HasSuffix(r.URL.Path, "partial.zip") {
-				w.Header().Set("Content-Range", "bytes 1-6/7")
-			} else {
-				w.Header().Set("Content-Range", "bytes 0-6/7")
-			}
-			w.WriteHeader(http.StatusPartialContent)
-			_, _ = io.WriteString(w, "archive")
-		}
-	}))
-	defer server.Close()
-	settings := DAVSettings{server.URL + "/dav%20root", "test", "pw", "my file.zip"}
-	transport := DirectTransport()
-	for _, operation := range []struct{ action, name string }{{"probe", ""}, {"upload", source}, {"download", download}} {
-		if err := DAV(context.Background(), transport, settings, operation.action, operation.name); err != nil {
-			t.Fatalf("%s: %v", operation.action, err)
+	home := fixture(t, "local", "local")
+	source := fixture(t, "new", "new")
+	place(t, home, name, local)
+	place(t, source, name, incoming)
+	previous := snapshot(t, home, work, "previous")
+	saved := snapshot(t, source, work, "source")
+	assertSettings := func(root, want string) {
+		t.Helper()
+		data, err := os.ReadFile(filepath.Join(root, name))
+		if err != nil || string(data) != want {
+			t.Fatalf("备份策略不符合预期 %s: %v", root, err)
 		}
 	}
-	if data, err := os.ReadFile(download); err != nil || string(data) != "archive" {
-		t.Fatalf("文件读取失败 %v", err)
+	archive := filepath.Join(work, "test.zip")
+	if err := Pack(saved, archive, "fixture"); err != nil {
+		t.Fatal(err)
 	}
-	settings.FileName = "partial.zip"
-	if err := DAV(context.Background(), transport, settings, "download", filepath.Join(work, "partial.zip")); !errors.Is(err, ErrDAVResponse) {
-		t.Fatalf("接受了不完整的 206 %v", err)
+	imported := filepath.Join(work, "import")
+	if err := Unpack(archive, imported); err != nil {
+		t.Fatal(err)
+	}
+	assertSettings(imported, `{"policy":"replace"}`)
+	assertSettings(saved, incoming)
+	assertSettings(source, incoming)
+
+	// 模拟旧版归档解包后的设置，完整恢复使用归档策略，仅配置恢复保留本机策略。
+	place(t, imported, name, incoming)
+	for _, tc := range []struct {
+		dir  string
+		all  bool
+		want string
+	}{
+		{"all", true, `{"policy":"replace"}`},
+		{"profiles", false, `{"policy":"merge"}`},
+	} {
+		target := filepath.Join(work, tc.dir)
+		if _, err := Plan(previous, imported, target, tc.all, false); err != nil {
+			t.Fatal(err)
+		}
+		assertSettings(target, tc.want)
+	}
+	assertSettings(home, local)
+	assertSettings(previous, local)
+	assertSettings(imported, incoming)
+}
+
+func TestRejectInvalidBackupPolicy(t *testing.T) {
+	work := t.TempDir()
+	source := snapshot(t, fixture(t, "new", "new"), work, "source")
+	previous := snapshot(t, fixture(t, "local", "local"), work, "previous")
+	place(t, source, "backup-settings.json", `{"policy":"unknown"}`)
+	if err := Pack(source, filepath.Join(work, "invalid.zip"), "fixture"); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("打包接受了无效恢复策略 %v", err)
+	}
+	if _, err := Plan(previous, source, filepath.Join(work, "target"), true, false); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("恢复接受了无效恢复策略 %v", err)
 	}
 }

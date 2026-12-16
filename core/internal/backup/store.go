@@ -232,6 +232,24 @@ func readObject(root, file string) (object, error) {
 	return result, nil
 }
 
+// 旧版备份设置可能带有远端账号凭据。打包和恢复时只复制策略，不改写与原文件硬链接的快照。
+func readPortableObject(root, file string) (object, error) {
+	value, err := readObject(root, file)
+	if err != nil {
+		return nil, err
+	}
+	switch file {
+	case "dashboard.json":
+		delete(value, "legacyPreferences")
+	case "backup-settings.json":
+		if policy := str(value, "policy"); policy != "merge" && policy != "replace" {
+			return nil, ErrInvalid
+		}
+		return object{"policy": value["policy"]}, nil
+	}
+	return value, nil
+}
+
 func str(value object, field string) string {
 	var s string
 	_ = json.Unmarshal(value[field], &s)
@@ -469,20 +487,18 @@ func writePlan(previous, imported, target string, all, business bool, local, inc
 				continue
 			}
 		}
-		if from == imported {
-			document, err := readObject(from, name)
+		if from == imported || name == "backup-settings.json" {
+			document, err := readPortableObject(from, name)
+			if from == previous && errors.Is(err, os.ErrNotExist) {
+				continue
+			}
 			if err != nil {
 				return err
 			}
-			switch name {
-			case "dashboard.json":
-				delete(document, "legacyPreferences")
-			case "portable-preferences.json":
+			if name == "portable-preferences.json" {
 				assign(document, "revision", result.Revision)
-			default:
-				if _, exists := document["revision"]; exists {
-					assign(document, "revision", result.Revision)
-				}
+			} else if _, exists := document["revision"]; exists && name != "dashboard.json" {
+				assign(document, "revision", result.Revision)
 			}
 			if err := writeObject(target, name, document); err != nil {
 				return err

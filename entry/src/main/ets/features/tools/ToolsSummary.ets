@@ -1,6 +1,5 @@
 import { bundleManager, common } from '@kit.AbilityKit';
 import { readAddedRules } from '../../client/AddedRules';
-import { readBackupSettings } from '../../client/BackupService';
 import { isDnsOverrideEnabled, readDnsOverrides } from '../../client/DnsOverrides';
 import { generalSettingsState } from '../../client/GeneralSettings';
 import { readRuleSets } from '../../client/RuleSets';
@@ -21,7 +20,6 @@ export class ToolsSummaryState {
   @Trace scriptCount: number = 0;
   @Trace iconSetCount: number = 0;
   @Trace dnsOverridden: boolean = false;
-  @Trace backupDavBound: boolean = false;
   @Trace appVersion: string = '';
   @Trace loaded: boolean = false;
   private generation: number = 0;
@@ -62,10 +60,6 @@ export class ToolsSummaryState {
       readDnsOverrides(filesDir).then((dns): void => {
         if (generation !== this.generation) { return; }
         this.dnsOverridden = isDnsOverrideEnabled(dns);
-      }).catch((): void => {}),
-      readBackupSettings(filesDir).then((backup): void => {
-        if (generation !== this.generation) { return; }
-        this.backupDavBound = backup.dav !== undefined && backup.dav.address.trim() !== '';
       }).catch((): void => {})
     ];
     if (this.appVersion === '') {

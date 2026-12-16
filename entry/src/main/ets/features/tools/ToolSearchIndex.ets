@@ -146,9 +146,10 @@ export function buildToolSearchIndex(): ToolSearchItem[] {
       keywords: ['导出诊断', '运行事件', 'diagnostics', 'export']
     },
     {
-      id: 'backup_webdav', title: $r('app.string.tools_search_item_webdav'), section: $r('app.string.backup_title'),
+      id: 'backup', title: $r('app.string.backup_title'), section: $r('app.string.tools_other'),
       route: ToolRoute.Backup, icon: $r('sys.symbol.cloud'),
-      keywords: ['WebDAV', '备份与恢复', '华为云空间', '导出到文件', 'webdav', 'backup', 'restore', 'cloud']
+      keywords: ['备份与恢复', '华为云空间', '本地文件', '导出到文件', '从文件恢复', 'zip',
+        'backup & restore', 'backup and restore', 'huawei cloud space', 'local file', 'export to file', 'restore from file']
     },
     {
       id: 'about_version', title: $r('app.string.about_version'), section: $r('app.string.tools_about'),

@@ -37,7 +37,7 @@
 | [0028](0028-standard-profile-overrides.md) | 标准覆写的规则顺序与应用时机 | 已采纳，覆写顺序由 0030 更新 |
 | [0029](0029-general-settings-and-log-capture.md) | 常规设置、外部控制器与日志采集 | 已采纳，日志部分由 0039、0047 更新 |
 | [0030](0030-composed-overrides-and-live-status.md) | 脚本与附加规则组合、仪表盘运行状态 | 已采纳，待真机验收 |
-| [0031](0031-portable-backup.md) | 原子恢复配置库与 WebDAV 备份 | 已采纳 |
+| [0031](0031-portable-backup.md) | 原子恢复配置库与 WebDAV 备份 | 原子恢复继续沿用，传输方案由 0056 取代 |
 | [0032](0032-structured-custom-profile.md) | 自定义配置的结构化编辑 | 已采纳 |
 | [0033](0033-age-subscriptions.md) | 订阅下载中的 age 解密 | 已采纳 |
 | [0034](0034-harmonyos-system-dns.md) | 从鸿蒙默认网络读取系统 DNS | 已采纳，待真机验证 |
@@ -62,3 +62,4 @@
 | [0053](0053-memory-footprint-and-isolated-source-editor.md) | 源码编辑器独立子进程隔离、内核内存约束与统一 PSS 统计 | 已采纳 |
 | [0054](0054-vpn-app-scope.md) | VPN 仅按包名排除应用自身 | 已采纳 |
 | [0055](0055-notification-keepalive.md) | 手机统一使用通知保活 | 已采纳 |
+| [0056](0056-backup-destinations.md) | 本地文件和华为云空间共用 ZIP 备份与恢复 | 已采纳 |

@@ -86,7 +86,7 @@ var (
 		geoPkg:         {backupPkg, ctrlPkg, ruletunnelPkg},
 		configPkg:      {backupPkg, geoPkg, proxylinkPkg, rulesetPkg, ruletunnelPkg, scriptPkg},
 		// L2 核心引擎（唯一持有 core.mu / lifecycle）
-		enginePkg: {backupPkg, configPkg, ctrlPkg, diagnosticsPkg, geoPkg, providersPkg, ruletunnelPkg, usagePkg},
+		enginePkg: {backupPkg, configPkg, ctrlPkg, diagnosticsPkg, geoPkg, providersPkg, usagePkg},
 		// L1 控制面路由装配
 		apiPkg: {backupPkg, configPkg, ctrlPkg, diagnosticsPkg, enginePkg, geoPkg, probePkg, providersPkg, subfetchPkg},
 	}
@@ -105,8 +105,6 @@ var (
 		"cmd/clash/lib.go:lastReclaim":                          true,
 		"internal/api/api.go:installOnce":                       true,
 		"internal/api/api.go:installedServer":                   true,
-		"internal/backup/dav.go:rfc2617Shift":                   true,
-		"internal/backup/dav.go:rfc2617Table":                   true,
 		"internal/backup/store.go:requiredFiles":                true,
 		"internal/backup/store.go:settingFiles":                 true,
 		"internal/backup/store.go:defaults":                     true,

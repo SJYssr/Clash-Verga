@@ -1825,17 +1825,20 @@ test('工具一级页设置搜索索引按关键词命中并精确拆分高亮�
     assert.equal(text.get(keep.title.name), keepTitle);
     assert.equal(search('mihomo').find(item => item.id === 'about_version')?.route, 'about');
     assert.equal(search('disclaimer').find(item => item.id === 'about_disclaimer')?.route, 'about');
+    for (const query of ['备份与恢复', '导出到文件', '从文件恢复', '华为云空间', 'ZIP',
+      'Backup & restore', 'Export to file', 'Restore from file', 'Huawei Cloud Space']) {
+      const backup = search(query).find(item => item.route === 'backup');
+      assert.equal(backup?.title.name, 'app.string.backup_title', query);
+    }
     for (const removed of ['局域网共享', 'allow-lan', 'LAN sharing', '主题', 'theme', 'accent color',
       '访问控制', '白名单', '黑名单', '分应用代理', 'access control', 'whitelist', 'blacklist',
       '保活方式', '画中画', '按需运行', '信任的 Wi-Fi', 'trusted wifi', 'on demand', '后台定位', '音频保活',
-      '贡献者', 'contributors', '许可证', 'license', '开源组件', 'Auto-check updates']) {
+      'WebDAV', '贡献者', 'contributors', '许可证', 'license', '开源组件', 'Auto-check updates']) {
       assert.equal(search(removed).length, 0);
     }
   }
   const timeoutHits = filterToolSearchItems(items, '超时', item => item.id, () => '');
   assert.ok(timeoutHits.some(item => item.id === 'speed_timeout'));
-  const webdavHits = filterToolSearchItems(items, 'webdav', item => item.id, () => '');
-  assert.ok(webdavHits.some(item => item.id === 'backup_webdav'));
   assert.deepEqual(filterToolSearchItems(items, '   ', item => item.id, () => ''), []);
   assert.deepEqual(splitToolHighlight('测速超时', '超时'), [
     { text: '测速', highlighted: false },

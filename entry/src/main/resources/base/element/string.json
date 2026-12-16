@@ -4602,55 +4602,7 @@
     },
     {
       "name": "backup_local",
-      "value": "Local"
-    },
-    {
-      "name": "backup_remote",
-      "value": "WebDAV"
-    },
-    {
-      "name": "backup_remote_hint",
-      "value": "Connect WebDAV to upload and restore backups."
-    },
-    {
-      "name": "backup_bind",
-      "value": "Connect WebDAV"
-    },
-    {
-      "name": "backup_address",
-      "value": "Server address"
-    },
-    {
-      "name": "backup_username",
-      "value": "Username"
-    },
-    {
-      "name": "backup_password",
-      "value": "Password"
-    },
-    {
-      "name": "backup_filename",
-      "value": "Remote filename"
-    },
-    {
-      "name": "backup_save",
-      "value": "Save"
-    },
-    {
-      "name": "backup_unbind",
-      "value": "Disconnect WebDAV"
-    },
-    {
-      "name": "backup_confirm_unbind",
-      "value": "Remove the connection from this device. The remote backup file stays in place."
-    },
-    {
-      "name": "backup_checking",
-      "value": "Checking connection…"
-    },
-    {
-      "name": "backup_connected",
-      "value": "Connected"
+      "value": "Local files"
     },
     {
       "name": "backup_export",
@@ -4771,22 +4723,6 @@
     {
       "name": "backup_error_conflict",
       "value": "Local data changed. Try again."
-    },
-    {
-      "name": "backup_error_dav_settings",
-      "value": "Check the WebDAV address, username, password, and filename."
-    },
-    {
-      "name": "backup_error_dav_network",
-      "value": "Could not connect to WebDAV. Check the network and server certificate."
-    },
-    {
-      "name": "backup_error_dav_response",
-      "value": "WebDAV returned an incomplete or invalid response."
-    },
-    {
-      "name": "backup_error_http",
-      "value": "The WebDAV request failed (HTTP %d)."
     },
     {
       "name": "backup_error_io",
@@ -6501,10 +6437,6 @@
       "value": "Follow profile"
     },
     {
-      "name": "tools_backup_webdav_bound",
-      "value": "WebDAV bound"
-    },
-    {
       "name": "tools_about_update_available",
       "value": "Update available"
     },
@@ -6579,10 +6511,6 @@
     {
       "name": "tools_search_item_export_diag",
       "value": "Export diagnostics"
-    },
-    {
-      "name": "tools_search_item_webdav",
-      "value": "WebDAV"
     },
     {
       "name": "records_filter_only",
@@ -7329,20 +7257,12 @@
       "value": "Settings"
     },
     {
-      "name": "backup_other_methods",
-      "value": "Other methods"
-    },
-    {
       "name": "backup_export_file",
       "value": "Export to file"
     },
     {
       "name": "backup_restore_file",
       "value": "Restore from file"
-    },
-    {
-      "name": "backup_dav_bound",
-      "value": "Connected"
     },
     {
       "name": "contributors_title",

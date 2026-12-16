@@ -4582,55 +4582,7 @@
     },
     {
       "name": "backup_local",
-      "value": "本地"
-    },
-    {
-      "name": "backup_remote",
-      "value": "WebDAV"
-    },
-    {
-      "name": "backup_remote_hint",
-      "value": "绑定 WebDAV 后可手动上传和恢复备份。"
-    },
-    {
-      "name": "backup_bind",
-      "value": "绑定 WebDAV"
-    },
-    {
-      "name": "backup_address",
-      "value": "服务器地址"
-    },
-    {
-      "name": "backup_username",
-      "value": "账号"
-    },
-    {
-      "name": "backup_password",
-      "value": "密码"
-    },
-    {
-      "name": "backup_filename",
-      "value": "远程文件名"
-    },
-    {
-      "name": "backup_save",
-      "value": "保存"
-    },
-    {
-      "name": "backup_unbind",
-      "value": "解除绑定"
-    },
-    {
-      "name": "backup_confirm_unbind",
-      "value": "清除本机 WebDAV 绑定。远程备份文件会保留。"
-    },
-    {
-      "name": "backup_checking",
-      "value": "正在检查连接…"
-    },
-    {
-      "name": "backup_connected",
-      "value": "连接成功"
+      "value": "本地文件"
     },
     {
       "name": "backup_export",
@@ -4751,22 +4703,6 @@
     {
       "name": "backup_error_conflict",
       "value": "本机数据已变化，请重试。"
-    },
-    {
-      "name": "backup_error_dav_settings",
-      "value": "请检查 WebDAV 地址、账号、密码及文件名。"
-    },
-    {
-      "name": "backup_error_dav_network",
-      "value": "无法连接 WebDAV，请检查网络和服务器证书。"
-    },
-    {
-      "name": "backup_error_dav_response",
-      "value": "WebDAV 返回了不完整或无效的响应。"
-    },
-    {
-      "name": "backup_error_http",
-      "value": "WebDAV 请求失败（HTTP %d）。"
     },
     {
       "name": "backup_error_io",
@@ -6481,10 +6417,6 @@
       "value": "跟随配置"
     },
     {
-      "name": "tools_backup_webdav_bound",
-      "value": "已绑定"
-    },
-    {
       "name": "tools_about_update_available",
       "value": "有新版本"
     },
@@ -6559,10 +6491,6 @@
     {
       "name": "tools_search_item_export_diag",
       "value": "导出诊断"
-    },
-    {
-      "name": "tools_search_item_webdav",
-      "value": "WebDAV"
     },
     {
       "name": "records_filter_only",
@@ -7309,20 +7237,12 @@
       "value": "设置"
     },
     {
-      "name": "backup_other_methods",
-      "value": "其他方式"
-    },
-    {
       "name": "backup_export_file",
       "value": "导出到文件"
     },
     {
       "name": "backup_restore_file",
       "value": "从文件恢复"
-    },
-    {
-      "name": "backup_dav_bound",
-      "value": "已绑定"
     },
     {
       "name": "contributors_title",

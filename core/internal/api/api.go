@@ -100,7 +100,6 @@ func (s *Server) Mount(r chi.Router) {
 		r.Get("/delay", s.getDelay)
 		r.Post("/probe", s.probe.ServeHTTP)
 		r.Post("/rule-test", s.probe.ServeRuleTest)
-		r.Post("/backup/dav", s.postBackupDAV)
 		r.Post("/backup/apply", s.withPortableMutation(s.postBackupApply, true))
 		r.Patch("/configs", s.patchRuntimeOptions)
 		r.Post("/reload", s.postReload)
@@ -289,19 +288,6 @@ func (s *Server) getDelay(w http.ResponseWriter, r *http.Request) {
 	render.JSON(w, r, struct {
 		Delay uint16 `json:"delay"`
 	}{Delay: delay})
-}
-
-func (s *Server) postBackupDAV(w http.ResponseWriter, r *http.Request) {
-	var req engine.BackupDAVRequest
-	if err := corecfg.DecodeSettings(r.Body, &req); err != nil {
-		ctrl.WriteError(w, r, http.StatusBadRequest, backup.ErrDAVSettings)
-		return
-	}
-	if status, err := s.eng.RunBackupDAV(r.Context(), req); err != nil {
-		ctrl.WriteError(w, r, status, err)
-		return
-	}
-	render.NoContent(w, r)
 }
 
 func (s *Server) postBackupApply(w http.ResponseWriter, r *http.Request) {

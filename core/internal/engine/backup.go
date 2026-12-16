@@ -1,15 +1,12 @@
 package engine
 
 import (
-	"context"
 	"encoding/json"
 	"os"
 	"path/filepath"
-	"time"
 
 	"github.com/VOD-Studio/ArkClash/core/internal/backup"
 	corecfg "github.com/VOD-Studio/ArkClash/core/internal/config"
-	"github.com/VOD-Studio/ArkClash/core/internal/ruletunnel"
 	"github.com/metacubex/http"
 	"github.com/metacubex/mihomo/log"
 	"golang.org/x/sys/unix"
@@ -50,48 +47,6 @@ func (e *Engine) WithPortableMutation(restore bool, fn func()) (int, error) {
 	}
 	fn()
 	return http.StatusOK, nil
-}
-
-type BackupDAVRequest struct {
-	BootID string             `json:"bootId"`
-	Work   string             `json:"work"`
-	Action string             `json:"action"`
-	DAV    backup.DAVSettings `json:"dav"`
-}
-
-func (e *Engine) RunBackupDAV(ctx context.Context, req BackupDAVRequest) (int, error) {
-	if !e.backupDAVBusy.CompareAndSwap(false, true) {
-		return http.StatusConflict, backup.ErrChanged
-	}
-	defer e.backupDAVBusy.Store(false)
-	view := e.View()
-	if view == nil || !view.Status.Running || view.Status.BootID != req.BootID {
-		return http.StatusConflict, backup.ErrChanged
-	}
-	home := view.HomeDir
-	status := &view.Status
-	file, err := backup.WorkspaceArchive(home, req.Work)
-	if err == nil {
-		reqCtx, stop := ruletunnel.RequestContext(ctx, nil)
-		defer stop()
-		transport := backup.DirectTransport()
-		if status.Forward == "running" {
-			transport, err = ruletunnel.NewTransport()
-			if err == nil {
-				transport.ResponseHeaderTimeout = 60 * time.Second
-			}
-		}
-		if err == nil {
-			defer transport.CloseIdleConnections()
-			err = backup.DAV(reqCtx, transport, req.DAV, req.Action, file)
-		} else {
-			err = backup.ErrDAVNetwork
-		}
-	}
-	if err != nil {
-		return http.StatusBadRequest, err
-	}
-	return http.StatusNoContent, nil
 }
 
 type BackupApplyRequest struct {

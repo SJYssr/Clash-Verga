@@ -70,7 +70,7 @@ before(async () => {
   }
 }, { timeout: 900000 });
 
-test('ZIP 备份、原子恢复和 WebDAV', { timeout: 90000 }, () => {
+test('ZIP 备份、原子恢复及旧版备份策略兼容', { timeout: 90000 }, () => {
   const result = runGo(['test', '-mod=readonly', '-modfile', modfile, ...raceFlag, '-count=1', '-v', './internal/backup'], {
     timeout: 85000
   });
