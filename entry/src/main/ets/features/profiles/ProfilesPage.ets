@@ -362,6 +362,7 @@ export struct ProfilesPage {
     }
     .layoutWeight(1).height(94).padding({ left: 4, right: 4 }).borderRadius(20)
     .backgroundColor(this.appStyle.palette.cardBackground).id('subscription-import-' + method)
+    .clickEffect(this.reduceMotion ? null : { level: ClickEffectLevel.LIGHT, scale: 0.97 })
     .enabled(!this.scanningQr)
     .onClick((): void => {
       if (method === 'file') { this.importLocal(); }
@@ -388,7 +389,7 @@ export struct ProfilesPage {
 
   @Builder
   Card(item: ProfileItem, selected: boolean, index: number) {
-    ProfileCard({ item: item, store: this.store, selected: selected, currentTime: this.currentTime,
+    ProfileCard({ item: item, store: this.store, motion: !this.reduceMotion, selected: selected, currentTime: this.currentTime,
       first: index === 0, last: index === this.rows.totalCount() - 1,
       onOverview: (): void => this.onOverview(item.id), onSort: (): void => this.openSort(),
       applying: this.store.pending === item.id, running: this.store.coreReady && this.store.running === item.id,

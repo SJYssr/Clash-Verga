@@ -12,6 +12,7 @@ import { ProfileCaption, ProfileSummaryCard } from './ProfileSummaryCard';
 export struct ProfileCard {
   @Local private appStyle: AppearanceState = appAppearance;
   @Param @Require item: ProfileItem;
+  @Param motion: boolean = false;
   @Param selected: boolean = false;
   @Param applying: boolean = false;
   @Param running: boolean = false;
@@ -116,6 +117,7 @@ export struct ProfileCard {
         .padding({ left: 16, right: 16 })
       }
       .width('100%').padding(0).backgroundColor(Color.Transparent).borderRadius(0)
+      .clickEffect(this.motion ? { level: ClickEffectLevel.LIGHT, scale: 0.98 } : null)
       .onClick((): void => { if (!this.contextMenuOpen) { this.onOverview(); } })
       if (!this.last) {
         Divider().color(this.appStyle.isDark ? this.appStyle.palette.divider : '#ECEEF5')
@@ -130,7 +132,7 @@ export struct ProfileCard {
   build() {
     Column() {
       if (this.selected) {
-        ProfileSummaryCard({ store: this.store, item: this.item, currentTime: this.currentTime,
+        ProfileSummaryCard({ store: this.store, item: this.item, motion: this.motion, currentTime: this.currentTime,
           onOverview: (): void => { if (!this.contextMenuOpen) { this.onOverview(); } },
           onUpdate: (): void => this.onUpdate(), onEdit: (): void => this.onEdit() })
       } else {

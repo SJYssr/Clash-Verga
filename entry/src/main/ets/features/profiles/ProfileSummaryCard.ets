@@ -1,3 +1,4 @@
+import { VergaSurface } from '../../components/VergaSurface';
 import { appAppearance, AppearanceState } from '../../components/AppearanceState';
 import { formatBytes, formatDate, formatUpdatedAgo } from '../../components/Format';
 import { VergaGlyph } from '../../components/VergaGlyph';
@@ -90,6 +91,7 @@ export struct ProfileCaption {
 export struct ProfileSummaryCard {
   @Param @Require item: ProfileItem;
   @Param @Require store: ProfileStore;
+  @Param motion: boolean = false;
   @Param compact: boolean = false;
   @Param currentTime: number = 0;
   @Local private ui: AppearanceState = appAppearance;
@@ -124,15 +126,13 @@ export struct ProfileSummaryCard {
       .width(this.compact ? 42 : 44).height(this.compact ? 42 : 44).borderRadius(14)
       .backgroundColor(this.ui.palette.brandSoft)
       ProfileCaption({ item: this.item, store: this.store }).layoutWeight(1)
-      if (this.store.pending === this.item.id || this.item.updating) {
+      if (this.store.pending === this.item.id || (this.compact && this.item.updating)) {
         LoadingProgress().width(24).height(24).color(this.ui.palette.brand)
       } else if (!this.compact) {
-        Button({ type: ButtonType.Circle }) {
+        Stack() {
           VergaGlyph({ source: $r('app.media.sub_more'), edge: 20, ink: this.muted() })
         }
-        .width(36).height(36).padding(0).backgroundColor(this.ui.palette.pageBackground)
-        .accessibilityText($r('app.string.profile_details_title'))
-        .id('subscription-overview').onClick((): void => this.onOverview())
+        .width(36).height(36).borderRadius(18).backgroundColor(this.ui.palette.pageBackground)
       } else if (this.store.selectedId() === this.item.id) {
         Text($r('app.string.sub_active_badge'))
           .fontFamily(this.ui.fontFamily).fontSize(12).fontWeight(FontWeight.Medium)
@@ -185,41 +185,61 @@ export struct ProfileSummaryCard {
   Action(label: Resource, icon: Resource, update: boolean) {
     Button({ type: ButtonType.Capsule }) {
       Row({ space: 7 }) {
-        VergaGlyph({ source: icon, edge: 17, ink: this.ui.palette.brand })
-        Text(label).fontFamily(this.ui.fontFamily).fontSize(14).fontWeight(FontWeight.Medium)
+        if (update && this.item.updating) {
+          LoadingProgress().height(17).width(17).color(this.ui.palette.brand)
+        } else {
+          VergaGlyph({ source: icon, edge: 17, ink: this.ui.palette.brand })
+        }
+        Text(update && this.item.updating ? $r('app.string.profile_detail_updating') : label)
+          .fontFamily(this.ui.fontFamily).fontSize(14).fontWeight(FontWeight.Medium)
           .fontColor(this.ui.palette.brand).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
       }
     }
     .padding(0).height(40).layoutWeight(1).backgroundColor(Color.Transparent)
     .enabled(!this.item.updating && this.store.pending === '')
+    .clickEffect(this.motion ? { level: ClickEffectLevel.LIGHT, scale: 0.98 } : null)
     .id(update ? 'subscription-update' : 'subscription-edit')
     .onClick((): void => { if (update) { this.onUpdate(); } else { this.onEdit(); } })
   }
 
   build() {
-    Column() {
-      Column({ space: this.compact ? 10 : 12 }) {
-        this.Identity()
-        if (this.item.isSubscription && this.item.state.usage !== undefined &&
-          (this.total() > 0 || this.used() > 0)) {
-          this.Usage()
+    Stack({ alignContent: Alignment.TopStart }) {
+      VergaSurface({ heightVp: 104, fadeBottom: true }).position({ x: 0, y: 0 })
+      Column() {
+        Column({ space: this.compact ? 10 : 12 }) {
+          if (this.compact) {
+            this.Identity()
+          } else {
+            Button({ type: ButtonType.Normal }) {
+              this.Identity()
+            }
+            .width('100%').padding(0).backgroundColor(Color.Transparent).borderRadius(16)
+            .clickEffect(this.motion ? { level: ClickEffectLevel.LIGHT, scale: 0.98 } : null)
+            .enabled(!this.item.updating && this.store.pending === '')
+            .accessibilityDescription($r('app.string.profile_details_title'))
+            .id('subscription-overview').onClick((): void => this.onOverview())
+          }
+          if (this.item.isSubscription && this.item.state.usage !== undefined &&
+            (this.total() > 0 || this.used() > 0)) {
+            this.Usage()
+          }
+          if (!this.compact) { this.Validity() }
         }
-        if (!this.compact) { this.Validity() }
+        .width('100%')
+        if (!this.compact) {
+          Divider().color(this.rule()).strokeWidth(1).margin({ top: 12, bottom: 7 })
+          Row() {
+            if (this.item.isSubscription) {
+              this.Action($r('app.string.action_update'), $r('app.media.sub_update'), true)
+              Divider().vertical(true).height(17).color(this.rule()).strokeWidth(1)
+            }
+            this.Action($r('app.string.edit_profile_title'), $r('app.media.sub_edit'), false)
+          }.width('100%')
+        }
       }
       .width('100%')
-      if (!this.compact) {
-        Divider().color(this.rule()).strokeWidth(1).margin({ top: 12, bottom: 7 })
-        Row() {
-          if (this.item.isSubscription) {
-            this.Action($r('app.string.action_update'), $r('app.media.sub_update'), true)
-            Divider().vertical(true).height(17).color(this.rule()).strokeWidth(1)
-          }
-          this.Action($r('app.string.edit_profile_title'), $r('app.media.sub_edit'), false)
-        }.width('100%')
-      }
+      .padding({ left: 21, right: 21, top: this.compact ? 15 : 7.5, bottom: this.compact ? 15 : 2.5 })
     }
-    .width('100%')
-    .padding({ left: 21, right: 21, top: this.compact ? 15 : 7.5, bottom: this.compact ? 15 : 2.5 })
-    .borderRadius(24).backgroundColor(this.ui.palette.cardBackground)
+    .width('100%').borderRadius(26).clip(true).backgroundColor(this.ui.palette.cardBackground)
   }
 }
