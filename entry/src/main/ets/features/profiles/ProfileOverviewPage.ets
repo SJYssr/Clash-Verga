@@ -4,7 +4,7 @@ import { ProfilePageTitle } from './ProfilePageTitle';
 import { formatUpdatedAgo } from '../../components/Format';
 import { uiResourceText } from '../../components/ResourceText';
 import { ScrollDestination } from '../../components/ScrollDestination';
-import { PrimaryButton, SecondaryButton, SheetTitleBar } from '../../components/SheetParts';
+import { PrimaryButton, SecondaryButton, SheetOptionCard, SheetOptionItem, SheetTitleBar } from '../../components/SheetParts';
 import { VergaGlyph } from '../../components/VergaGlyph';
 import { VergaTile, VERGA_TILE_GAP } from '../../components/VergaTile';
 import { confirmCustomDismiss, CustomProfileDraft } from './CustomProfileDraft';
@@ -31,6 +31,8 @@ export struct ProfileOverviewPage {
   @Local private customDraft: CustomProfileDraft | undefined = undefined;
   @Local private removeShown: boolean = false;
   @Local private removing: boolean = false;
+  @Local private linkShown: boolean = false;
+  private pendingLinkAction: 'copy' | 'edit' | '' = '';
   private removed: boolean = false;
   private clock: number = -1;
 
@@ -112,17 +114,34 @@ export struct ProfileOverviewPage {
 
   private linkOptions(): void {
     if (this.busy) { return; }
-    let edit = false;
-    this.getUIContext().showActionSheet({
-      title: $r('app.string.profile_detail_link'), message: $r('app.string.profile_overview_hidden'),
-      alignment: DialogAlignment.Bottom, systemMaterial: this.ui.sheetMaterial(),
-      sheets: [
-        { title: $r('app.string.action_copy_link'), action: (): void => { this.copyLink(); } },
-        { title: $r('app.string.action_edit_link'), action: (): void => { edit = true; } }
-      ],
-      confirm: { value: $r('app.string.action_cancel'), defaultFocus: true, action: (): void => {} },
-      onDidDisappear: (): void => { if (edit && this.visible) { this.openEditor(); } }
-    });
+    this.pendingLinkAction = '';
+    this.linkShown = true;
+  }
+
+  private linkSheetOptions(): SheetOptionItem[] {
+    return [
+      {
+        key: 'copy',
+        title: $r('app.string.action_copy_link'),
+        icon: $r('sys.symbol.rectangle_on_rectangle')
+      },
+      {
+        key: 'edit',
+        title: $r('app.string.action_edit_link'),
+        icon: $r('sys.symbol.pencil_line')
+      }
+    ];
+  }
+
+  private finishLinkAction(): void {
+    const action = this.pendingLinkAction;
+    this.pendingLinkAction = '';
+    if (!this.visible || action === '') { return; }
+    if (action === 'copy') {
+      this.copyLink();
+    } else if (action === 'edit') {
+      this.openEditor();
+    }
   }
 
   private openEditor(): void {
@@ -166,6 +185,29 @@ export struct ProfileOverviewPage {
         onSaved: (): void => { this.editShown = false; },
         onClose: (): void => this.dismissEditor((): void => { this.editShown = false; }) })
     }
+  }
+
+  @Builder
+  LinkSheet() {
+    Column({ space: 14 }) {
+      SheetTitleBar({
+        heading: $r('app.string.profile_detail_link'),
+        subheading: $r('app.string.profile_overview_hidden'),
+        onClose: (): void => {
+          this.pendingLinkAction = '';
+          this.linkShown = false;
+        }
+      })
+      SheetOptionCard({
+        options: this.linkSheetOptions(),
+        interactive: !this.busy,
+        onSelect: (key: string): void => {
+          this.pendingLinkAction = key === 'edit' ? 'edit' : 'copy';
+          this.linkShown = false;
+        }
+      })
+    }
+    .width('100%').padding({ left: 20, right: 20, top: 20, bottom: 24 })
   }
 
   @Builder
@@ -260,30 +302,38 @@ export struct ProfileOverviewPage {
       pageShown: (): void => this.showPage(true),
       pageHidden: (): void => this.showPage(false)
     }) {
-      Scroll() {
-        Column() {
-          if (this.item !== undefined) {
-            ProfileSummaryCard({ store: this.store, item: this.item, compact: true })
-            this.Options()
-            this.DeleteButton()
-          } else if (!this.removing && !this.removed) {
-            Text($r('app.string.err_not_found')).fontColor($r('sys.color.font_secondary'))
+      Column() {
+        Scroll() {
+          Column() {
+            if (this.item !== undefined) {
+              ProfileSummaryCard({ store: this.store, item: this.item, compact: true })
+              this.Options()
+              this.DeleteButton()
+            } else if (!this.removing && !this.removed) {
+              Text($r('app.string.err_not_found')).fontColor($r('sys.color.font_secondary'))
+            }
           }
+          .width('100%').padding({ left: 20, right: 20, top: 15, bottom: 28 })
+          .bindSheet($$this.editShown, this.Editor(), {
+            scrollSizeMode: ScrollSizeMode.CONTINUOUS, height: SheetSize.LARGE, showClose: false,
+            systemMaterial: this.ui.sheetMaterial(), keyboardAvoidMode: SheetKeyboardAvoidMode.TRANSLATE_AND_RESIZE,
+            onWillDismiss: (action: DismissSheetAction): void => this.dismissEditor((): void => action.dismiss()),
+            onDisappear: (): void => { this.draft = undefined; this.customDraft = undefined; }
+          })
         }
-        .width('100%').padding({ left: 20, right: 20, top: 15, bottom: 28 })
-        .bindSheet($$this.editShown, this.Editor(), {
-          scrollSizeMode: ScrollSizeMode.CONTINUOUS, height: SheetSize.LARGE, showClose: false,
-          systemMaterial: this.ui.sheetMaterial(), keyboardAvoidMode: SheetKeyboardAvoidMode.TRANSLATE_AND_RESIZE,
-          onWillDismiss: (action: DismissSheetAction): void => this.dismissEditor((): void => action.dismiss()),
-          onDisappear: (): void => { this.draft = undefined; this.customDraft = undefined; }
+        .width('100%').height('100%').align(Alignment.Top).clipContent(ContentClipMode.SAFE_AREA).scrollBar(BarState.Off)
+        .bindSheet($$this.removeShown, this.RemoveSheet(), {
+          scrollSizeMode: ScrollSizeMode.CONTINUOUS, height: SheetSize.FIT_CONTENT, preferType: SheetType.BOTTOM,
+          systemMaterial: this.ui.sheetMaterial(), showClose: false, enableOutsideInteractive: false,
+          onWillDismiss: (action: DismissSheetAction): void => { if (!this.removing) { action.dismiss(); } },
+          onDisappear: (): void => { if (this.removed && this.visible) { this.onClose(); } }
         })
       }
-      .width('100%').height('100%').align(Alignment.Top).clipContent(ContentClipMode.SAFE_AREA).scrollBar(BarState.Off)
-      .bindSheet($$this.removeShown, this.RemoveSheet(), {
+      .width('100%').height('100%')
+      .bindSheet($$this.linkShown, this.LinkSheet(), {
         scrollSizeMode: ScrollSizeMode.CONTINUOUS, height: SheetSize.FIT_CONTENT, preferType: SheetType.BOTTOM,
-        systemMaterial: this.ui.sheetMaterial(), showClose: false, enableOutsideInteractive: false,
-        onWillDismiss: (action: DismissSheetAction): void => { if (!this.removing) { action.dismiss(); } },
-        onDisappear: (): void => { if (this.removed && this.visible) { this.onClose(); } }
+        systemMaterial: this.ui.sheetMaterial(), showClose: false,
+        onDisappear: (): void => this.finishLinkAction()
       })
     }
   }
