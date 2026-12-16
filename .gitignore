@@ -22,6 +22,7 @@
 *.cer
 *.p7b
 *.csr
+/.sign/
 
 # AGC 本地配置文件（含应用凭据，不入库）
 agconnect-services.json
