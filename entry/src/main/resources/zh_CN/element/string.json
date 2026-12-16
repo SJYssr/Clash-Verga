@@ -8001,6 +8001,10 @@
       "value": "华为账号"
     },
     {
+      "name": "account_huawei_subtitle",
+      "value": "华为账号 · 端云同步"
+    },
+    {
       "name": "account_official_badge",
       "value": "云同步"
     },

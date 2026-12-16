@@ -1,6 +1,6 @@
 import { loginComponentManager } from '@kit.AccountKit';
 import { BusinessError } from '@kit.BasicServicesKit';
-import { maskAccountId, maskPhoneNumber } from '../shared/account/AccountModel';
+import { maskPhoneNumber } from '../shared/account/AccountModel';
 import { accountLoginErrorLabel, accountSyncErrorLabel } from './AccountLabels';
 import { AppearanceState, appAppearance } from './AppearanceState';
 import { formatUpdatedAgo } from './Format';
@@ -12,7 +12,7 @@ import { VergaSurface } from './VergaSurface';
 /**
  * 设置页顶部的官方华为账号与云同步卡片：
  * - 未登录态：品牌账号头图 + Account Kit 官方 LoginWithHuaweiIDButton；
- * - 已登录态：56vp 头像、昵称/脱敏标识、认证徽章，下方集成实时云同步状态条与原地“立即同步”胶囊。
+ * - 已登录态：56vp 头像、昵称、认证徽章，下方集成实时云同步状态条与原地“立即同步”胶囊。
  * 仅依赖 components/ 与 shared/，由页面层注入状态与回调，不直接耦合 client/。
  */
 @ComponentV2
@@ -57,10 +57,7 @@ export struct HuaweiAccountCard {
     if (this.phoneNumber !== '') {
       return maskPhoneNumber(this.phoneNumber);
     }
-    if (this.accountId !== '') {
-      return $r('app.string.account_signed_in_masked', maskAccountId(this.accountId));
-    }
-    return $r('app.string.account_login_desc');
+    return $r('app.string.account_huawei_subtitle');
   }
 
   private syncSummary(): ResourceStr {

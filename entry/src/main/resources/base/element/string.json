@@ -8021,6 +8021,10 @@
       "value": "HUAWEI ID"
     },
     {
+      "name": "account_huawei_subtitle",
+      "value": "HUAWEI ID · Cloud Sync"
+    },
+    {
       "name": "account_official_badge",
       "value": "Cloud Sync"
     },

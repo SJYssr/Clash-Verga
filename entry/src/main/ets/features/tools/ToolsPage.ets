@@ -24,7 +24,7 @@ import { SymbolIcon } from '../../components/SymbolIcon';
 import { TabPage } from '../../components/TabPage';
 import { PAGE_GUTTER, TAB_HEADER_HEIGHT } from '../../components/Theme';
 import { VERGA_TILE_GAP, VERGA_TILE_SIZE } from '../../components/VergaTile';
-import { maskAccountId, maskPhoneNumber } from '../../shared/account/AccountModel';
+import { maskPhoneNumber } from '../../shared/account/AccountModel';
 import { SettingsSection } from './SettingsSection';
 import {
   TOOL_SECTION_RADIUS, ToolGroup, ToolRowOrigin, ToolsEntry, toolEntryValue, toolEntryValueDot, toolGroupEntries, toolRowId
@@ -309,7 +309,7 @@ export struct ToolsPage {
     if (this.account.phoneNumber !== '') {
       return maskPhoneNumber(this.account.phoneNumber);
     }
-    return $r('app.string.account_signed_in_masked', maskAccountId(this.account.accountId));
+    return $r('app.string.account_huawei_subtitle');
   }
 
   private groupEntries(group: ToolGroup): ToolsEntry[] {

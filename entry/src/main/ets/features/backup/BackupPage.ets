@@ -18,7 +18,6 @@ import { CARD_RADIUS, PAGE_GUTTER } from '../../components/Theme';
 import {
   backupDateName, BackupPhase, BackupPlan, BackupPolicy, BackupScope, BackupSettings
 } from '../../shared/backup/BackupModel';
-import { maskAccountId } from '../../shared/account/AccountModel';
 import {
   applySavedBackup, BackupControl, chooseBackupFile, chooseBackupTarget, exportBackup,
   readBackupSettings, restoreBackup, writeBackupSettings
@@ -477,8 +476,7 @@ export struct BackupPage {
     if (!this.account.signedIn) {
       return $r('app.string.account_sync_signed_out');
     }
-    const label = this.account.nickName !== '' ? this.account.nickName : maskAccountId(this.account.accountId);
-    return $r('app.string.account_sync_signed_in', label);
+    return this.account.nickName !== '' ? this.account.nickName : $r('app.string.account_huawei_title');
   }
 
   private accountSyncSubtitle(): ResourceStr {
