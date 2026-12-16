@@ -148,8 +148,7 @@ export struct HomePage {
   settingsFailureChanged(): void {
     if (!this.appeared || !this.visible || this.settings.failure === '') { return; }
     this.getUIContext().getPromptAction().showToast({ message: this.settings.failure === 'conflict' ?
-      $r('app.string.dash_save_conflict') : this.settings.failure === 'lastService' ?
-      $r('app.string.dash_service_keep_one') : $r('app.string.dash_save_failed') });
+      $r('app.string.dash_save_conflict') : $r('app.string.dash_save_failed') });
   }
 
   private async loadSettings(): Promise<void> {

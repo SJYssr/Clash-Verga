@@ -1,4 +1,3 @@
-import { VergaGlyph } from '../../components/VergaGlyph';
 import { AppearanceState, appAppearance } from '../../components/AppearanceState';
 import { common } from '@kit.AbilityKit';
 import { connection, Connection } from '../../client/Connection';
@@ -11,8 +10,9 @@ import { dashboardLink, DashboardLink } from './DashboardLink';
 import { DashboardServiceRow, serviceFailed, serviceLatency, serviceShortLabel } from './DashboardServiceRow';
 import { dashboardServiceState, DashboardServiceState } from './DashboardServiceState';
 import { dashboardSettings, DashboardSettings } from './DashboardSettings';
-import { createCustomService, isCustomService, serviceInfo, ServiceSlot, serviceSlotIcon, serviceSlotName } from './Services';
-import { serviceIconResource } from './ServiceIcons';
+import { createCustomService, ServiceSlot, serviceSlotName } from './Services';
+import { serviceFavicons } from './ServiceIcons';
+import { DashboardServiceIcon } from './DashboardServiceIcon';
 import { WebsiteServiceDraft, WebsiteServiceSheet } from './WebsiteServiceSheet';
 import { PrimaryButton, SecondaryButton, SheetTitleBar } from '../../components/SheetParts';
 
@@ -47,6 +47,7 @@ export struct DashboardServices {
   aboutToDisappear(): void {
     this.manualGeneration++;
     this.state.suspend();
+    serviceFavicons.suspend();
   }
 
   @Monitor('visible', 'interactive', 'details', 'adding', 'removing', 'settings.ready', 'settings.revision', 'profileId',
@@ -59,10 +60,11 @@ export struct DashboardServices {
     const ids = this.enabledIds();
     // 未连接时不检测，卡片和抽屉都显示未测。link.connected 为真时连接一定不在切换中，不另看 conn.busy：
     // 断开那一帧还看 busy 会立刻中止进行中的检测，服务格跟着在眼罩那一帧重算。
-    this.state.observe(this.context.filesDir, route, this.link.connected,
-      this.visible && this.interactive && this.link.connected && this.settings.ready &&
-        !this.conn.modePending && !this.adding && !this.removing,
-      this.details ? ids : ids.slice(0, 4), this.settings.services);
+    const active = this.visible && this.interactive && this.link.connected && this.settings.ready &&
+      !this.conn.modePending && !this.adding && !this.removing;
+    const targets = this.details ? ids : ids.slice(0, 4);
+    this.state.observe(this.context.filesDir, route, this.link.connected, active, targets, this.settings.services);
+    serviceFavicons.observe(this.context.filesDir, this.context.cacheDir, route, this.settings.services, active ? targets : []);
     if (!this.visible) {
       this.details = false;
       this.adding = false;
@@ -109,7 +111,7 @@ export struct DashboardServices {
     if (!this.adding || this.settings.saving || this.settings.hasDraft || this.draft.discard) { return; }
     let slot: ServiceSlot;
     try {
-      slot = createCustomService(this.draft.url, this.draft.name, this.draft.icon, this.settings.services);
+      slot = createCustomService(this.draft.url, this.draft.name, this.settings.services);
     } catch (e) {
       this.draft.issue = (e as Error).message === 'duplicate' ?
         $r('app.string.dash_service_duplicate') : $r('app.string.dash_service_invalid');
@@ -129,9 +131,9 @@ export struct DashboardServices {
     if (this.details && this.visible) { this.serviceList.scrollToIndex(0); }
   }
 
-  private async removeWebsite(): Promise<void> {
+  private async removeService(): Promise<void> {
     const slot = this.removalTarget;
-    if (slot === undefined || !isCustomService(slot) || this.settings.saving || this.settings.hasDraft) { return; }
+    if (slot === undefined || this.settings.saving || this.settings.hasDraft) { return; }
     const remaining = this.settings.services.filter((item: ServiceSlot): boolean => item.id !== slot.id);
     try {
       await this.settings.commit({ services: remaining }, this.settings.revision);
@@ -202,7 +204,7 @@ export struct DashboardServices {
       }
       .attributeModifier(HEADER_ACTION)
       .systemMaterial(this.appStyle.headerMaterial())
-      .enabled(!this.conn.busy && !this.conn.modePending)
+      .enabled(this.enabledSlots().length > 0 && !this.conn.busy && !this.conn.modePending)
       .accessibilityText(this.state.busy ? $r('app.string.action_cancel') : $r('app.string.dash_check_all'))
       .onClick((): void => {
         if (this.state.busy) {
@@ -212,21 +214,12 @@ export struct DashboardServices {
           this.run(this.enabledIds());
         }
       })
-      Button({ type: ButtonType.Capsule, buttonStyle: ButtonStyleMode.TEXTUAL }) {
-        Row({ space: 4 }) {
-          AppGlyph({ name: 'add', iconSize: 18, iconColor: this.appStyle.palette.brand })
-          Text($r('app.string.dash_service_add'))
-            .fontFamily(this.appStyle.fontFamily)
-            .fontSize(14)
-            .fontWeight(500)
-            .fontColor(this.appStyle.palette.brand)
-            .maxLines(1)
-        }
+      Button({ type: ButtonType.Circle, buttonStyle: ButtonStyleMode.TEXTUAL, stateEffect: true }) {
+        AppGlyph({ name: 'add', iconSize: HEADER_ICON_SIZE, iconColor: this.appStyle.palette.brand })
       }
       .id('verga-service-add')
-      .height(40)
-      .padding({ left: 12, right: 14 })
-      .backgroundColor(this.appStyle.palette.brandSoft)
+      .attributeModifier(HEADER_ACTION)
+      .systemMaterial(this.appStyle.headerMaterial())
       .enabled(!this.settings.saving && !this.settings.hasDraft)
       .accessibilityText($r('app.string.dash_service_add'))
       .onClick((): void => this.openAdd())
@@ -247,7 +240,7 @@ export struct DashboardServices {
   }
 
   @Builder
-  RemoveWebsite() {
+  RemoveService() {
     Scroll() {
       Column({ space: 16 }) {
         SheetTitleBar({ heading: $r('app.string.dash_service_remove'),
@@ -258,7 +251,7 @@ export struct DashboardServices {
           SecondaryButton({ label: $r('app.string.action_cancel'), available: !this.settings.saving,
             onPress: (): void => { this.removing = false; } }).layoutWeight(1)
           PrimaryButton({ label: $r('app.string.action_delete'), danger: true, busy: this.settings.saving,
-            onPress: (): void => { this.removeWebsite(); } }).layoutWeight(1)
+            onPress: (): void => { this.removeService(); } }).layoutWeight(1)
         }
         .width('100%')
       }
@@ -272,6 +265,14 @@ export struct DashboardServices {
   Details() {
     Column({ space: 8 }) {
       this.SheetHeader()
+      if (this.settings.services.length === 0) {
+        Text($r('app.string.dash_service_empty'))
+          .fontFamily(this.appStyle.fontFamily)
+          .fontSize(14)
+          .fontColor($r('sys.color.font_secondary'))
+          .margin({ top: 32 })
+          .alignSelf(ItemAlign.Center)
+      }
       List({ space: 0, scroller: this.serviceList }) {
         ForEach(this.settings.services, (slot: ServiceSlot): void => {
           ListItem() {
@@ -302,7 +303,7 @@ export struct DashboardServices {
           onWillDismiss: (action: DismissSheetAction): void => this.closeAdd((): void => action.dismiss())
         })
       Column()
-        .bindSheet($$this.removing, this.RemoveWebsite, {
+        .bindSheet($$this.removing, this.RemoveService, {
           height: SheetSize.FIT_CONTENT, preferType: SheetType.BOTTOM, showClose: false,
           systemMaterial: this.appStyle.sheetMaterial(),
           onWillDismiss: (action: DismissSheetAction): void => { if (!this.settings.saving) { action.dismiss(); } }
@@ -351,22 +352,7 @@ export struct DashboardServices {
   ServiceCell(slot: ServiceSlot) {
     Column({ space: 8 }) {
       Stack({ alignContent: Alignment.BottomEnd }) {
-        Stack() {
-          if (isCustomService(slot)) {
-            VergaGlyph({ source: serviceIconResource(serviceSlotIcon(slot)), edge: 22, ink: this.appStyle.palette.brand })
-          } else if (serviceInfo(slot.id) !== undefined) {
-            Image(serviceInfo(slot.id)?.icon)
-              .width(22)
-              .height(22)
-              .objectFit(ImageFit.Contain)
-          } else {
-            Text(slot.id.slice(0, 1).toUpperCase()).fontFamily(this.appStyle.fontFamily).fontSize(16)
-          }
-        }
-        .width(40)
-        .height(40)
-        .borderRadius(13)
-        .backgroundColor(isCustomService(slot) ? this.appStyle.palette.brandSoft : $r('app.color.service_icon_background'))
+        DashboardServiceIcon({ slotId: slot.id, edge: 22 })
         // 用带边框的圆角 Row 代替 Circle.fill，状态切换时颜色可平滑过渡。
         Row()
           .width(13)
@@ -427,6 +413,15 @@ export struct DashboardServices {
       DashboardCardHeader({ title: $r('app.string.card_services'), glyph: 'verified', chevron: true,
         chevronVisible: this.interactive })
       Row() {
+        if (this.enabledSlots().length === 0) {
+          Text(this.settings.services.length === 0 ? $r('app.string.dash_service_empty') :
+            $r('app.string.dash_service_all_off'))
+            .fontFamily(this.appStyle.fontFamily)
+            .fontSize(14)
+            .fontColor($r('sys.color.font_secondary'))
+            .textAlign(TextAlign.Center)
+            .width('100%')
+        }
         ForEach(this.enabledSlots().slice(0, 4), (slot: ServiceSlot): void => {
           this.ServiceCell(slot)
         }, (slot: ServiceSlot): string => slot.id)

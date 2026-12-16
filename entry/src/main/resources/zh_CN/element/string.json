@@ -1093,8 +1093,12 @@
       "value": "检测失败"
     },
     {
-      "name": "dash_service_keep_one",
-      "value": "至少保留一个启用的服务"
+      "name": "dash_service_empty",
+      "value": "暂无服务，在列表中点＋添加网站"
+    },
+    {
+      "name": "dash_service_all_off",
+      "value": "打开列表，启用要检测的服务"
     },
     {
       "name": "dash_service_add",
@@ -1117,10 +1121,6 @@
       "value": "默认使用网站域名"
     },
     {
-      "name": "dash_service_icon",
-      "value": "服务图标（可选）"
-    },
-    {
       "name": "dash_service_invalid",
       "value": "请输入有效的 HTTP 或 HTTPS 网站链接，不要包含账号或密码。"
     },
@@ -1138,43 +1138,11 @@
     },
     {
       "name": "dash_service_new_hint",
-      "value": "连接后会自动检测这个网站。"
+      "value": "连接后自动获取网站图标并检测状态。"
     },
     {
       "name": "dash_service_off",
       "value": "未启用"
-    },
-    {
-      "name": "dash_service_globe",
-      "value": "地球"
-    },
-    {
-      "name": "dash_service_cloud",
-      "value": "云"
-    },
-    {
-      "name": "dash_service_video",
-      "value": "视频"
-    },
-    {
-      "name": "dash_service_music",
-      "value": "音乐"
-    },
-    {
-      "name": "dash_service_code",
-      "value": "代码"
-    },
-    {
-      "name": "dash_service_chat",
-      "value": "聊天"
-    },
-    {
-      "name": "dash_service_game",
-      "value": "游戏"
-    },
-    {
-      "name": "dash_service_star",
-      "value": "星标"
     },
     {
       "name": "dash_service_reachable",

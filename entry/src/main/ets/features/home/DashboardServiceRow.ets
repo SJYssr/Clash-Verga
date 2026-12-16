@@ -1,4 +1,3 @@
-import { VergaGlyph } from '../../components/VergaGlyph';
 import { AppearanceState, appAppearance } from '../../components/AppearanceState';
 import { connection, Connection } from '../../client/Connection';
 import { ServiceResult } from '../../client/ServiceCheck';
@@ -7,8 +6,8 @@ import { uiResourceText } from '../../components/ResourceText';
 import { dashboardLink, DashboardLink } from './DashboardLink';
 import { dashboardServiceState, DashboardServiceState } from './DashboardServiceState';
 import { dashboardSettings, DashboardSettings } from './DashboardSettings';
-import { isCustomService, ServiceSlot, serviceInfo, serviceSlotIcon, serviceSlotName, serviceSlotUrl } from './Services';
-import { serviceIconResource } from './ServiceIcons';
+import { ServiceSlot, serviceSlotName, serviceSlotUrl } from './Services';
+import { DashboardServiceIcon } from './DashboardServiceIcon';
 import { SymbolIcon } from '../../components/SymbolIcon';
 import { AppGlyph } from '../../components/AppGlyph';
 
@@ -141,23 +140,9 @@ export struct DashboardServiceRow {
       !this.state.busy && !this.conn.busy && !this.conn.modePending;
   }
 
-  private canDisable(): boolean {
-    return this.settings.services.some((item: ServiceSlot): boolean => item.id !== this.slotId && item.visible);
-  }
-
   private title(): ResourceStr {
     const slot = this.slot();
     return slot === undefined ? this.slotId : serviceSlotName(slot);
-  }
-
-  private custom(): boolean {
-    const slot = this.slot();
-    return slot !== undefined && isCustomService(slot);
-  }
-
-  private icon(): Resource {
-    const slot = this.slot();
-    return serviceIconResource(slot === undefined ? 'globe' : serviceSlotIcon(slot));
   }
 
   private accessibleName(): string {
@@ -194,19 +179,7 @@ export struct DashboardServiceRow {
   @Builder
   ServiceSummary() {
     Row({ space: 12 }) {
-      Stack() {
-        if (this.custom()) {
-          VergaGlyph({ source: this.icon(), edge: 23, ink: this.appStyle.palette.brand })
-        } else if (serviceInfo(this.slotId) !== undefined) {
-          Image(serviceInfo(this.slotId)?.icon).width(24).height(24).objectFit(ImageFit.Contain)
-        } else {
-          Text(this.slotId.slice(0, 1).toUpperCase()).fontFamily(this.appStyle.fontFamily).fontSize(18)
-        }
-      }
-      .width(40)
-      .height(40)
-      .borderRadius(12)
-      .backgroundColor(this.custom() ? this.appStyle.palette.brandSoft : $r('app.color.service_icon_background'))
+      DashboardServiceIcon({ slotId: this.slotId, edge: 24 })
       Column({ space: 2 }) {
         Text(this.title())
           .fontFamily(this.appStyle.fontFamily)
@@ -261,20 +234,16 @@ export struct DashboardServiceRow {
       .accessibilityText(this.accessibleName())
       .accessibilityDescription(uiResourceText(this.getUIContext(), this.statusLabel()))
       .onClick((): void => { if (this.canRun()) { this.onRun(); } })
-      if (this.custom()) {
-        Button({ type: ButtonType.Circle, buttonStyle: ButtonStyleMode.TEXTUAL }) {
-          SymbolIcon({ symbol: $r('sys.symbol.trash'), iconSize: 18, iconColor: $r('app.color.status_error') })
-        }
-        .id('verga-service-remove')
-        .width(40)
-        .height(40)
-        .padding(0)
-        .accessibilityText($r('app.string.dash_service_remove'))
-        .enabled(!this.slot()?.visible || this.canDisable())
-        .onClick((): void => this.onRemove())
+      Button({ type: ButtonType.Circle, buttonStyle: ButtonStyleMode.TEXTUAL }) {
+        SymbolIcon({ symbol: $r('sys.symbol.trash'), iconSize: 18, iconColor: $r('app.color.status_error') })
       }
+      .id('verga-service-remove')
+      .width(40)
+      .height(40)
+      .padding(0)
+      .accessibilityText($r('app.string.dash_service_remove'))
+      .onClick((): void => this.onRemove())
       Toggle({ type: ToggleType.Switch, isOn: this.slot()?.visible ?? false })
-        .enabled(!this.slot()?.visible || this.canDisable())
         .selectedColor(this.appStyle.palette.brand)
         .accessibilityText(this.accessibleName())
         .onChange((visible: boolean): void => {

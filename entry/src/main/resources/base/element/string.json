@@ -1113,8 +1113,12 @@
       "value": "Check failed"
     },
     {
-      "name": "dash_service_keep_one",
-      "value": "Keep at least one service enabled"
+      "name": "dash_service_empty",
+      "value": "No services. Use + in the list to add a website."
+    },
+    {
+      "name": "dash_service_all_off",
+      "value": "Open the list to enable a service."
     },
     {
       "name": "dash_service_add",
@@ -1137,10 +1141,6 @@
       "value": "Use the website domain"
     },
     {
-      "name": "dash_service_icon",
-      "value": "Icon (optional)"
-    },
-    {
       "name": "dash_service_invalid",
       "value": "Enter an HTTP or HTTPS website URL without sign-in details."
     },
@@ -1158,43 +1158,11 @@
     },
     {
       "name": "dash_service_new_hint",
-      "value": "The website is checked when connected."
+      "value": "The site icon and status load when connected."
     },
     {
       "name": "dash_service_off",
       "value": "Disabled"
-    },
-    {
-      "name": "dash_service_globe",
-      "value": "Globe"
-    },
-    {
-      "name": "dash_service_cloud",
-      "value": "Cloud"
-    },
-    {
-      "name": "dash_service_video",
-      "value": "Video"
-    },
-    {
-      "name": "dash_service_music",
-      "value": "Music"
-    },
-    {
-      "name": "dash_service_code",
-      "value": "Code"
-    },
-    {
-      "name": "dash_service_chat",
-      "value": "Chat"
-    },
-    {
-      "name": "dash_service_game",
-      "value": "Games"
-    },
-    {
-      "name": "dash_service_star",
-      "value": "Star"
     },
     {
       "name": "dash_service_reachable",

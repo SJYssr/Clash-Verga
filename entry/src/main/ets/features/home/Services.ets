@@ -52,7 +52,6 @@ export function serviceInfo(id: string): ServiceInfo | undefined {
     LEGACY_SERVICES.find((info: ServiceInfo): boolean => info.id === id);
 }
 
-export const CUSTOM_SERVICE_ICONS: string[] = ['globe', 'cloud', 'video', 'music', 'code', 'chat', 'game', 'star'];
 const CUSTOM_SERVICE_PREFIX = 'web.';
 const MAX_SERVICE_URL_BYTES = 2048;
 
@@ -81,21 +80,14 @@ function websiteAddress(input: string): url.URL | undefined {
   }
 }
 
-function serviceIconKey(icon: Object | undefined): string {
-  return typeof icon === 'string' && CUSTOM_SERVICE_ICONS.includes(icon) ? icon : 'globe';
-}
-
 export function isCustomService(slot: ServiceSlot): boolean {
   return !slot.legacy && slot.id.startsWith(CUSTOM_SERVICE_PREFIX);
 }
 
 export function serviceSlotName(slot: ServiceSlot): ResourceStr {
-  if (isCustomService(slot)) { return slot.raw['name'] as string; }
+  const name = slot.raw['name'];
+  if (typeof name === 'string' && name.trim() !== '') { return name; }
   return serviceInfo(slot.id)?.name ?? slot.id;
-}
-
-export function serviceSlotIcon(slot: ServiceSlot): string {
-  return serviceIconKey(slot.raw['icon']);
 }
 
 export function serviceSlotUrl(slot: ServiceSlot): string {
@@ -103,21 +95,37 @@ export function serviceSlotUrl(slot: ServiceSlot): string {
   return serviceInfo(slot.id)?.url ?? '';
 }
 
-export function createCustomService(source: string, name: string, icon: string, slots: ServiceSlot[]): ServiceSlot {
+// 仅首页或原探测地址恢复专用规则。同域的其他路径、端口和查询参数仍按用户填写的网址检测。
+function matchingService(address: string): ServiceInfo | undefined {
+  const target = address.replace(/^https:\/\/www\./, 'https://');
+  const matches = (info: ServiceInfo): boolean => {
+    const probe = info.url.replace(/^https:\/\/www\./, 'https://');
+    return target === probe || target === probe.replace(/\/generate_204$/, '/');
+  };
+  return SERVICE_CATALOG.find(matches) ?? LEGACY_SERVICES.find(matches);
+}
+
+export function createCustomService(source: string, name: string, slots: ServiceSlot[]): ServiceSlot {
   const target = websiteAddress(source);
   if (target === undefined) { throw new Error('invalid'); }
-  if (slots.some((slot: ServiceSlot): boolean => serviceSlotUrl(slot) === target.href)) {
+  const builtin = matchingService(target.href);
+  if (slots.some((slot: ServiceSlot): boolean => slot.id === builtin?.id || serviceSlotUrl(slot) === target.href)) {
     throw new Error('duplicate');
+  }
+  const label = name.trim();
+  if (builtin !== undefined) {
+    const raw: Record<string, Object> = { 'id': builtin.id, 'visible': true };
+    if (label !== '') { raw['name'] = label; }
+    return { id: builtin.id, visible: true, legacy: LEGACY_SERVICES.includes(builtin), raw: raw };
   }
   const id = newId(CUSTOM_SERVICE_PREFIX);
   return {
     id: id, visible: true, legacy: false,
-    raw: { 'id': id, 'visible': true, 'url': target.href,
-      'name': name.trim() || target.host, 'icon': serviceIconKey(icon) }
+    raw: { 'id': id, 'visible': true, 'url': target.href, 'name': label || target.host }
   };
 }
 
-export function decodeServiceSlots(stored: Record<string, Object>[]): ServiceSlot[] {
+export function decodeServiceSlots(stored: Record<string, Object>[], includeDefaults: boolean = false): ServiceSlot[] {
   const slots: ServiceSlot[] = [];
   const seen: Set<string> = new Set<string>();
   for (const record of stored) {
@@ -149,6 +157,7 @@ export function decodeServiceSlots(stored: Record<string, Object>[]): ServiceSlo
       raw: record
     });
   }
+  if (!includeDefaults) { return slots; }
   for (const info of SERVICE_CATALOG) {
     if (!seen.has(info.id)) {
       slots.push({ id: info.id, visible: true, legacy: false, raw: { 'id': info.id, 'visible': true } });

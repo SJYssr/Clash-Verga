@@ -92,13 +92,8 @@ export class DashboardSettings {
           next['hideIp'] = patch.hideIp;
         }
         if (patch.services !== undefined) {
-          if (!patch.services.some((slot: ServiceSlot): boolean => slot.visible)) {
-            this.failure = 'lastService';
-            this.draft = undefined;
-            this.hasDraft = false;
-            throw new Error('at least one service must remain enabled');
-          }
           next['services'] = encodeServiceSlots(patch.services);
+          next['servicesExplicit'] = true;
         }
         next['revision'] = expectedRevision + 1;
         this.apply(next);
@@ -175,7 +170,8 @@ export class DashboardSettings {
     this.revision = Number(document['revision']);
     this.cards = dashboardCards(document['cards'] as string[]);
     this.hideIp = document['hideIp'] as boolean;
-    this.services = decodeServiceSlots(document['services'] as Record<string, Object>[]);
+    // 旧版只记录开关和顺序，缺项需要补齐。新版保存的是完整列表，空数组也代表用户的选择。
+    this.services = decodeServiceSlots(document['services'] as Record<string, Object>[], document['servicesExplicit'] !== true);
   }
 
   private migrate(legacy: Record<string, Object>, existing: boolean): Record<string, Object> {
@@ -207,7 +203,8 @@ export class DashboardSettings {
       'cards': cards.includes('mode') ? cards : ['mode'].concat(cards),
       'modeCard': true,
       'hideIp': typeof hideIp === 'boolean' ? hideIp as boolean : false,
-      'services': encodeServiceSlots(decodeServiceSlots(services)),
+      'services': encodeServiceSlots(decodeServiceSlots(services, true)),
+      'servicesExplicit': true,
       // 原偏好完整保留，后续改变显隐也不会覆盖旧扩展、未知 ID 和抽屉字段。
       'legacyPreferences': legacy
     };

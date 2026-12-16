@@ -222,6 +222,91 @@ function assertCoreRequest(request, target, method, timeout = 5000) {
 }
 async function makeContext(name) { const filesDir = path.join(sandbox, name); await fs.mkdir(filesDir); return { filesDir }; }
 
+async function verifyServiceFavicons(services) {
+  const { ServiceFaviconStore } = load(path.join(homeSource, 'ServiceIcons.ets'));
+  const { filesDir } = await makeContext('service-icons');
+  const cacheDir = path.join(filesDir, 'cache');
+  await fs.mkdir(cacheDir);
+  const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+  const dataUri = 'data:image/png;base64,' + png;
+  let cursor = requests.length;
+  // 图标先异步读磁盘。单次 flush 无法保证文件系统回调已经完成。
+  async function until(ready, message) {
+    const deadline = Date.now() + 3000;
+    while (!await ready()) {
+      if (Date.now() >= deadline) { assert.fail(message); }
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+  }
+  async function nextIconRequest(target, mode = 'favicon') {
+    await until(() => requests[cursor]?.options, '未收到图标请求 ' + target);
+    const request = requests[cursor++];
+    const command = JSON.parse(request.options.extraData);
+    assertCoreRequest(request, target, 'GET', command.timeout);
+    assert.ok(command.timeout > 0 && command.timeout <= 10000);
+    assert.equal(command.bodyMode, mode);
+    assert.equal(command.noRedirect, true, '图标和网站首页均不能跟随到其他站点');
+    assert.doesNotMatch(request.options.extraData, /private-path|zone=1|probe-unit-fixture/);
+    return request;
+  }
+  async function expectIcon(store, slot) {
+    await until(() => store.images[slot.id] !== undefined || requests.length > cursor,
+      '未收到图标 ' + slot.id);
+    assert.equal(requests.length, cursor, '出现意外的图标请求');
+    assert.equal(store.images[slot.id], dataUri);
+  }
+  const observe = (store, slots, active = slots) =>
+    store.observe(filesDir, cacheDir, 'icon-route', slots, active.map((slot) => slot.id));
+
+  const builtin = services.createCustomService('github.com', '', []);
+  const site = services.createCustomService('https://status.example.org:8443/private-path?zone=1#top', '', []);
+  const icons = new ServiceFaviconStore();
+  observe(icons, [builtin, site], [builtin]);
+  await flush();
+  assert.equal(requests.length, cursor, '内置服务和不可见网站不需要网络图标');
+  observe(icons, [builtin, site]);
+  respondProbe(await nextIconRequest('https://status.example.org:8443/favicon.ico'), png);
+  await expectIcon(icons, site);
+  const cacheFile = path.join(cacheDir, 'service-icons.json');
+  await until(() => io.access(cacheFile), '图标缓存未落盘');
+  const cache = await io.readText(cacheFile);
+  assert.ok(cache.includes(png), '图标必须写入本机缓存');
+  assert.doesNotMatch(cache, /private-path|zone=1/, '缓存不得保存检测路径和参数');
+  observe(icons, [builtin, site], []);
+  const reopened = new ServiceFaviconStore();
+  observe(reopened, [site]);
+  await expectIcon(reopened, site);
+
+  const linked = services.createCustomService('https://links.example.org/private-path?zone=1', '', []);
+  observe(reopened, [linked]);
+  respondProbe(await nextIconRequest('https://links.example.org/favicon.ico'), '', 404);
+  respondProbe(await nextIconRequest('https://links.example.org/', 'small'),
+    '<link rel="icon" href="https://external.example.org/icon.png">' +
+    '<link rel="icon" href="/assets/brand.png">');
+  respondProbe(await nextIconRequest('https://links.example.org/assets/brand.png'), png);
+  await expectIcon(reopened, linked);
+
+  const apple = services.createCustomService('https://apple.example.org', '', []);
+  observe(reopened, [apple]);
+  respondProbe(await nextIconRequest('https://apple.example.org/favicon.ico'), '', 404);
+  respondProbe(await nextIconRequest('https://apple.example.org/', 'small'), '<html><head></head></html>');
+  respondProbe(await nextIconRequest('https://apple.example.org/apple-touch-icon.png'), png);
+  await expectIcon(reopened, apple);
+
+  const pending = services.createCustomService('https://pending.example.org', '', []);
+  for (const pause of [true, false]) {
+    observe(reopened, [pending]);
+    const inFlight = await nextIconRequest('https://pending.example.org/favicon.ico');
+    if (pause) { observe(reopened, [pending], []); }
+    else { observe(reopened, [builtin]); }
+    assert.equal(inFlight.destroyed, true, '暂停或删除服务必须取消正在下载的图标');
+    respondProbe(inFlight, png);
+    await flush();
+    assert.equal(reopened.images[pending.id], undefined, '取消之后的迟到响应不能写回图标');
+    assert.equal(requests.length, cursor, '取消后不能继续尝试备用图标地址');
+  }
+}
+
 try {
   const { isNewerRelease, AppUpdateState } = load(path.join(ets, 'client/AppUpdate.ets'));
   assert.equal(isNewerRelease('0.9.9', 'v0.10.0'), true);
@@ -384,37 +469,50 @@ try {
   const savedLayout = path.join(freshContext.filesDir, 'dashboard.json');
   const historicalLayout = JSON.parse(await fs.readFile(savedLayout, 'utf8'));
   historicalLayout.cards = ['lan', 'groups', 'profile', 'proxyGroups', 'vpn'];
+  delete historicalLayout.servicesExplicit;
+  historicalLayout.services = [
+    { id: 'youtube', visible: false },
+    { id: 'web.old', url: 'https://previous.example.org/', name: '旧网站', icon: 'cloud', customField: 'keep' }
+  ];
   await fs.writeFile(savedLayout, JSON.stringify(historicalLayout));
   const upgraded = new DashboardSettings(); await upgraded.load(freshContext);
   assert.deepEqual(plain(upgraded.cards), ['lan', 'profile', 'vpn']);
+  assert.equal(upgraded.services.length, 14, '无完整列表标记时补齐旧版未记录的内置项');
+  assert.equal(upgraded.services[0].visible, false);
+  assert.equal(services.serviceSlotName(upgraded.services[1]), '旧网站');
+  assert.equal(services.serviceSlotUrl(upgraded.services[1]), 'https://previous.example.org/');
   assert.deepEqual(plain(layout.visibleDashboardCards(upgraded.cards)), ['mode', 'services', 'exit', 'lan', 'profile', 'vpn']);
   assert.deepEqual(JSON.parse(await fs.readFile(savedLayout, 'utf8')), historicalLayout, '读取旧版布局不改写原配置');
+  await upgraded.commit({ services: upgraded.services.filter((item) => item.id !== 'google') }, upgraded.revision);
+  await upgraded.refresh(freshContext);
+  assert.equal(upgraded.services.some((slot) => slot.id === 'google'), false, '删掉默认服务后不再补回');
+  assert.deepEqual(plain(upgraded.services[1].raw), { ...historicalLayout.services[1], visible: true });
 
-  const website = services.createCustomService('  Status.Example.org:443/health?zone=1#top  ', ' 状态页 ', 'cloud',
+  const website = services.createCustomService('  Status.Example.org:443/health?zone=1#top  ', ' 状态页 ',
     fresh.services);
   const websiteUrl = 'https://status.example.org/health?zone=1';
   assert.equal(services.isCustomService(website), true);
   assert.equal(services.serviceSlotUrl(website), websiteUrl);
   assert.equal(services.serviceSlotName(website), '状态页');
-  assert.equal(services.serviceSlotIcon(website), 'cloud');
+  assert.equal('icon' in website.raw, false);
   assert.equal(website.visible, true);
   assert.equal(website.id.includes('example.org'), false);
-  const plainSite = services.createCustomService('http://example.org', '', '', [website]);
+  const plainSite = services.createCustomService('http://example.org', '', [website]);
   assert.notEqual(plainSite.id, website.id);
   assert.equal(services.serviceSlotName(plainSite), 'example.org');
   assert.equal(services.serviceSlotUrl(plainSite), 'http://example.org/');
-  assert.equal(services.serviceSlotIcon(plainSite), 'globe');
-  const customPort = services.createCustomService('status.example.org:8443', '', 'code', []);
+  const customPort = services.createCustomService('status.example.org:8443', '', []);
   assert.equal(services.serviceSlotUrl(customPort), 'https://status.example.org:8443/');
   assert.equal(services.serviceSlotName(customPort), 'status.example.org:8443');
-  assert.throws(() => services.createCustomService('github.com', '', '', fresh.services), /duplicate/);
-  assert.throws(() => services.createCustomService(websiteUrl, '其他名称', 'video', [website]), /duplicate/);
+  assert.throws(() => services.createCustomService('github.com', '', fresh.services), /duplicate/);
+  assert.throws(() => services.createCustomService('google.com', '', fresh.services), /duplicate/);
+  assert.throws(() => services.createCustomService(websiteUrl, '其他名称', [website]), /duplicate/);
   for (const bad of ['', '   ', 'not a url', 'ftp://example.org', 'file:///tmp/x', 'javascript:alert(1)',
     'https://', 'http:///empty-host', '//example.org', 'https://example.org:99999', 'https://example.org/%XY',
     'https://u:p@example.org/', 'https://@example.org', 'example.org\\path', 'example.org/a\nb',
     '-site.example.org', 'https://broken..example.org', 'example.org:0', 'data:text/plain,abc',
     'example.org/' + '测'.repeat(700)]) {
-    assert.throws(() => services.createCustomService(bad, '', 'globe', []), /invalid/);
+    assert.throws(() => services.createCustomService(bad, '', []), /invalid/);
   }
   const restoredSlots = services.decodeServiceSlots([
     { id: website.id, url: 'file:///tmp/x', icon: 'invalid' },
@@ -424,7 +522,6 @@ try {
   assert.equal(services.serviceSlotUrl(restoredSlots[0]), '');
   assert.equal(services.serviceSlotUrl(restoredSlots[1]), '');
   assert.equal(services.serviceSlotUrl(restoredSlots[2]), 'https://github.com/');
-  assert.equal(services.serviceSlotIcon(restoredSlots[0]), 'globe');
   const customContext = await makeContext('custom-websites');
   const customSettings = new DashboardSettings(); await customSettings.load(customContext);
   await customSettings.commit({ services: [website, ...customSettings.services, plainSite] }, customSettings.revision);
@@ -437,6 +534,40 @@ try {
   assert.equal(afterRemoval.services.some((slot) => slot.id === website.id), false);
   assert.equal(afterRemoval.services.at(-1).visible, false);
   assert.equal(services.serviceSlotUrl(afterRemoval.services.at(-1)), 'http://example.org/');
+
+  const hidden = afterRemoval.services.at(-1);
+  const lastVisible = afterRemoval.services[0];
+  await afterRemoval.commit({ services: [lastVisible, hidden] }, afterRemoval.revision);
+  await afterRemoval.commit({ services: [hidden] }, afterRemoval.revision);
+  await afterRemoval.refresh(customContext);
+  assert.deepEqual(plain(afterRemoval.services), [plain(hidden)], '删除最后一个可见服务不会自动打开隐藏项');
+  failRename = true;
+  await assert.rejects(afterRemoval.commit({ services: [] }, afterRemoval.revision));
+  assert.deepEqual(plain(afterRemoval.services), [plain(hidden)], '清空写入失败须回滚');
+  failRename = false;
+  await afterRemoval.retryDraft();
+  await afterRemoval.commit({ hideIp: true }, afterRemoval.revision);
+  const emptyServices = new DashboardSettings(); await emptyServices.load(customContext);
+  assert.deepEqual(plain(emptyServices.services), [], '删除全部服务后重启仍为空');
+  const restoredGoogle = services.createCustomService('google.com', '', emptyServices.services);
+  assert.equal(restoredGoogle.id, 'google');
+  assert.equal(services.serviceSlotName(restoredGoogle), 'Google');
+  assert.equal(services.serviceSlotUrl(restoredGoogle), 'https://www.google.com/generate_204');
+  assert.equal(services.serviceInfo(restoredGoogle.id).icon, 'app.media.svc_google');
+  const restoredGithub = services.createCustomService('github.com', '代码托管', [restoredGoogle]);
+  assert.equal(restoredGithub.id, 'github');
+  const githubStatus = services.createCustomService('github.com/status', '', [restoredGithub]);
+  assert.equal(services.isCustomService(githubStatus), true);
+  assert.equal(services.serviceSlotUrl(githubStatus), 'https://github.com/status');
+  for (const address of ['https://www.google.com/?zone=1', 'https://github.com:8443/', 'http://github.com/']) {
+    const alternate = services.createCustomService(address, '', fresh.services);
+    assert.equal(services.isCustomService(alternate), true);
+    assert.equal(services.serviceSlotUrl(alternate), address);
+  }
+  await emptyServices.commit({ services: [restoredGoogle, restoredGithub, githubStatus] }, emptyServices.revision);
+  await emptyServices.refresh(customContext);
+  assert.deepEqual(plain(emptyServices.services.map((slot) => slot.id)), ['google', 'github', githubStatus.id]);
+  assert.equal(services.serviceSlotName(emptyServices.services[1]), '代码托管');
 
   const legacyIds = ['google', 'youtube', 'github', 'telegram', 'x', 'instagram', 'netflix', 'spotify', 'wikipedia',
     'reddit', 'discord', 'tiktok', 'chatgpt', 'claude', 'gemini', 'perplexity', 'deepseek', 'poe', 'huggingface',
@@ -459,9 +590,10 @@ try {
   const reopened = new DashboardSettings(); await reopened.load(legacyContext);
   assert.equal(reopened.services.length, migrated.services.length);
   assert.equal(reopened.hideIp, true);
-  await assert.rejects(reopened.commit({ services: reopened.services.map((slot) => ({ ...slot, visible: false })) },
-    reopened.revision));
-  assert.ok(reopened.services.some((slot) => slot.visible));
+  await reopened.commit({ services: reopened.services.map((slot) => ({ ...slot, visible: false })) }, reopened.revision);
+  await reopened.refresh(legacyContext);
+  assert.equal(reopened.services.length, migrated.services.length);
+  assert.equal(reopened.services.some((slot) => slot.visible), false);
 
   const documentPath = path.join(legacyContext.filesDir, 'dashboard.json');
   const external = JSON.parse(await fs.readFile(documentPath, 'utf8'));
@@ -695,6 +827,7 @@ try {
   respondProbe(deletedRequest, {}, 200); await flush();
   assert.equal(webChecks.results[website.id], undefined, '删除服务后丢弃在途结果');
   webChecks.suspend();
+  await verifyServiceFavicons(services);
 
   const state = new DashboardServiceState(); state.observe('/unused', 'route-a', true, true, []);
   const oldRun = state.run(['google']); await flush(); const oldRequest = requests.at(-1);
