@@ -129,12 +129,7 @@ export struct ProfileSummaryCard {
       ProfileCaption({ item: this.item, store: this.store }).layoutWeight(1)
       if (this.store.pending === this.item.id || (this.compact && this.item.updating)) {
         LoadingProgress().width(24).height(24).color(this.ui.palette.brand)
-      } else if (!this.compact) {
-        Stack() {
-          VergaGlyph({ source: $r('app.media.sub_more'), edge: 20, ink: this.muted() })
-        }
-        .width(36).height(36).borderRadius(18).backgroundColor(this.ui.palette.pageBackground)
-      } else if (this.store.selectedId() === this.item.id) {
+      } else if (this.compact && this.store.selectedId() === this.item.id) {
         Text($r('app.string.sub_active_badge'))
           .fontFamily(this.ui.fontFamily).fontSize(12).fontWeight(FontWeight.Medium)
           .fontColor(this.ui.isDark ? '#67D9B0' : '#008765')
@@ -216,24 +211,13 @@ export struct ProfileSummaryCard {
     }
   }
 
-  build() {
+  @Builder
+  private CardBody() {
     Stack({ alignContent: Alignment.TopStart }) {
       VergaSurface({ heightVp: 104, fadeBottom: true }).position({ x: 0, y: 0 })
       Column() {
         Column({ space: this.compact ? 10 : 12 }) {
-          if (this.compact || this.ghost) {
-            this.Identity()
-          } else {
-            Button({ type: ButtonType.Normal }) {
-              this.Identity()
-            }
-            .stateEffect(false).attributeModifier(this.ui.buttonLight('inline'))
-            .width('100%').padding(0).backgroundColor(Color.Transparent).borderRadius(16)
-            .clickEffect(this.motion ? { level: ClickEffectLevel.LIGHT, scale: 0.98 } : null)
-            .enabled(!this.item.updating && this.store.pending === '')
-            .accessibilityDescription($r('app.string.profile_details_title'))
-            .id('subscription-overview').onClick((): void => this.onOverview())
-          }
+          this.Identity()
           if (this.item.isSubscription && this.item.state.usage !== undefined &&
             (this.total() > 0 || this.used() > 0)) {
             this.Usage()
@@ -256,9 +240,36 @@ export struct ProfileSummaryCard {
       .padding({ left: 21, right: 21, top: this.compact ? 15 : 7.5, bottom: this.compact ? 15 : 2.5 })
     }
     .width('100%')
-    .borderRadius(this.ghost ? 0 : 26)
-    .clip(!this.ghost)
-    .backgroundColor(this.ghost ? Color.Transparent : this.ui.palette.cardBackground)
-    .hitTestBehavior(this.ghost ? HitTestMode.None : HitTestMode.Default)
+  }
+
+  build() {
+    if (!this.compact && !this.ghost) {
+      Column() {
+        this.CardBody()
+      }
+      .width('100%')
+      .borderRadius(26)
+      .clip(true)
+      .backgroundColor(this.ui.palette.cardBackground)
+      .attributeModifier(this.ui.buttonLight('inline'))
+      .clickEffect(this.motion && !this.item.updating && this.store.pending === '' ?
+        { level: ClickEffectLevel.LIGHT, scale: 0.98 } : null)
+      .accessibilityDescription($r('app.string.profile_details_title'))
+      .id('subscription-overview')
+      .onClick((): void => {
+        if (!this.item.updating && this.store.pending === '') {
+          this.onOverview();
+        }
+      })
+    } else {
+      Column() {
+        this.CardBody()
+      }
+      .width('100%')
+      .borderRadius(this.ghost ? 0 : 26)
+      .clip(!this.ghost)
+      .backgroundColor(this.ghost ? Color.Transparent : this.ui.palette.cardBackground)
+      .hitTestBehavior(this.ghost ? HitTestMode.None : HitTestMode.Default)
+    }
   }
 }
