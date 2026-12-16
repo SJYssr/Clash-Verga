@@ -4,6 +4,17 @@ import { AppIcon } from './AppIcon';
 export const VERGA_TILE_SIZE = 34;
 export const VERGA_TILE_GAP = 12;
 
+// ArkUI 单独加载桌面图标的背景 SVG 时会丢失渐变，只剩末端的紫色。
+// 用同一组色标铺满容器，圆角由各处的外框裁切。
+@ComponentV2
+export struct VergaLogo {
+  build() {
+    Image($r('app.media.foreground'))
+      .width('100%').height('100%').draggable(false)
+      .linearGradient({ angle: 152, colors: [['#FA80B7', 0.05], ['#C671EA', 0.49], ['#8B73F7', 0.92]] })
+  }
+}
+
 interface TileColors {
   ink: ResourceColor;
   surface: ResourceColor;
@@ -55,10 +66,7 @@ export struct VergaTile {
   build() {
     Stack() {
       if (this.name === 'about') {
-        // 背景 SVG 缩小时会丢失渐变，用原生渐变承托透明的猫头。
-        Image($r('app.media.foreground'))
-          .width('100%').height('100%').draggable(false)
-          .linearGradient({ angle: 152, colors: [['#FA80B7', 0.05], ['#C671EA', 0.49], ['#8B73F7', 0.92]] })
+        VergaLogo()
       } else {
         AppIcon({ name: this.glyph, iconSize: this.selected ? 22 : 18, iconColor: this.colors.ink })
       }

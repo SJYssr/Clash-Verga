@@ -7,6 +7,7 @@ import { DestinationTitle } from '../../components/DestinationTitle';
 import { ListRow } from '../../components/ListRow';
 import { ScrollDestination } from '../../components/ScrollDestination';
 import { CARD_RADIUS, PAGE_GUTTER } from '../../components/Theme';
+import { VergaLogo } from '../../components/VergaTile';
 import { SettingsSection } from './SettingsSection';
 
 const PREF_DEV_MODE = 'developerModeEnabled';
@@ -100,8 +101,7 @@ export struct AboutPage {
   HeroSection() {
     Column() {
       Stack() {
-        Image($r('app.media.background')).width(108).height(108).draggable(false)
-        Image($r('app.media.foreground')).width(110).height(110).draggable(false)
+        VergaLogo()
       }
       .width(108).height(108).borderRadius(28).clip(true)
       .shadow({ radius: 20, color: '#268051D5', offsetY: 10 })

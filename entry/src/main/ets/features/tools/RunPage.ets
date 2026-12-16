@@ -7,6 +7,7 @@ import { InlineExpand } from '../../components/InlineExpand';
 import { ScrollDestination } from '../../components/ScrollDestination';
 import { uiResourceText } from '../../components/ResourceText';
 import { PAGE_GUTTER } from '../../components/Theme';
+import { VergaLogo } from '../../components/VergaTile';
 import { SettingsSection } from './SettingsSection';
 
 // 与 backgroundTaskManager.ContinuousTaskSuspendReason（API 20 / 26）数值对齐。
@@ -155,8 +156,7 @@ export struct RunPage {
       Column() {
         Row({ space: 12 }) {
           Stack() {
-            Image($r('app.media.background')).width(38).height(38).draggable(false)
-            Image($r('app.media.foreground')).width(39).height(39).draggable(false)
+            VergaLogo()
           }
           .width(38).height(38).borderRadius(10).clip(true)
           Column({ space: 2 }) {

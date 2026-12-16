@@ -403,6 +403,22 @@ test('Verga maps dashboard and action icons to local vectors without changing sa
   assert.deepEqual(mod.menuIcon({ id: 4 }, true), { name: 'app.media.verga_danger_trash_2' });
 });
 
+test('设置、关于和保活预览共用桌面图标的粉紫渐变，避免直接加载背景 SVG 退化为纯色', () => {
+  const read = path => readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
+  const background = read('AppScope/resources/base/media/background.svg');
+  const stops = Array.from(background.matchAll(/stop-color="(#[\da-f]{6})"/gi), match => match[1]);
+  assert.ok(new Set(stops).size >= 2);
+  const tiles = read('entry/src/main/ets/components/VergaTile.ets');
+  const gradient = tiles.match(/\.linearGradient\(\{[^}]+\}/)?.[0];
+  assert.deepEqual(gradient?.match(/#[\da-f]{6}/gi), stops);
+  assert.match(tiles, /app\.media\.foreground/);
+  for (const page of ['AboutPage', 'RunPage']) {
+    const source = read('entry/src/main/ets/features/tools/' + page + '.ets');
+    assert.match(source, /VergaLogo\(/);
+    assert.doesNotMatch(source, /app\.media\.background\b/);
+  }
+});
+
 test('Verga menu variants keep the original strokes in dark mode and destructive actions', () => {
   const read = (scheme, name) => readFileSync(new URL(
     `../../entry/src/main/resources/${scheme}/media/verga_${name}.svg`, import.meta.url), 'utf8');
