@@ -449,6 +449,7 @@ export struct ProxiesPage {
       TabPage({
         title: $r('app.string.tab_proxies'),
         noProfile: this.profileId === '' && !this.profileResolving, proxyPanel: true, motion: !this.reduceMotion,
+        visible: this.visible,
         onEmptyAction: (): void => this.onOpenProfiles(),
         scroller: this.scroller,
         topInset: this.topInset,

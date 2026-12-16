@@ -399,7 +399,7 @@ export struct ProfilesPage {
     TabPage({ title: $r('app.string.tab_profiles'), topInset: this.topInset, scroller: this.scroller,
       noProfile: this.store.loaded && this.store.loadError === '' && this.store.items.length === 0,
       customTitle: true, titleContent: (): void => this.Header(), gutter: 20,
-      motion: !this.reduceMotion, onEmptyAction: (): void => this.openAdd(),
+      motion: !this.reduceMotion, visible: this.visible, onEmptyAction: (): void => this.openAdd(),
       listMode: true, listSpacing: 0, onScrollDirection: (down: boolean): void => this.onScrollDirection(down),
       content: (): void => this.ProfileList() })
   }

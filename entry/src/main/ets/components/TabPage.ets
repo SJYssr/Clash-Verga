@@ -34,6 +34,7 @@ export struct TabPage {
   @Param noProfile: boolean = false;
   @Param proxyPanel: boolean = false;
   @Param motion: boolean = true;
+  @Param visible: boolean = true;
   @Event onEmptyAction: () => void = (): void => {};
   @Param listMode: boolean = false;
   @Param listSpacing: number = SECTION_GAP;
@@ -130,7 +131,7 @@ export struct TabPage {
     HdsNavigation() {
       if (this.noProfile) {
         NoProfilePanel({ scroller: this.scroller, proxy: this.proxyPanel, topInset: this.topInset, motion: this.motion,
-          onImport: (): void => this.onEmptyAction() })
+          visible: this.visible, onImport: (): void => this.onEmptyAction() })
       } else if (this.contentOwnsScroll) {
         this.content()
       } else if (this.listMode) {
