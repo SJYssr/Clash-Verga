@@ -306,6 +306,7 @@ export class Connection {
       return;
     }
     hilog.info(0x0A11, 'ArkClashBench', 'vpn_host_lost');
+    backgroundKeep.setStatusVisible(false);
     logEvent('warning', 'host_lost', { kv: { 'foreground': this.foreground, 'wantConnected': this.wantConnected } });
     if (!this.foreground && !this.backgroundRecovery()) {
       return;
@@ -798,6 +799,8 @@ export class Connection {
   }
 
   private syncEvents(): void {
+    // 保活在请求连接时就会启动，状态栏只在隧道已实际转发时显示已连接。
+    backgroundKeep.setStatusVisible(!this.foreground && this.connected);
     if (this.foreground && !this.busy && this.coreReady) {
       this.events.start(this.filesDir);
     } else {

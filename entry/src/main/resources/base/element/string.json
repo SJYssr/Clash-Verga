@@ -3018,7 +3018,11 @@
     },
     {
       "name": "keep_notification_title",
-      "value": "Clash verga connected"
+      "value": "Clash Verga connected"
+    },
+    {
+      "name": "keep_status_text",
+      "value": "Running in the background. Tap to open Clash Verga."
     },
     {
       "name": "keep_notification_text",

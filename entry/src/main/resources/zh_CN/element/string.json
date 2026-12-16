@@ -2998,7 +2998,11 @@
     },
     {
       "name": "keep_notification_title",
-      "value": "Clash verga 已连接"
+      "value": "Clash Verga 已连接"
+    },
+    {
+      "name": "keep_status_text",
+      "value": "正在后台运行，点按返回应用"
     },
     {
       "name": "keep_notification_text",

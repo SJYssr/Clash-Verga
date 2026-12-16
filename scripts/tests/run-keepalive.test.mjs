@@ -6,6 +6,12 @@ import test from 'node:test';
 
 const require = createRequire(import.meta.url);
 const ts = require(process.env.ARKCLASH_TYPESCRIPT);
+const SlotType = { SERVICE_INFORMATION: 2, LIVE_VIEW: 4 };
+const ContentType = { NOTIFICATION_CONTENT_BASIC_TEXT: 0, NOTIFICATION_CONTENT_SYSTEM_LIVE_VIEW: 5 };
+
+function statusRequests(env) {
+  return env.published.filter(request => request.notificationSlotType === SlotType.SERVICE_INFORMATION);
+}
 
 function loadModule(relative, bindings, extras = {}) {
   const file = new URL(relative, import.meta.url);
@@ -68,6 +74,7 @@ function createKeepFixture(options = {}) {
     stopCount: 0,
     wantAgents: [],
     published: [],
+    activeNotifications: new Map((options.notifications ?? []).map(request => [request.id, request])),
     settingsOpened: 0,
     intervals: [],
     clearedIntervals: [],
@@ -93,11 +100,12 @@ function createKeepFixture(options = {}) {
     async flush() {}
   };
   const abilityContext = {
-    applicationInfo: { name: 'com.vodstudio.arkclash' },
+    applicationInfo: { name: 'io.verge.harmony.client' },
     resourceManager: {
       getStringByNameSync(name, ...args) {
-        if (name === 'keep_notification_title') return 'ArkClash 已连接';
+        if (name === 'keep_notification_title') return 'Clash verga 已连接';
         if (name === 'keep_notification_text') return `↑ ${args[0]}  ↓ ${args[1]}`;
+        if (name === 'keep_status_text') return '正在后台运行，点按返回首页';
         return name;
       }
     },
@@ -282,8 +290,7 @@ function createKeepFixture(options = {}) {
     },
     '@kit.NotificationKit': {
       notificationManager: {
-        SlotType: { LIVE_VIEW: 5 },
-        ContentType: { NOTIFICATION_CONTENT_SYSTEM_LIVE_VIEW: 5 },
+        SlotType, ContentType,
         async isNotificationEnabled() { return env.notificationEnabled; },
         async requestEnableNotification() {
           if (env.grantOnRequest) {
@@ -304,6 +311,19 @@ function createKeepFixture(options = {}) {
         },
         async publish(request) {
           env.published.push(request);
+          if (request.notificationSlotType === SlotType.SERVICE_INFORMATION) {
+            await options.onStatusPublish?.(request);
+          }
+          env.activeNotifications.set(request.id, request);
+        },
+        async cancel(id, label) {
+          if (!env.activeNotifications.has(id) || env.activeNotifications.get(id).label !== label) {
+            throw Object.assign(new Error('notification not found'), { code: 1600007 });
+          }
+          env.activeNotifications.delete(id);
+        },
+        async getActiveNotifications() {
+          return [...env.activeNotifications.values()];
         }
       }
     }
@@ -350,6 +370,153 @@ function createKeepFixture(options = {}) {
   keep.restore(abilityContext);
   return { env, keep, context: abilityContext, pipHost, mod };
 }
+
+test('通知保活只在已连接且退到后台时发静音状态通知，实况窗刷新不重发，回前台和断开时撤销', async () => {
+  const { env, keep } = createKeepFixture({ saved: { backgroundKeep: true } });
+  keep.sync(true);
+  await flushQueue();
+  assert.equal(env.published.length, 1);
+  const [live] = env.published;
+  assert.equal(live.notificationSlotType, SlotType.LIVE_VIEW);
+  assert.equal(live.id, env.nextTaskId + 100);
+  assert.equal(live.content.notificationContentType, ContentType.NOTIFICATION_CONTENT_SYSTEM_LIVE_VIEW);
+  assert.equal(live.template.name, 'downloadTemplate');
+
+  keep.setStatusVisible(true);
+  await flushQueue();
+  assert.equal(statusRequests(env).length, 1);
+  const [status] = statusRequests(env);
+  assert.ok(Number.isInteger(status.id));
+  assert.notEqual(status.id, live.id);
+  assert.equal(status.content.notificationContentType, ContentType.NOTIFICATION_CONTENT_BASIC_TEXT);
+  assert.equal(status.content.normal.title, 'Clash verga 已连接');
+  assert.equal(status.content.normal.text, '正在后台运行，点按返回首页');
+  assert.equal(status.isAlertOnce, true);
+  assert.equal(status.tapDismissed, false);
+  assert.deepEqual({ ...status.notificationFlags }, {
+    soundEnabled: 2, vibrationEnabled: 2, bannerEnabled: 2, lockScreenEnabled: 2
+  });
+  const want = status.wantAgent.info.wants[0];
+  assert.equal(want.bundleName, 'io.verge.harmony.client');
+  assert.equal(want.abilityName, 'EntryAbility');
+  assert.ok(env.activeNotifications.has(status.id));
+
+  keep.setStatusVisible(true);
+  keep.sync(true);
+  assert.equal(env.intervals.length, 1);
+  env.intervals[0].fn();
+  await flushQueue();
+  assert.equal(statusRequests(env).length, 1);
+  assert.equal(env.published.filter(request => request.id === live.id).length, 2);
+  keep.setStatusVisible(false);
+  await flushQueue();
+  assert.equal(env.activeNotifications.has(status.id), false);
+  assert.ok(env.activeNotifications.has(live.id));
+  assert.equal(keep.running, true);
+
+  keep.setStatusVisible(true);
+  await flushQueue();
+  assert.deepEqual(statusRequests(env).map(request => request.id), [status.id, status.id]);
+  assert.ok(env.activeNotifications.has(status.id));
+  keep.sync(false);
+  await flushQueue();
+  assert.equal(env.activeNotifications.has(status.id), false);
+  assert.equal(keep.running, false);
+});
+
+test('长时任务暂停和取消时撤销状态通知，恢复活跃后只补发一次', async () => {
+  const { env, keep } = createKeepFixture({ saved: { backgroundKeep: true } });
+  keep.sync(true);
+  keep.setStatusVisible(true);
+  await flushQueue();
+  const [status] = statusRequests(env);
+  const id = env.nextTaskId;
+  assert.ok(env.activeNotifications.has(status.id));
+  env.listeners.get('continuousTaskSuspend')({ continuousTaskId: id, suspendReason: 4 });
+  await flushQueue();
+  assert.equal(env.activeNotifications.has(status.id), false);
+  env.listeners.get('continuousTaskActive')({ id });
+  env.listeners.get('continuousTaskActive')({ id });
+  await flushQueue();
+  assert.ok(env.activeNotifications.has(status.id));
+  assert.equal(statusRequests(env).length, 2);
+  env.listeners.get('continuousTaskCancel')({ id, reason: 2 });
+  await flushQueue();
+  assert.equal(env.activeNotifications.has(status.id), false);
+  assert.equal(keep.state, 'removed');
+});
+
+test('通知权限、保活开关和方式约束状态通知，计算任务和画中画不额外发通知', async () => {
+  const { env, keep, context } = createKeepFixture({ notificationEnabled: false, grantOnSettings: true });
+  keep.sync(true);
+  keep.setStatusVisible(true);
+  await keep.setEnabled(context, true);
+  await flushQueue();
+  assert.equal(keep.permissionMissing, true);
+  assert.equal(env.published.length, 0);
+  await keep.requestNotificationPermission(context);
+  await flushQueue();
+  assert.equal(statusRequests(env).length, 1);
+  const [status] = statusRequests(env);
+  await keep.setMode(context, 'pip');
+  await flushQueue();
+  assert.equal(env.activeNotifications.has(status.id), false);
+  assert.equal(statusRequests(env).length, 1);
+  await keep.setMode(context, 'notice');
+  await flushQueue();
+  assert.ok(env.activeNotifications.has(status.id));
+  await keep.setEnabled(context, false);
+  await flushQueue();
+  assert.equal(env.activeNotifications.has(status.id), false);
+
+  const pc = createKeepFixture({ taskKeepingSupported: true, saved: { backgroundKeep: true } });
+  pc.keep.sync(true);
+  pc.keep.setStatusVisible(true);
+  await flushQueue();
+  assert.equal(pc.keep.running, true);
+  assert.equal(pc.env.published.length, 0);
+});
+
+test('状态通知发布期间已回前台，迟到的发布结果不残留，重启也只清理自己的状态通知', async () => {
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  const { env, keep } = createKeepFixture({ saved: { backgroundKeep: true }, onStatusPublish: () => gate });
+  keep.sync(true);
+  keep.setStatusVisible(true);
+  await flushQueue();
+  assert.equal(statusRequests(env).length, 1);
+  const [status] = statusRequests(env);
+  keep.setStatusVisible(false);
+  await flushQueue();
+  release();
+  await flushQueue();
+  assert.equal(env.activeNotifications.has(status.id), false);
+  assert.equal(keep.running, true);
+
+  const unrelated = { ...status, id: status.id + 1 };
+  const restart = createKeepFixture({ notifications: [status, unrelated] });
+  await flushQueue();
+  assert.deepEqual([...restart.env.activeNotifications.keys()], [unrelated.id]);
+});
+
+test('系统拒绝状态通知不会中断后台任务与原有实况窗进度', async () => {
+  const { env, keep } = createKeepFixture({
+    saved: { backgroundKeep: true },
+    onStatusPublish() { throw Object.assign(new Error('refused'), { code: 1600004 }); }
+  });
+  keep.sync(true);
+  await flushQueue();
+  keep.setStatusVisible(true);
+  await flushQueue();
+  assert.equal(statusRequests(env).length, 1);
+  assert.equal(keep.running, true);
+  assert.equal(env.stopCount, 0);
+  assert.equal(env.intervals.length, 1);
+  env.intervals[0].fn();
+  await flushQueue();
+  assert.equal(env.published.filter(request => request.notificationSlotType === SlotType.LIVE_VIEW).length, 2);
+  assert.equal(keep.running, true);
+});
 
 test('支持 MODE_TASK_KEEPING 时直接走计算任务，无需通知权限也不起实况窗定时器', async () => {
   const { env, keep, context } = createKeepFixture({

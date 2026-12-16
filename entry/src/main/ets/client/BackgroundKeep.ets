@@ -18,6 +18,12 @@ const TAG = 'BackgroundKeep';
 const PREF_KEEP = 'backgroundKeep';
 const PREF_KEEP_MODE = 'backgroundKeepMode';
 const TUN_NAME = 'vpn-tun';
+// 系统接管实况窗的 ID。状态栏提醒单独使用固定的 ID 和标签，防止撤销时影响传输任务。
+const STATUS_ID = 0x5647;
+const STATUS_LABEL = 'verga.connection';
+const NOTIFICATION_NOT_FOUND = 1600007;
+// API 23 起可写。NotificationKit 未导出 NotificationFlagStatus.TYPE_CLOSE。
+const REMINDER_OFF = 2;
 // 数据传输长时任务必须在 10 分钟内更新实况窗进度，否则系统取消任务。
 const PROGRESS_INTERVAL_MS = 5 * 60 * 1000;
 // 画中画小窗可见期间的流量刷新周期，兼顾可读性与省电；小窗关闭后立即停止。
@@ -100,6 +106,8 @@ export class BackgroundKeep {
   private timer: number = -1;
   private pipTimer: number = -1;
   private work: Promise<void> = Promise.resolve();
+  private statusVisible: boolean = false;
+  private statusPublished?: boolean;
   private listening: boolean = false;
   private pressureUntil: number = 0;
   private readonly audioDriver: AudioKeepDriver = new AudioKeepDriver();
@@ -232,6 +240,12 @@ export class BackgroundKeep {
     this.reconcile();
   }
 
+  setStatusVisible(visible: boolean): void {
+    if (visible === this.statusVisible) { return; }
+    this.statusVisible = visible;
+    this.queueStatusNotification();
+  }
+
   /** 系统取消、申请失败或从系统设置改完权限/开关回到前台后，重新同步状态。 */
   foreground(): void {
     this.refreshNotificationStatus().then(async (): Promise<void> => {
@@ -268,6 +282,7 @@ export class BackgroundKeep {
       }
       await this.apply();
     }).catch((): void => {});
+    this.queueStatusNotification();
   }
 
   /** 画中画模式下手动立即弹出小窗，便于用户确认效果或提前悬停。 */
@@ -417,6 +432,56 @@ export class BackgroundKeep {
 
   private reconcile(): void {
     this.work = this.work.then((): Promise<void> => this.apply()).catch((): void => {});
+    this.queueStatusNotification();
+  }
+
+  // 进出后台与任务切换共用队列，避免迟到的发布回调在断开后留下图标。
+  private queueStatusNotification(): void {
+    this.work = this.work.then((): Promise<void> => this.updateStatusNotification());
+  }
+
+  private async updateStatusNotification(): Promise<void> {
+    const visible = this.statusVisible && this.desired() && this.running && this.notificationAllowed &&
+      this.mode === 'notice' && this.activeChannel === 'dataTransfer';
+    if (visible === this.statusPublished) { return; }
+    try {
+      if (!visible) {
+        // 首次进入时也清理进程异常退出前可能遗留的通知。
+        await notificationManager.cancel(STATUS_ID, STATUS_LABEL);
+        this.statusPublished = false;
+        return;
+      }
+      const context = this.context;
+      if (context === undefined || this.agent === undefined) { return; }
+      // 沿用应用的分层图标，系统实况窗仍按原来的周期更新流量。
+      await notificationManager.publish({
+        id: STATUS_ID,
+        label: STATUS_LABEL,
+        notificationSlotType: notificationManager.SlotType.SERVICE_INFORMATION,
+        notificationFlags: {
+          soundEnabled: REMINDER_OFF, vibrationEnabled: REMINDER_OFF,
+          bannerEnabled: REMINDER_OFF, lockScreenEnabled: REMINDER_OFF
+        },
+        isAlertOnce: true,
+        tapDismissed: false,
+        wantAgent: this.agent,
+        content: {
+          notificationContentType: notificationManager.ContentType.NOTIFICATION_CONTENT_BASIC_TEXT,
+          normal: {
+            title: context.resourceManager.getStringByNameSync('keep_notification_title'),
+            text: context.resourceManager.getStringByNameSync('keep_status_text')
+          }
+        }
+      });
+      this.statusPublished = true;
+    } catch (error) {
+      const code = (error as BusinessError).code ?? -1;
+      if (!visible && code === NOTIFICATION_NOT_FOUND) {
+        this.statusPublished = false;
+        return;
+      }
+      hilog.warn(DOMAIN, TAG, 'status icon update failed %{public}d', code);
+    }
   }
 
   private desired(): boolean {
@@ -776,6 +841,7 @@ export class BackgroundKeep {
           info.reason === backgroundTaskManager.ContinuousTaskCancelReason.USER_CANCEL_REMOVE_NOTIFICATION;
         this.removedByUser = byUser;
         this.state = byUser ? 'removed' : 'stopped';
+        this.queueStatusNotification();
         hilog.info(DOMAIN, TAG, 'continuous task cancelled %{public}d/%{public}d', info.reason,
           info.detailedReason ?? -1);
       });
@@ -784,6 +850,7 @@ export class BackgroundKeep {
           if (this.task !== undefined && info.continuousTaskId === this.task.continuousTaskId) {
             this.suspendReason = info.suspendReason;
             this.state = 'suspended';
+            this.queueStatusNotification();
             hilog.info(DOMAIN, TAG, 'continuous task suspended %{public}d', info.suspendReason);
           }
         });
@@ -791,6 +858,7 @@ export class BackgroundKeep {
         if (this.task !== undefined && info.id === this.task.continuousTaskId) {
           this.suspendReason = 0;
           this.state = 'active';
+          this.queueStatusNotification();
           hilog.info(DOMAIN, TAG, 'continuous task active');
         }
       });
