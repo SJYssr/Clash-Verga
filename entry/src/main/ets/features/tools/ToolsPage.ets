@@ -13,12 +13,11 @@ import { ListRow } from '../../components/ListRow';
 import { uiResourceText } from '../../components/ResourceText';
 import { measureRowRect, rowCornerRadii } from '../../components/RowExpandTransition';
 import { TabPage } from '../../components/TabPage';
-import {
-  CARD_RADIUS, PAGE_GUTTER, TAB_HEADER_HEIGHT, TAB_TITLE_LINE_HEIGHT, TAB_TITLE_SIZE
-} from '../../components/Theme';
+import { TAB_HEADER_HEIGHT } from '../../components/Theme';
+import { ToolsOverview } from './ToolsOverview';
 import { SettingsSection } from './SettingsSection';
 import {
-  ToolGroup, ToolRowOrigin, ToolsEntry, toolEntryValue, toolEntryValueDot, toolGroupEntries, toolRowId
+  TOOL_SECTION_RADIUS, ToolGroup, ToolRowOrigin, ToolsEntry, toolEntryValue, toolEntryValueDot, toolGroupEntries, toolRowId
 } from './ToolRowMeta';
 import { ToolRoute } from './ToolRoutes';
 import {
@@ -27,7 +26,8 @@ import {
 import { toolsSummary, ToolsSummaryState } from './ToolsSummary';
 import { SymbolIcon } from '../../components/SymbolIcon';
 
-/** 工具一级页：按工具 v3 设计稿分为 5 组，并支持标题栏原地展开搜索设置。 */
+const TOOLS_INSET = 20;
+
 @ComponentV2
 export struct ToolsPage {
   @Local private appStyle: AppearanceState = appAppearance;
@@ -95,7 +95,7 @@ export struct ToolsPage {
     this.onSearchingChanged(open);
   }
 
-  private openFromSearch(route: ToolRoute): void {
+  private openDirectly(route: ToolRoute): void {
     this.setSearchOpen(false);
     this.onOpen(route);
   }
@@ -107,7 +107,7 @@ export struct ToolsPage {
     }
     const rowId = toolRowId(entry.route);
     const rect = measureRowRect(this.getUIContext(), rowId, this.transitionHostId,
-      rowCornerRadii(index, count, CARD_RADIUS));
+      rowCornerRadii(index, count, TOOL_SECTION_RADIUS));
     if (rect === undefined) {
       this.onOpen(entry.route);
       return;
@@ -143,10 +143,9 @@ export struct ToolsPage {
   TitleText() {
     Text($r('app.string.tab_tools'))
       .fontFamily(this.appStyle.fontFamily)
-      .fontSize(TAB_TITLE_SIZE)
-      .lineHeight(TAB_TITLE_LINE_HEIGHT)
-      .fontWeight(600)
-      .fontColor($r('sys.color.font_primary'))
+      .fontSize(27).lineHeight(38).letterSpacing(-0.3)
+      .fontWeight(FontWeight.Bold)
+      .fontColor(this.appStyle.isDark ? $r('sys.color.font_primary') : '#191B2E')
       .maxLines(1)
       .textOverflow({ overflow: TextOverflow.Ellipsis })
   }
@@ -172,7 +171,7 @@ export struct ToolsPage {
     }
     .width('100%')
     .height(TAB_HEADER_HEIGHT)
-    .padding({ left: PAGE_GUTTER, right: PAGE_GUTTER })
+    .padding({ left: TOOLS_INSET, right: TOOLS_INSET })
   }
 
   @Builder
@@ -227,7 +226,7 @@ export struct ToolsPage {
         .backgroundColor(Color.Transparent)
       }
     })
-    .onClick((): void => this.openFromSearch(item.route))
+    .onClick((): void => this.openDirectly(item.route))
   }
 
   @Builder
@@ -255,7 +254,7 @@ export struct ToolsPage {
         }, (item: ToolSearchItem): string => item.id)
       }
       .width('100%')
-      .borderRadius(CARD_RADIUS)
+      .borderRadius(TOOL_SECTION_RADIUS)
       .clip(true)
       .backgroundColor(this.appStyle.palette.cardBackground)
     }
@@ -266,24 +265,32 @@ export struct ToolsPage {
     if (this.searchQuery.trim() !== '') {
       this.SearchResults(this.filteredSearchItems())
     } else {
-      Column({ space: 20 }) {
+      Column({ space: 18 }) {
+        Column({ space: 12 }) {
+          ToolsOverview({
+            conn: this.conn, usage: this.usage, stats: this.stats,
+            captureLogs: this.general.saved.captureLogs,
+            reduceMotion: this.reduceMotion,
+            onOpen: (route: ToolRoute): void => this.openDirectly(route)
+          })
+          SettingsSection({
+            sectionRadius: TOOL_SECTION_RADIUS,
+            rows: (): void => this.Rows(ToolGroup.Daily)
+          })
+        }
+        .width('100%')
         SettingsSection({
-          heading: $r('app.string.tools_group_records'),
-          rows: (): void => this.Rows(ToolGroup.Records)
-        })
-        SettingsSection({
-          heading: $r('app.string.tools_group_daily'),
-          rows: (): void => this.Rows(ToolGroup.Daily)
-        })
-        SettingsSection({
+          sectionRadius: TOOL_SECTION_RADIUS,
           heading: $r('app.string.tools_group_rules'),
           rows: (): void => this.Rows(ToolGroup.Rules)
         })
         SettingsSection({
+          sectionRadius: TOOL_SECTION_RADIUS,
           heading: $r('app.string.tools_group_network_kernel'),
           rows: (): void => this.Rows(ToolGroup.NetworkKernel)
         })
         SettingsSection({
+          sectionRadius: TOOL_SECTION_RADIUS,
           heading: $r('app.string.tools_other'),
           rows: (): void => this.Rows(ToolGroup.Other)
         })
@@ -294,7 +301,7 @@ export struct ToolsPage {
 
   build() {
     TabPage({
-      customTitle: true,
+      customTitle: true, gutter: TOOLS_INSET,
       titleContent: (): void => this.Toolbar(),
       topInset: this.topInset,
       scroller: this.scroller,
@@ -303,15 +310,13 @@ export struct ToolsPage {
     })
   }
 
-  // 行数组要在 ForEach 参数里现取：由调用方算好再传进来，ForEach 只记住首帧那份数组，
-  // 在内核与资源页开关「记录日志」后，日志行不会跟着出现或消失。
   @Builder
   Rows(group: ToolGroup) {
     ForEach(this.groupEntries(group), (entry: ToolsEntry, index: number): void => {
       if (index > 0) {
         Divider()
           .color(this.appStyle.palette.divider)
-          .margin({ left: this.appStyle.config.iconSet === 'verga' ? 16 + VERGA_TILE_SIZE + VERGA_TILE_GAP : 54, right: 0 })
+          .margin({ left: this.appStyle.config.iconSet === 'verga' ? 16 + VERGA_TILE_SIZE + VERGA_TILE_GAP : 54, right: 16 })
       }
       Column() {
         ListRow({

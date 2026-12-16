@@ -8,9 +8,10 @@ import { ListRow } from '../../components/ListRow';
 import {
   RowCornerRadii, RowExpandController, RowExpandRect, rowCornerRadii
 } from '../../components/RowExpandTransition';
-import { CARD_RADIUS } from '../../components/Theme';
 import { ToolRoute } from './ToolRoutes';
 import { toolsSummary, ToolsSummaryState } from './ToolsSummary';
+
+export const TOOL_SECTION_RADIUS = 24;
 
 export class ToolsEntry {
   route: ToolRoute;
@@ -104,7 +105,7 @@ export function toolRowCorners(route: ToolRoute, captureLogs: boolean): RowCorne
     const group = toolGroupEntries(TOOL_GROUPS[g], captureLogs);
     for (let i = 0; i < group.length; i++) {
       if (group[i].route === route) {
-        return rowCornerRadii(i, group.length, CARD_RADIUS);
+        return rowCornerRadii(i, group.length, TOOL_SECTION_RADIUS);
       }
     }
   }

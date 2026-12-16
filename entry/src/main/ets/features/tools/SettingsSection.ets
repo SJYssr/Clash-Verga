@@ -5,6 +5,7 @@ import { CARD_RADIUS } from '../../components/Theme';
 export struct SettingsSection {
   @Local private appStyle: AppearanceState = appAppearance;
   @Param heading: ResourceStr = '';
+  @Param sectionRadius: number = CARD_RADIUS;
   @Param footer: ResourceStr = '';
   @BuilderParam rows: () => void = this.Empty;
 
@@ -26,7 +27,7 @@ export struct SettingsSection {
         this.rows()
       }
       .width('100%')
-      .borderRadius(CARD_RADIUS)
+      .borderRadius(this.sectionRadius)
       .clip(true)
       .backgroundColor(this.appStyle.palette.cardBackground)
       if (this.footer !== '') {
