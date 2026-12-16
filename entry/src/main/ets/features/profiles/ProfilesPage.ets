@@ -1,5 +1,6 @@
 import { AppearanceState, appAppearance } from '../../components/AppearanceState';
 import { common } from '@kit.AbilityKit';
+import { curves } from '@kit.ArkUI';
 import { pasteboard } from '@kit.BasicServicesKit';
 import { VergaGlyph } from '../../components/VergaGlyph';
 import { qrScanSupported, readProfileQrPhoto, scanProfileQr } from '../../client/ProfileQrScanner';
@@ -469,31 +470,20 @@ export struct ProfilesPage {
     .width('100%')
   }
 
-  @Builder
-  Card(item: ProfileItem, selected: boolean, index: number) {
-    Column() {
-      ProfileCard({ item: item, store: this.store, motion: !this.reduceMotion, selected: selected,
-        currentTime: this.currentTime,
-        first: index === 0, last: index === this.rows.totalCount() - 1,
-        arrived: !selected && item.id === this.demotedId,
-        arriveSerial: this.switchSerial,
-        onOverview: (): void => this.onOverview(item.id, this.measureCardOrigin(item, selected, index)),
-        onSort: (): void => this.openSort(),
-        applying: this.store.pending === item.id, running: this.store.coreReady && this.store.running === item.id,
-        removable: this.store.canRemove(item.id), onSelect: (): void => { this.select(item); },
-        onEdit: (): void => this.openEdit(item), onRemove: (): void => this.confirmRemove(item),
-        onCopy: (): void => { this.copyLink(item.url); }, onExport: (): void => { this.export(item); },
-        onShare: (): void => { this.qrShareSource = item.url; this.qrShareShown = true; },
-        onUpdate: (): void => { this.update(item); },
-        extensionAvailable: item.type !== 'custom',
-        onExtension: (): void => this.onExtension(item.id, this.measureCardOrigin(item, selected, index)),
-        runtimePreviewAvailable: true,
-        onRuntimePreview: (): void =>
-          this.onRuntimePreview(item.id, item.name, this.measureCardOrigin(item, selected, index)),
-        onDetails: (): void => { this.detailItem = item; this.detailShown = true; } })
+  private currentCardTransition(): TransitionEffect {
+    if (this.reduceMotion || this.switchSerial === 0) {
+      return TransitionEffect.IDENTITY;
     }
-    .width('100%')
-    .id(profileCardRowId(item.id))
+    return TransitionEffect.asymmetric(
+      TransitionEffect.OPACITY
+        .combine(TransitionEffect.translate({ y: 68 }))
+        .combine(TransitionEffect.scale({ x: 0.88, y: 0.88 }))
+        .animation({ curve: curves.responsiveSpringMotion(0.48, 0.74) }),
+      TransitionEffect.OPACITY
+        .combine(TransitionEffect.translate({ y: 40 }))
+        .combine(TransitionEffect.scale({ x: 0.91, y: 0.91 }))
+        .animation({ duration: 240, curve: Curve.EaseIn })
+    );
   }
 
   @Builder
@@ -515,14 +505,78 @@ export struct ProfilesPage {
         ListItem() {
           Column() {
             this.GroupHeading($r('app.string.sub_heading_current'), false)
-            this.Card(this.currentItem, true, 0)
+            // 按 item.id 重建当前订阅卡片而非按值传入多参 @Builder，确保切换订阅时名称、图标与用量实时更新并完整播放升入/淡出转场。
+            Stack({ alignContent: Alignment.Top }) {
+              ForEach(this.currentItem !== undefined ? [this.currentItem] : [], (item: ProfileItem) => {
+                Column() {
+                  ProfileCard({
+                    item: item, store: this.store, motion: !this.reduceMotion, selected: true,
+                    promoted: this.switchSerial > 0,
+                    currentTime: this.currentTime,
+                    first: true, last: true,
+                    onOverview: (): void => this.onOverview(item.id, this.measureCardOrigin(item, true, 0)),
+                    onSort: (): void => this.openSort(),
+                    applying: this.store.pending === item.id,
+                    running: this.store.coreReady && this.store.running === item.id,
+                    removable: this.store.canRemove(item.id),
+                    onSelect: (): void => { this.select(item); },
+                    onEdit: (): void => this.openEdit(item),
+                    onRemove: (): void => this.confirmRemove(item),
+                    onCopy: (): void => { this.copyLink(item.url); },
+                    onExport: (): void => { this.export(item); },
+                    onShare: (): void => { this.qrShareSource = item.url; this.qrShareShown = true; },
+                    onUpdate: (): void => { this.update(item); },
+                    extensionAvailable: item.type !== 'custom',
+                    onExtension: (): void => this.onExtension(item.id, this.measureCardOrigin(item, true, 0)),
+                    runtimePreviewAvailable: true,
+                    onRuntimePreview: (): void =>
+                      this.onRuntimePreview(item.id, item.name, this.measureCardOrigin(item, true, 0)),
+                    onDetails: (): void => { this.detailItem = item; this.detailShown = true; }
+                  })
+                }
+                .width('100%')
+                .id(item.id === this.store.selectedId() ? profileCardRowId(item.id) : '')
+                .transition(this.currentCardTransition())
+              }, (item: ProfileItem): string => item.id)
+            }
+            .width('100%')
           }.width('100%')
         }
       }
       if (this.store.items.length > (this.currentItem === undefined ? 0 : 1)) {
         ListItem() { this.GroupHeading($r('app.string.sub_heading_other'), this.currentItem !== undefined) }
         LazyForEach(this.rows, (item: ProfileItem, index: number) => {
-          ListItem() { this.Card(item, false, index) }
+          ListItem() {
+            Column() {
+              ProfileCard({
+                item: item, store: this.store, motion: !this.reduceMotion, selected: false,
+                currentTime: this.currentTime,
+                first: index === 0, last: index === this.rows.totalCount() - 1,
+                arrived: item.id === this.demotedId,
+                arriveSerial: this.switchSerial,
+                onOverview: (): void => this.onOverview(item.id, this.measureCardOrigin(item, false, index)),
+                onSort: (): void => this.openSort(),
+                applying: this.store.pending === item.id,
+                running: this.store.coreReady && this.store.running === item.id,
+                removable: this.store.canRemove(item.id),
+                onSelect: (): void => { this.select(item); },
+                onEdit: (): void => this.openEdit(item),
+                onRemove: (): void => this.confirmRemove(item),
+                onCopy: (): void => { this.copyLink(item.url); },
+                onExport: (): void => { this.export(item); },
+                onShare: (): void => { this.qrShareSource = item.url; this.qrShareShown = true; },
+                onUpdate: (): void => { this.update(item); },
+                extensionAvailable: item.type !== 'custom',
+                onExtension: (): void => this.onExtension(item.id, this.measureCardOrigin(item, false, index)),
+                runtimePreviewAvailable: true,
+                onRuntimePreview: (): void =>
+                  this.onRuntimePreview(item.id, item.name, this.measureCardOrigin(item, false, index)),
+                onDetails: (): void => { this.detailItem = item; this.detailShown = true; }
+              })
+            }
+            .width('100%')
+            .id(profileCardRowId(item.id))
+          }
         }, (item: ProfileItem, index: number): string => item.id + ':' + index + ':' + this.rows.totalCount())
       }
       ListItem() { this.QuickImport() }

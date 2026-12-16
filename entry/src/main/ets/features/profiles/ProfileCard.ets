@@ -24,6 +24,7 @@ export struct ProfileCard {
   @Param first: boolean = false;
   @Param last: boolean = false;
   @Param ghost: boolean = false;
+  @Param promoted: boolean = false;
   @Param arrived: boolean = false;
   @Param arriveSerial: number = 0;
   @Event onOverview: () => void = (): void => {};
@@ -116,16 +117,16 @@ export struct ProfileCard {
 
   private playDemoteEntrance(): void {
     this.clearDemoteTimer();
-    // 先落到上方起点，下一帧弹性落入「其他配置」行位，避免同帧批处理吞掉过渡。
-    this.rowOffsetY = -16;
-    this.rowScale = 0.97;
-    this.rowOpacity = 0.48;
+    // 原「正在使用」配置从上方轻柔落入「其他配置」行位，形成与顶部卡片升入呼应的双向动效。
+    this.rowOffsetY = -36;
+    this.rowScale = 0.93;
+    this.rowOpacity = 0.18;
     this.demoteTimer = setTimeout((): void => {
       this.demoteTimer = -1;
       if (!this.mounted) {
         return;
       }
-      this.getUIContext().animateTo({ curve: curves.responsiveSpringMotion(0.44, 0.84) }, (): void => {
+      this.getUIContext().animateTo({ curve: curves.responsiveSpringMotion(0.46, 0.76) }, (): void => {
         this.rowOffsetY = 0;
         this.rowScale = 1;
         this.rowOpacity = 1;
@@ -144,12 +145,13 @@ export struct ProfileCard {
     this.clearLaunchTimer();
     this.launching = true;
     const ui = this.getUIContext();
-    ui.animateTo({ curve: curves.responsiveSpringMotion(0.28, 0.72) }, (): void => {
-      this.arrowOffsetY = -8;
-      this.arrowScale = 1.16;
-      this.buttonScale = 1.08;
-      this.rowOffsetY = -5;
-      this.rowScale = 0.985;
+    ui.animateTo({ curve: curves.responsiveSpringMotion(0.32, 0.66) }, (): void => {
+      this.arrowOffsetY = -14;
+      this.arrowScale = 1.24;
+      this.buttonScale = 1.16;
+      this.rowOffsetY = -18;
+      this.rowScale = 0.96;
+      this.rowOpacity = 0.35;
     });
     this.launchTimer = setTimeout((): void => {
       this.launchTimer = -1;
@@ -165,8 +167,8 @@ export struct ProfileCard {
         this.getUIContext().animateTo({ curve: curves.responsiveSpringMotion(0.36, 0.82) }, (): void => {
           this.resetMotionState();
         });
-      }, 260);
-    }, 95);
+      }, 280);
+    }, 135);
   }
 
   @Builder
@@ -350,7 +352,8 @@ export struct ProfileCard {
     } else {
       Column() {
         if (this.selected) {
-          ProfileSummaryCard({ store: this.store, item: this.item, motion: this.motion, currentTime: this.currentTime,
+          ProfileSummaryCard({ store: this.store, item: this.item, motion: this.motion, promoted: this.promoted,
+            currentTime: this.currentTime,
             onOverview: (): void => { if (!this.contextMenuOpen) { this.onOverview(); } },
             onUpdate: (): void => this.onUpdate(), onEdit: (): void => this.onEdit() })
         } else {

@@ -5,7 +5,7 @@ import { formatBytes, formatDate, formatUpdatedAgo } from '../../components/Form
 import { VergaGlyph } from '../../components/VergaGlyph';
 import { uiResourceText } from '../../components/ResourceText';
 import { ProfileSummary } from '../../shared/profiles/Summary';
-import { ProfileEmblem } from './ProfileEmblem';
+import { ProfileEmblem, resolveProfileEmblem } from './ProfileEmblem';
 import { describeError } from './ProfileErrors';
 import { ProfileItem, ProfileStore } from './Profiles';
 
@@ -96,6 +96,7 @@ export struct ProfileSummaryCard {
   @Param motion: boolean = false;
   @Param compact: boolean = false;
   @Param ghost: boolean = false;
+  @Param promoted: boolean = false;
   @Param currentTime: number = 0;
   @Local private ui: AppearanceState = appAppearance;
   @Event onOverview: () => void = (): void => {};
@@ -104,14 +105,19 @@ export struct ProfileSummaryCard {
   @Local private switchOffsetY: number = 0;
   @Local private switchScale: number = 1;
   @Local private switchOpacity: number = 1;
+  @Local private glowAlpha: number = 0;
   private mounted: boolean = false;
   private lastItemId: string = '';
   private switchTimer: number = -1;
+  private glowTimer: number = -1;
   private switchEpoch: number = 0;
 
   aboutToAppear(): void {
     this.mounted = true;
     this.lastItemId = this.item.id;
+    if (this.promoted && !this.compact && !this.ghost && this.motion) {
+      this.playGlowFlash();
+    }
   }
 
   aboutToDisappear(): void {
@@ -121,6 +127,40 @@ export struct ProfileSummaryCard {
       clearTimeout(this.switchTimer);
       this.switchTimer = -1;
     }
+    if (this.glowTimer >= 0) {
+      clearTimeout(this.glowTimer);
+      this.glowTimer = -1;
+    }
+  }
+
+  private playGlowFlash(): void {
+    if (this.glowTimer >= 0) {
+      clearTimeout(this.glowTimer);
+      this.glowTimer = -1;
+    }
+    const epoch = ++this.switchEpoch;
+    this.glowAlpha = 0.78;
+    this.glowTimer = setTimeout((): void => {
+      this.glowTimer = -1;
+      if (!this.mounted || epoch !== this.switchEpoch) {
+        return;
+      }
+      this.getUIContext().animateTo({ duration: 760, curve: Curve.EaseOut }, (): void => {
+        this.glowAlpha = 0;
+      });
+    }, 16);
+  }
+
+  private emblemInk(): ResourceColor {
+    return resolveProfileEmblem(
+      this.item.id,
+      this.item.isSubscription,
+      this.store.items,
+      this.ui.isDark,
+      this.ui.config.style === 'monochrome',
+      this.ui.palette.brand,
+      this.ui.palette.brandSoft
+    ).ink;
   }
 
   @Monitor('item', 'item.id')
@@ -139,19 +179,23 @@ export struct ProfileSummaryCard {
       this.switchTimer = -1;
     }
     const epoch = ++this.switchEpoch;
-    // 先落到下沉起点，下一帧弹性上浮回位，避免同帧批处理合并掉动画。
-    this.switchOffsetY = 22;
-    this.switchScale = 0.955;
-    this.switchOpacity = 0.62;
+    this.switchOffsetY = 36;
+    this.switchScale = 0.92;
+    this.switchOpacity = 0.4;
+    this.glowAlpha = 0.78;
     this.switchTimer = setTimeout((): void => {
       this.switchTimer = -1;
       if (!this.mounted || epoch !== this.switchEpoch) {
         return;
       }
-      this.getUIContext().animateTo({ curve: curves.responsiveSpringMotion(0.42, 0.80) }, (): void => {
+      const ui = this.getUIContext();
+      ui.animateTo({ curve: curves.responsiveSpringMotion(0.46, 0.74) }, (): void => {
         this.switchOffsetY = 0;
         this.switchScale = 1;
         this.switchOpacity = 1;
+      });
+      ui.animateTo({ duration: 760, curve: Curve.EaseOut }, (): void => {
+        this.glowAlpha = 0;
       });
     }, 16);
   }
@@ -179,7 +223,8 @@ export struct ProfileSummaryCard {
         active: !this.compact || this.store.selectedId() === this.item.id,
         edge: this.compact ? 42 : 44,
         radius: 14,
-        motion: this.motion && !this.compact && !this.ghost
+        motion: this.motion && !this.compact && !this.ghost,
+        celebrate: this.promoted && !this.compact && !this.ghost
       })
       ProfileCaption({ item: this.item, store: this.store }).layoutWeight(1)
       if (this.store.pending === this.item.id || (this.compact && this.item.updating)) {
@@ -298,6 +343,19 @@ export struct ProfileSummaryCard {
     .width('100%')
   }
 
+  @Builder
+  private SwitchGlow() {
+    if (this.glowAlpha > 0) {
+      Column()
+        .width('100%')
+        .height('100%')
+        .borderRadius(26)
+        .border({ width: 2, color: this.emblemInk() })
+        .opacity(this.glowAlpha)
+        .hitTestBehavior(HitTestMode.None)
+    }
+  }
+
   build() {
     if (!this.compact && !this.ghost) {
       Column() {
@@ -307,6 +365,7 @@ export struct ProfileSummaryCard {
       .borderRadius(26)
       .clip(true)
       .backgroundColor(this.ui.palette.cardBackground)
+      .overlay(this.SwitchGlow())
       .attributeModifier(this.ui.buttonLight('inline'))
       .clickEffect(this.motion && !this.item.updating && this.store.pending === '' ?
         { level: ClickEffectLevel.LIGHT, scale: 0.98 } : null)

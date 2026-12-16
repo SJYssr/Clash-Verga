@@ -62,8 +62,9 @@ const LOCAL_EMBLEMS: EmblemTone[] = [
   }
 ];
 
-const CHECK_FLASH_MS = 340;
-const RING_DURATION_MS = 520;
+const CHECK_FLASH_MS = 480;
+const RING_DURATION_MS = 640;
+const RING2_DURATION_MS = 780;
 
 function hashProfileId(id: string): number {
   let hash = 2166136261;
@@ -138,11 +139,15 @@ export struct ProfileEmblem {
   @Param edge: number = 44;
   @Param radius: number = 14;
   @Param motion: boolean = false;
+  @Param celebrate: boolean = false;
   @Local private tileScale: number = 1;
   @Local private tileAngle: number = 0;
   @Local private glyphScale: number = 1;
-  @Local private ringScale: number = 0.88;
+  @Local private glyphAngle: number = 0;
+  @Local private ringScale: number = 0.82;
   @Local private ringAlpha: number = 0;
+  @Local private ring2Scale: number = 0.82;
+  @Local private ring2Alpha: number = 0;
   @Local private showCheck: boolean = false;
   @Local private dotScale: number = 1;
   private mounted: boolean = false;
@@ -155,6 +160,9 @@ export struct ProfileEmblem {
   aboutToAppear(): void {
     this.mounted = true;
     this.seenId = this.item.id;
+    if (this.active && this.motion && this.celebrate) {
+      this.playSwitchMorph();
+    }
   }
 
   aboutToDisappear(): void {
@@ -195,28 +203,35 @@ export struct ProfileEmblem {
   private playSwitchMorph(): void {
     this.clearTimers();
     const epoch = ++this.switchEpoch;
-    // 先落到初始姿态，下一帧再启动弹簧与脉冲扩散环，避免 @Monitor 同帧批处理抵消动画。
+    // 先落到初始姿态，下一帧再启动双环扩散、弹性回弹与勾选确认变形，避免同帧批处理抵消动画。
     this.showCheck = true;
-    this.tileScale = 0.72;
-    this.tileAngle = -14;
-    this.glyphScale = 0.7;
-    this.ringScale = 0.86;
-    this.ringAlpha = 0.72;
-    this.dotScale = 0.2;
+    this.tileScale = 0.54;
+    this.tileAngle = -24;
+    this.glyphScale = 0.65;
+    this.glyphAngle = 0;
+    this.ringScale = 0.82;
+    this.ringAlpha = 0.9;
+    this.ring2Scale = 0.82;
+    this.ring2Alpha = 0.6;
+    this.dotScale = 0.1;
     this.stageTimer = setTimeout((): void => {
       this.stageTimer = -1;
       if (!this.mounted || epoch !== this.switchEpoch) {
         return;
       }
       const ctx = this.getUIContext();
-      ctx.animateTo({ curve: curves.responsiveSpringMotion(0.36, 0.72) }, (): void => {
+      ctx.animateTo({ curve: curves.responsiveSpringMotion(0.42, 0.64) }, (): void => {
         this.tileScale = 1;
         this.tileAngle = 0;
         this.glyphScale = 1;
       });
       ctx.animateTo({ duration: RING_DURATION_MS, curve: Curve.EaseOut }, (): void => {
-        this.ringScale = 1.6;
+        this.ringScale = 1.95;
         this.ringAlpha = 0;
+      });
+      ctx.animateTo({ duration: RING2_DURATION_MS, delay: 110, curve: Curve.EaseOut }, (): void => {
+        this.ring2Scale = 2.3;
+        this.ring2Alpha = 0;
       });
       this.checkTimer = setTimeout((): void => {
         this.checkTimer = -1;
@@ -224,14 +239,16 @@ export struct ProfileEmblem {
           return;
         }
         this.showCheck = false;
-        this.glyphScale = 0.72;
+        this.glyphScale = 0.62;
+        this.glyphAngle = 18;
         this.morphTimer = setTimeout((): void => {
           this.morphTimer = -1;
           if (!this.mounted || epoch !== this.switchEpoch) {
             return;
           }
-          this.getUIContext().animateTo({ curve: curves.responsiveSpringMotion(0.34, 0.74) }, (): void => {
+          this.getUIContext().animateTo({ curve: curves.responsiveSpringMotion(0.38, 0.68) }, (): void => {
             this.glyphScale = 1;
+            this.glyphAngle = 0;
             this.dotScale = 1;
           });
         }, 16);
@@ -264,15 +281,22 @@ export struct ProfileEmblem {
 
   build() {
     Stack() {
-      // 切换确认脉冲扩散环
+      // 切换确认双层脉冲扩散环
       if (this.active) {
         Column()
           .width(this.edge)
           .height(this.edge)
           .borderRadius(this.radius)
-          .border({ width: 1.8, color: this.spec().ink })
+          .border({ width: 2.2, color: this.spec().ink })
           .scale({ x: this.ringScale, y: this.ringScale })
           .opacity(this.ringAlpha)
+        Column()
+          .width(this.edge)
+          .height(this.edge)
+          .borderRadius(this.radius)
+          .border({ width: 1.5, color: this.spec().ink })
+          .scale({ x: this.ring2Scale, y: this.ring2Scale })
+          .opacity(this.ring2Alpha)
       }
 
       Stack() {
@@ -285,6 +309,7 @@ export struct ProfileEmblem {
           })
         }
         .scale({ x: this.glyphScale, y: this.glyphScale })
+        .rotate({ angle: this.glyphAngle })
       }
       .width(this.edge)
       .height(this.edge)
