@@ -12,7 +12,7 @@ case "${1:-}" in
     use_abi
     use_variant
     # 装当前版本、指定模式的签名包，文件名与 build-hap.sh 共用 hap_prefix；未签名的包装不上真机。
-    hap="$ROOT/$(hap_prefix "${2:-debug}")-signed.hap"
+    hap="$ROOT/$(hap_prefix "${2:-release}")-signed.hap"
     if [[ ! -f "$hap" ]]; then
       echo "没有 ${hap#"$ROOT"/}：先在 DevEco Studio 配置签名，再 make hap VARIANT=$VARIANT ABI=$ABI" >&2
       exit 1

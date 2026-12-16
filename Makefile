@@ -1,6 +1,6 @@
 # Clash Verga 的本地开发与 CI 共用这些构建目标。
 .DEFAULT_GOAL := help
-MODE ?= debug
+MODE ?= release
 ABI ?= arm64-v8a
 VARIANT ?= default
 export ABI VARIANT

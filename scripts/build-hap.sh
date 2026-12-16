@@ -6,7 +6,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 # shellcheck source=scripts/env.sh
 source "$ROOT/scripts/env.sh"
-MODE="${1:-debug}"
+MODE="${1:-release}"
 use_abi
 use_variant
 cd "$ROOT"
