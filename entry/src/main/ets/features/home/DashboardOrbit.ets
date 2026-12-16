@@ -7,7 +7,7 @@ export interface OrbitTrack {
 }
 
 // 同一轮内紫珠转两圈，粉珠转三圈。起点与两条轨道的交点错开，追上时仍然能看清两颗珠子。
-const CYCLE_MS = 19200;
+export const CYCLE_MS = 19200;
 export const ORBIT_CAMERA = 813;
 export const VIOLET_ORBIT: OrbitTrack = { radius: 114, tilt: 42, axis: -30, phase: -13, period: CYCLE_MS / 2 };
 export const ROSE_ORBIT: OrbitTrack = { radius: 103, tilt: -38, axis: 38, phase: 87, period: CYCLE_MS / 3 };

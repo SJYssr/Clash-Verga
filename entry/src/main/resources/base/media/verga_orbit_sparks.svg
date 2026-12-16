@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="252" height="252" viewBox="0 0 252 252">
+  <defs>
+    <radialGradient id="violet" gradientUnits="userSpaceOnUse" cx="47" cy="63" r="14">
+      <stop stop-color="#FFFFFF"/>
+      <stop offset=".16" stop-color="#CBABFF" stop-opacity=".88"/>
+      <stop offset=".44" stop-color="#9665FD" stop-opacity=".36"/>
+      <stop offset="1" stop-color="#8371FF" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="peach" gradientUnits="userSpaceOnUse" cx="157" cy="32" r="9">
+      <stop stop-color="#FFFAEF"/>
+      <stop offset=".32" stop-color="#FFBA82" stop-opacity=".68"/>
+      <stop offset="1" stop-color="#FF8AAE" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="ice" gradientUnits="userSpaceOnUse" cx="227" cy="108" r="12">
+      <stop stop-color="#FFFFFF"/>
+      <stop offset=".23" stop-color="#7CFAFF" stop-opacity=".88"/>
+      <stop offset=".48" stop-color="#57A5FE" stop-opacity=".46"/>
+      <stop offset="1" stop-color="#6D8BFF" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="rose" gradientUnits="userSpaceOnUse" cx="188" cy="207" r="15">
+      <stop stop-color="#FFFFFF"/>
+      <stop offset=".18" stop-color="#FFA6D0" stop-opacity=".92"/>
+      <stop offset=".44" stop-color="#FE64B1" stop-opacity=".39"/>
+      <stop offset="1" stop-color="#FF86BF" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="lilac" gradientUnits="userSpaceOnUse" cx="36" cy="167" r="10">
+      <stop stop-color="#FFFFFF"/>
+      <stop offset=".28" stop-color="#9B8BFA" stop-opacity=".78"/>
+      <stop offset="1" stop-color="#7193FF" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <circle cx="47" cy="63" r="14" fill="url(#violet)"/>
+  <path d="M44.5 51.7 Q47.1 61.1 55.9 61 Q47.9 63.4 49.6 74.3 Q46.3 64.2 38.1 65 Q46.4 62.1 44.5 51.7Z" fill="#FFFFFF"/>
+  <path d="M69.4 45.2 L61.7 35.8 Q61.3 33.6 63.4 34.7Z" fill="#9165F8"/>
+  <path d="M70 32 L70.7 35 73.3 35.5 70.7 36.2 70 39 69.5 36.2 66.9 35.5 69.5 35Z" fill="#FFFFFF"/>
+  <circle cx="55.5" cy="47" r="1.35" fill="#FF86C3"/>
+  <circle cx="73.8" cy="57.2" r="1.3" fill="#FFFFFF"/>
+  <circle cx="30.5" cy="69.5" r="1.1" fill="#8B65F6"/>
+  <circle cx="24" cy="74" r=".8" fill="#FFFFFF"/>
+  <circle cx="44.4" cy="89.5" r="1.6" fill="#58D6FB"/>
+
+  <circle cx="157" cy="32" r="9" fill="url(#peach)"/>
+  <path d="M159 24.5 Q157.5 31.3 163 33.7 Q157.3 32.4 155 39.5 Q156.1 32.2 151 30.5 Q156.4 31.7 159 24.5Z" fill="#FFFEF6"/>
+  <circle cx="146" cy="12.5" r="1" fill="#FF9FAA"/>
+  <circle cx="141" cy="21" r="1.6" fill="#FFFFFF"/>
+  <circle cx="131" cy="39" r="1.15" fill="#AE77FF"/>
+  <path d="M175.2 55 L180.8 45.2 Q180.6 43.6 179.2 44.4Z" fill="#F97DB0"/>
+  <circle cx="187" cy="40" r=".95" fill="#FFFFFF"/>
+
+  <circle cx="227" cy="108" r="12" fill="url(#ice)"/>
+  <path d="M228 100 Q227.6 106.9 238.4 109.3 Q227.4 108.8 226 116 Q226.2 108.6 216.8 106.7 Q226.5 107.2 228 100Z" fill="#FFFFFF"/>
+  <circle cx="215" cy="94" r="1.5" fill="#7B69FF"/>
+  <circle cx="222.5" cy="87" r=".9" fill="#FFFFFF"/>
+  <path d="M212 75 L222.3 67.9 Q224.2 67.1 223.3 69.7Z" fill="#71C5FF"/>
+  <circle cx="240.5" cy="121" r="1.3" fill="#BB7DFF"/>
+  <circle cx="211.5" cy="132.5" r="1.2" fill="#FFFFFF"/>
+  <circle cx="216" cy="138" r=".85" fill="#36CBE7"/>
+
+  <circle cx="188" cy="207" r="15" fill="url(#rose)"/>
+  <path d="M191.8 194.2 Q189.8 205.3 198 209.9 Q188 208.1 184.3 219.7 Q186.7 207.7 178.1 204.1 Q187.2 206 191.8 194.2Z" fill="#FFFDFC"/>
+  <path d="M200.5 188.3 L214.2 196.8 Q216.3 199.4 213.1 198.7Z" fill="#FC81BC"/>
+  <path d="M209 186 L208.4 189 205.1 189.5 208.3 190.1 209 193.4 209.7 190.2 212.6 189.5 209.7 188.9Z" fill="#FFFFFF"/>
+  <circle cx="216" cy="177" r="1.2" fill="#FFB265"/>
+  <circle cx="221.6" cy="181" r=".7" fill="#FFFFFF"/>
+  <circle cx="174" cy="199" r="1.2" fill="#FFDE8A"/>
+  <circle cx="175" cy="227" r="1.65" fill="#FFFFFF"/>
+  <circle cx="167.4" cy="223" r="1.15" fill="#AC62F5"/>
+  <path d="M150.6 214.5 L154.5 234.5 Q154 236.4 152.7 235Z" fill="#B496FF" fill-opacity=".86"/>
+  <circle cx="142.5" cy="222" r=".95" fill="#FFFFFF"/>
+
+  <circle cx="36" cy="167" r="10" fill="url(#lilac)"/>
+  <path d="M35 158.7 Q36.8 166.2 42.6 166.2 Q36.7 167.7 37 175.4 Q35.1 167.8 29.5 167.8 Q35.2 166.6 35 158.7Z" fill="#FFFFFF"/>
+  <path d="M61.5 188.2 L48 201.7 Q44.7 203.2 46.6 200.1Z" fill="#52CCF9"/>
+  <circle cx="52" cy="183.5" r="1.3" fill="#FFFFFF"/>
+  <circle cx="71" cy="218" r="1.5" fill="#9A77FF"/>
+  <circle cx="81" cy="213" r=".9" fill="#FFFFFF"/>
+  <circle cx="18.5" cy="166" r=".9" fill="#F49AC5"/>
+  <circle cx="14.4" cy="142" r="1.3" fill="#FFFFFF"/>
+  <circle cx="35.5" cy="145" r="1" fill="#8D89FC"/>
+</svg>

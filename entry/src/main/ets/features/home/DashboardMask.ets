@@ -1,6 +1,6 @@
 import { curves } from '@kit.ArkUI';
 import { MaskPower } from './DashboardHeroColors';
-import { OrbitClock, OrbitTrack, ORBIT_CAMERA, VIOLET_ORBIT, ROSE_ORBIT, orbitAngle } from './DashboardOrbit';
+import { CYCLE_MS, OrbitClock, OrbitTrack, ORBIT_CAMERA, VIOLET_ORBIT, ROSE_ORBIT, orbitAngle } from './DashboardOrbit';
 
 export const DASHBOARD_ORBIT_SIZE = 222;
 const ORBIT_FRAME_RATE: ExpectedFrameRateRange = { min: 0, max: 30, expected: 30 };
@@ -12,6 +12,39 @@ const SHAKE_FRAMES: number[][] = [[-7, 83], [6, 83], [-4, 83], [3, 83], [-1, 83]
 const SHAKE_DELAY = 150;
 // 失败描边闪红时长，略长于延迟加晃动总耗时，结束后回到常态描边。
 const FAILED_RIM_MS = 750;
+
+// 成功时只播放一次。星芒与连接态一起卸载，断开或切出首页时不留下等待回调。
+@ComponentV2
+struct ConnectionSparkle {
+  @Param edge: number = 252;
+  @Local private flashAlpha: number = 0;
+  @Local private spread: number = 0.62;
+  @Local private turn: number = -18;
+
+  private light(flashAlpha: number, spread: number, turn: number): void {
+    this.flashAlpha = flashAlpha;
+    this.spread = spread;
+    this.turn = turn;
+  }
+
+  build() {
+    Image($r('app.media.verga_orbit_sparks'))
+      .width(this.edge)
+      .height(this.edge)
+      .opacity(this.flashAlpha)
+      .scale({ x: this.spread, y: this.spread })
+      .rotate({ angle: this.turn })
+      .hitTestBehavior(HitTestMode.None)
+      .accessibilityLevel('no')
+      .onAppear((): void => {
+        this.getUIContext().keyframeAnimateTo({ iterations: 1 }, [
+          { duration: 270, curve: Curve.EaseOut, event: (): void => this.light(1, 0.94, -5) },
+          { duration: 220, curve: Curve.Linear, event: (): void => this.light(0.96, 1.04, 0) },
+          { duration: 570, curve: Curve.EaseOut, event: (): void => this.light(0, 1.15, 10) }
+        ]);
+      })
+  }
+}
 
 @ComponentV2
 export struct DashboardMask {
@@ -26,6 +59,7 @@ export struct DashboardMask {
   @Local private rimAlert: boolean = false;
   @Local private mounted: boolean = false;
   @Local private pressed: boolean = false;
+  @Local private sparkle: boolean = false;
   @Local private elapsed: number = 0;
   @Local private glide: number = 0;
   private readonly clock: OrbitClock = new OrbitClock();
@@ -53,6 +87,11 @@ export struct DashboardMask {
       this.clearRimTimer();
       this.rimAlert = false;
     }
+  }
+
+  @Monitor('power')
+  onConnectionChange(): void {
+    this.sparkle = this.power === 'on' && this.mounted && this.motionEnabled;
   }
 
   @Monitor('failedTrigger')
@@ -97,9 +136,9 @@ export struct DashboardMask {
     this.elapsed = this.clock.sync(this.spinning, Date.now());
   }
 
-  private revolution(track: OrbitTrack): AnimateParam {
+  private revolution(period: number): AnimateParam {
     return this.spinning ?
-      { duration: track.period, curve: Curve.Linear, iterations: -1, expectedFrameRateRange: ORBIT_FRAME_RATE } :
+      { duration: period, curve: Curve.Linear, iterations: -1, expectedFrameRateRange: ORBIT_FRAME_RATE } :
       { duration: 0 };
   }
 
@@ -115,6 +154,7 @@ export struct DashboardMask {
   @Monitor('motionEnabled', 'interactive')
   resetTouch(): void {
     if (!this.motionEnabled || !this.interactive) { this.pressed = false; }
+    if (!this.motionEnabled) { this.sparkle = false; }
   }
 
   private pressMotion(): AnimateParam {
@@ -157,11 +197,11 @@ export struct DashboardMask {
                 .height(beadSize * this.unit / Math.cos(track.tilt * Math.PI / 180))
             }
             .rotate({ angle: -this.angle(track) })
-            .animation(this.revolution(track))
+            .animation(this.revolution(track.period))
             .translate({ x: track.radius * this.unit })
           }
           .rotate({ angle: this.angle(track) })
-          .animation(this.revolution(track))
+          .animation(this.revolution(track.period))
           .width(this.maskWidth)
           .height(this.maskWidth)
         }
@@ -183,11 +223,55 @@ export struct DashboardMask {
     .accessibilityLevel('no-hide-descendants')
   }
 
+  @Computed
+  get lightAngle(): number {
+    return (this.elapsed / CYCLE_MS + (this.spinning ? 1 : 0)) * 360;
+  }
+
+  private rippleMotion(duration: number): AnimateParam {
+    return this.spinning ? { duration: duration, curve: Curve.EaseInOut, iterations: -1,
+      playMode: PlayMode.Alternate, expectedFrameRateRange: ORBIT_FRAME_RATE } : { duration: 0 };
+  }
+
+  @Builder
+  Aurora() {
+    // 冷暖光带一起绕行，各自往复偏转。颜色错开的速度比光珠慢，交叠的位置随时间变化。
+    Stack() {
+      Stack() {
+        Image($r('app.media.verga_orbit_tide'))
+          .rotate({ angle: this.spinning ? 15 : -12 })
+          .scale(this.spinning ? { x: 1.04, y: 0.96 } : { x: 0.97, y: 1.03 })
+          .animation(this.rippleMotion(3250))
+          .width(240 * this.unit)
+          .height(240 * this.unit)
+        Image($r('app.media.verga_orbit_bloom'))
+          .rotate({ angle: this.spinning ? -14 : 9 })
+          .scale(this.spinning ? { x: 0.96, y: 1.04 } : { x: 1.03, y: 0.96 })
+          .animation(this.rippleMotion(2450))
+          .width(240 * this.unit)
+          .height(240 * this.unit)
+      }
+      .rotate({ angle: this.lightAngle })
+      .animation(this.revolution(CYCLE_MS))
+    }
+    .opacity(this.powered ? 1 : this.pressed ? 0.55 : 0.18)
+    .rotate({ angle: this.powered ? 0 : -48 })
+    .scale(this.powered ? { x: 1, y: 1 } : this.pressed ? { x: 0.98, y: 0.98 } : { x: 0.83, y: 0.83 })
+    .animation({ duration: this.motionEnabled ? (this.pressed ? 100 : this.powered ? 820 : 560) : 0, curve: REVEAL_CURVE })
+    .hitTestBehavior(HitTestMode.None)
+    .accessibilityLevel('no-hide-descendants')
+  }
+
   @Builder
   Medallion() {
     Stack() {
       // 底色始终不透明，整块遮光层沿斜向平移。连接中与已连接只换底色，快速反向时沿原进度收回。
       this.Layer($r('app.media.verga_orbit_on_core'), 194, 0, 10)
+      Image($r('app.media.verga_orbit_prism'))
+        .rotate({ angle: -this.lightAngle })
+        .animation(this.revolution(CYCLE_MS))
+        .width(150 * this.unit)
+        .height(150 * this.unit)
       Image($r('app.media.verga_orbit_busy_core'))
         .width(194 * this.unit)
         .height(194 * this.unit)
@@ -228,7 +312,11 @@ export struct DashboardMask {
         .scale(this.powered ? { x: 1.04, y: 1.04 } : { x: 0.78, y: 0.78 })
         .animation({ duration: this.motionEnabled ? 610 : 0, curve: REVEAL_CURVE })
         .hitTestBehavior(HitTestMode.None)
+      this.Aurora()
       this.Medallion()
+      if (this.sparkle) {
+        ConnectionSparkle({ edge: 252 * this.unit })
+      }
       this.Orbit(ROSE_ORBIT, $r('app.media.verga_orbit_rose'), $r('app.media.verga_orbit_rose_tail'), 28)
       this.Orbit(VIOLET_ORBIT, $r('app.media.verga_orbit_violet'), $r('app.media.verga_orbit_violet_tail'), 38)
       if (this.rimAlert) {

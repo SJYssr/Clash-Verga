@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="150" height="150" viewBox="0 0 150 150" fill="none">
+  <defs>
+    <radialGradient id="lilac" gradientUnits="userSpaceOnUse" cx="25" cy="77" r="99">
+      <stop stop-color="#5E3CFF" stop-opacity=".94"/>
+      <stop offset=".58" stop-color="#7E39F9" stop-opacity=".64"/>
+      <stop offset="1" stop-color="#8C49FF" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="berry" gradientUnits="userSpaceOnUse" cx="104" cy="18" r="96">
+      <stop stop-color="#FFA785"/>
+      <stop offset=".34" stop-color="#FF4B9D" stop-opacity=".94"/>
+      <stop offset=".7" stop-color="#D243EF" stop-opacity=".68"/>
+      <stop offset="1" stop-color="#C637EB" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="sky" gradientUnits="userSpaceOnUse" cx="63" cy="148" r="81">
+      <stop stop-color="#73FFFF"/>
+      <stop offset=".46" stop-color="#2CAEFF" stop-opacity=".94"/>
+      <stop offset=".75" stop-color="#5156FC" stop-opacity=".68"/>
+      <stop offset="1" stop-color="#6842F8" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glass">
+      <stop offset=".71" stop-color="#8033F9" stop-opacity="0"/>
+      <stop offset=".9" stop-color="#8233E8" stop-opacity=".14"/>
+      <stop offset=".97" stop-color="#F8DAFF" stop-opacity=".28"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity=".85"/>
+    </radialGradient>
+    <linearGradient id="fold" x1="97" y1="121" x2="150" y2="37" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#8D6FFF" stop-opacity="0"/>
+      <stop offset=".62" stop-color="#E7B4FF" stop-opacity=".5"/>
+      <stop offset="1" stop-color="#FFEDFF" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <circle cx="75" cy="75" r="75" fill="url(#lilac)"/>
+  <circle cx="75" cy="75" r="75" fill="url(#berry)"/>
+  <circle cx="75" cy="75" r="75" fill="url(#sky)"/>
+  <path d="M83 148C138 132 107 69 143 46C160 93 135 141 83 148Z" fill="url(#fold)"/>
+  <circle cx="75" cy="75" r="75" fill="url(#glass)"/>
+  <path d="M7 71Q12 28 55 10C22 20 9 42 7 71Z" fill="white" fill-opacity=".53"/>
+  <path d="M101 141Q128 128 139 101Q129 132 101 141Z" fill="white" fill-opacity=".6"/>
+</svg>

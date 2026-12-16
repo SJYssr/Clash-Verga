@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 240 240" fill="none">
+  <defs>
+    <linearGradient id="tide" x1="32" y1="38" x2="175" y2="210" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#C1AEFF" stop-opacity="0"/>
+      <stop offset=".18" stop-color="#8359FF" stop-opacity=".48"/>
+      <stop offset=".34" stop-color="#5645FF" stop-opacity=".86"/>
+      <stop offset=".52" stop-color="#248AFF" stop-opacity=".72"/>
+      <stop offset=".68" stop-color="#13DEF8" stop-opacity=".82"/>
+      <stop offset=".82" stop-color="#7AC8FF" stop-opacity=".37"/>
+      <stop offset="1" stop-color="#7576FF" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="caustic" x1="21" y1="138" x2="192" y2="183" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#BCBBFF" stop-opacity=".2"/>
+      <stop offset=".21" stop-color="#CDFBFF" stop-opacity=".94"/>
+      <stop offset=".51" stop-color="#6FEFFF" stop-opacity=".25"/>
+      <stop offset=".73" stop-color="#FBFFFF" stop-opacity=".92"/>
+      <stop offset="1" stop-color="#A2B9FF" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="ocean">
+      <stop stop-color="#3382FF" stop-opacity=".94"/>
+      <stop offset=".57" stop-color="#399BFF" stop-opacity=".34"/>
+      <stop offset="1" stop-color="#3882FF" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="ice">
+      <stop stop-color="#50FAFF" stop-opacity=".84"/>
+      <stop offset=".57" stop-color="#4EEFFF" stop-opacity=".31"/>
+      <stop offset="1" stop-color="#62D7FB" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <circle cx="64" cy="134" r="64" fill="url(#ocean)"/>
+  <circle cx="132" cy="178" r="61" fill="url(#ice)"/>
+  <path d="M105 41C69 34 60 46 40 84C20 122 8 136 45 168C65 186 99 185 119 200C151 224 167 210 184 160L167 140L95 119Z" fill="url(#tide)" fill-opacity=".42"/>
+  <path d="M111 42C52 21 36 66 36 110C36 149 22 163 67 183C98 197 118 163 174 195L199 122L114 121Z" fill="url(#tide)" fill-opacity=".74"/>
+  <path d="M62 63C18 103 12 130 47 165C64 182 81 175 103 184C132 195 161 233 189 150L131 165L73 109Q40 90 62 63Z" fill="url(#caustic)" fill-opacity=".62"/>
+  <path d="M27 114C32 170 58 151 91 180C120 206 156 224 196 153L151 137L61 103Q25 72 27 114Z" fill="url(#tide)" fill-opacity=".87"/>
+  <path d="M28 136C38 173 70 151 105 186C136 216 174 205 192 159C180 200 144 226 103 188C65 152 39 177 28 136Z" fill="url(#caustic)"/>
+  <path d="M36 127C42 108 25 36 93 40C29 31 40 104 36 127Z" fill="white" fill-opacity=".67"/>
+  <path d="M72 170C113 196 141 179 163 189C127 186 102 203 72 170Z" fill="white" fill-opacity=".75"/>
+  <circle cx="22" cy="104" r="1.3" fill="#8C8BFF"/>
+  <circle cx="54" cy="183" r="1.7" fill="#FCFFFF"/>
+  <circle cx="69" cy="198" r="1.1" fill="#6BBCFF"/>
+  <circle cx="134" cy="215" r="1.5" fill="white"/>
+  <path d="M39 151Q40 159 47 159Q40 160 39 167Q38 160 31 159Q38 158 39 151Z" fill="#F6FFFF"/>
+</svg>
