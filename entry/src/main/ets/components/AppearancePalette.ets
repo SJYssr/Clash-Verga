@@ -244,8 +244,8 @@ export function appearancePalette(seed: number, dark: boolean, pureBlack: boolea
     onBrand: appearanceInk(brand),
     brandSoft: verga ? (dark ? 0xFF3B3158 : 0xFFEEE9FF) : withAlpha(brand, softAlpha),
     brandPulse: withAlpha(brand, 0.35),
-    // 深浅模式共用不透明的 Verga 紫，交互时的光感强度由系统材质调节。
-    tabLight: DEFAULT_APPEARANCE_SEED,
+    // 深色背景下减弱紫色光效，保留系统对沉浸材质等级的调节。
+    tabLight: dark ? withAlpha(DEFAULT_APPEARANCE_SEED, 0.2) : DEFAULT_APPEARANCE_SEED,
     pageBackground: black ? BLACK : verga ? (dark ? 0xFF121320 : 0xFFF5F6FB) : oklab(pageLightness, a, b),
     cardBackground: card,
     tileBackground: oklab((dark ? 0.333 : 0.941) - shift, a, b),

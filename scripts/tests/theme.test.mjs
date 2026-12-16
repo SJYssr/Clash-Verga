@@ -204,7 +204,7 @@ function blend(bg, fg) {
 const styles = ['vivid', 'tinted', 'soft', 'monochrome'];
 const seeds = ['#7150E4', '#000000', '#FFFFFF', '#FFFF00', '#0000FF', '#00FF00', '#FF0033', '#CB30E0', '#007AFF'];
 
-test('悬浮导航固定沉浸材质和不透明的 Verga 紫，光感等级随系统调节', () => {
+test('悬浮导航的紫色光效在浅色和深色模式下分别为 100% 和 20% 不透明度，沉浸材质等级随系统调节', () => {
   const hdsMaterial = {
     MaterialType: { NONE: 0, ADAPTIVE: 100, IMMERSIVE: 101 },
     MaterialLevel: { EXQUISITE: 0, ADAPTIVE: 10 }
@@ -212,10 +212,10 @@ test('悬浮导航固定沉浸材质和不透明的 Verga 紫，光感等级随�
   const { TAB_BAR_MATERIAL } = loadComponent('Theme', { '@kit.UIDesignKit': { hdsMaterial } });
   assert.equal(TAB_BAR_MATERIAL.materialType, hdsMaterial.MaterialType.IMMERSIVE);
   assert.equal(TAB_BAR_MATERIAL.materialLevel, hdsMaterial.MaterialLevel.ADAPTIVE);
-  for (const [dark, black] of [[false, false], [true, false], [true, true]]) {
-    const light = appearancePalette(palette.DEFAULT_APPEARANCE_SEED, dark, black, 'vivid').tabLight;
-    assert.equal(light, 0xFF7150E4);
-  }
+  const seed = palette.DEFAULT_APPEARANCE_SEED;
+  assert.equal(appearancePalette(seed, false, false, 'vivid').tabLight, 0xFF7150E4);
+  assert.equal(appearancePalette(seed, true, false, 'vivid').tabLight, 0x337150E4);
+  assert.equal(appearancePalette(seed, true, true, 'vivid').tabLight, 0x337150E4);
 });
 
 test('Verga provides complementary action, tab and rail colors in both schemes', () => {
