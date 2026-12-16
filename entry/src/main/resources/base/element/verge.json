@@ -1,0 +1,196 @@
+{
+  "string": [
+    {
+      "name": "verge_edition",
+      "value": "Community build"
+    },
+    {
+      "name": "verge_desktop",
+      "value": "Desktop design"
+    },
+    {
+      "name": "verge_engine",
+      "value": "Core"
+    },
+    {
+      "name": "verge_first_detail",
+      "value": "Add a profile to select a proxy"
+    },
+    {
+      "name": "verge_start",
+      "value": "Connect"
+    },
+    {
+      "name": "verge_connected_for",
+      "value": "Connected %s"
+    },
+    {
+      "name": "verge_current_subscription",
+      "value": "Active profile"
+    },
+    {
+      "name": "verge_selected_node",
+      "value": "Selected proxy"
+    },
+    {
+      "name": "verge_unknown_node",
+      "value": "Choose a proxy"
+    },
+    {
+      "name": "verge_file",
+      "value": "Import file"
+    },
+    {
+      "name": "verge_scan",
+      "value": "Scan QR code"
+    },
+    {
+      "name": "verge_file_detail",
+      "value": "Local YAML profile"
+    },
+    {
+      "name": "verge_scan_detail",
+      "value": "Subscription or proxy"
+    },
+    {
+      "name": "verge_other_import",
+      "value": "Import options"
+    },
+    {
+      "name": "verge_routes",
+      "value": "Profile and proxy"
+    },
+    {
+      "name": "verge_actions",
+      "value": "Shortcuts"
+    },
+    {
+      "name": "verge_connections",
+      "value": "Sessions"
+    },
+    {
+      "name": "verge_rules",
+      "value": "Rules"
+    },
+    {
+      "name": "verge_logs",
+      "value": "Logs"
+    },
+    {
+      "name": "verge_test",
+      "value": "Test"
+    },
+    {
+      "name": "verge_traffic",
+      "value": "Live traffic"
+    },
+    {
+      "name": "verge_offline",
+      "value": "Offline"
+    },
+    {
+      "name": "verge_node_count",
+      "value": "%d proxies"
+    },
+    {
+      "name": "verge_no_selection",
+      "value": "Select"
+    },
+    {
+      "name": "verge_net_direct",
+      "value": "No proxy in direct mode"
+    },
+    {
+      "name": "verge_used",
+      "value": "Total %s"
+    },
+    {
+      "name": "verge_no_traffic",
+      "value": "No traffic yet"
+    },
+    {
+      "name": "verge_local",
+      "value": "Local profile"
+    },
+    {
+      "name": "verge_active",
+      "value": "Profiles"
+    },
+    {
+      "name": "verge_choose",
+      "value": "Proxies"
+    },
+    {
+      "name": "verge_untested",
+      "value": "Test"
+    },
+    {
+      "name": "verge_qr_link",
+      "value": "Subscription URL"
+    },
+    {
+      "name": "verge_locked",
+      "value": "Reading profile"
+    },
+    {
+      "name": "verge_empty_proxy",
+      "value": "No proxy nodes"
+    },
+    {
+      "name": "verge_empty_proxy_info",
+      "value": "Import a subscription to choose and test nodes."
+    },
+    {
+      "name": "verge_empty_profiles",
+      "value": "Add a subscription"
+    },
+    {
+      "name": "verge_empty_profiles_info",
+      "value": "Use a link, a local file or a QR code."
+    },
+    {
+      "name": "verge_profile_unavailable",
+      "value": "Check your profile"
+    },
+    {
+      "name": "verge_contact",
+      "value": "Network diagnostics"
+    },
+    {
+      "name": "verge_auto_group",
+      "value": "Automatic"
+    },
+    {
+      "name": "verge_chart",
+      "value": "Last 30 s"
+    },
+    {
+      "name": "verge_response_write",
+      "value": "Could not receive the full response. Check the file size or try importing a local YAML file."
+    },
+    {
+      "name": "verge_detect_ip",
+      "value": "Tap to check IP"
+    },
+    {
+      "name": "verge_native_symbol",
+      "value": "HarmonyOS Symbols"
+    },
+    {
+      "name": "verge_exit_transport",
+      "value": "Lookup unavailable"
+    },
+    {
+      "name": "verge_exit_controller",
+      "value": "Core unavailable"
+    },
+    {
+      "name": "verge_exit_response",
+      "value": "Invalid IP response"
+    },
+    {
+      "name": "verge_exit_retry",
+      "value": "Tap to try again"
+    }
+  ]
+}

@@ -1,0 +1,60 @@
+# hvigor / ohpm
+/oh_modules
+**/oh_modules
+/.hvigor
+**/build
+/local.properties
+/.idea
+.cxx
+**/.test
+/.appanalyzer
+/.preview
+**/.preview
+/.clangd
+/.clang-format
+/.clang-tidy
+
+# Built by scripts/core/build.sh
+/entry/libs/
+
+# Signing material stays local
+*.p12
+*.cer
+*.p7b
+*.csr
+
+# Patched Go toolchain (scripts/core/build.sh)
+/.toolchain/
+
+# Geo 数据（scripts/geodata/fetch.sh 下载）
+/entry/src/main/resources/rawfile/geo/
+
+# 系统与编辑器
+.DS_Store
+/.vscode/
+
+# 发版产物（make release）
+/dist/
+
+# 代码编辑器的构建依赖与生成资源
+/scripts/script-editor/node_modules/
+/entry/src/main/resources/rawfile/script-editor/editor.js
+/entry/src/main/resources/rawfile/script-editor/third-party.txt
+
+# 官网与文档站点构建产物及同步生成的文档（由 website/scripts/sync-docs.mjs 生成）
+/website/node_modules/
+/website/dist/
+/website/.astro/
+/website/src/generated/
+/website/src/assets/
+/website/public/favicon.png
+/website/public/assets/
+/website/src/content/docs/developer/architecture.md
+/website/src/content/docs/developer/platform-pitfalls.md
+/website/src/content/docs/developer/ci-and-release.md
+/website/src/content/docs/developer/fork-setup.md
+/website/src/content/docs/developer/contributing.md
+/website/src/content/docs/developer/security.md
+/website/src/content/docs/developer/glossary.md
+/website/src/content/docs/developer/changelog.md
+/website/src/content/docs/developer/adr/

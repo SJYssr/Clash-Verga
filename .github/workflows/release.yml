@@ -1,0 +1,299 @@
+name: Release
+
+# 默认手动发版与 Draft Release 流程（ADR-0006、ADR-0052）：
+#   1. 平时合并普通 PR 到 main 不会触发本 workflow，避免每次合码都刷机器人 PR 与额外 CI。
+#   2. 准备发版时手动 Run workflow（action=prepare），创建/更新发版 PR 并触发其 CI；
+#      可在发版 PR 中可选补充 docs/releases/v<版本>.md 纯文本商店文案。
+#   3. 合并发版 PR 会改动 .release-please-manifest.json，自动触发干净构建（复用经 SHA-256 校验的
+#      NDK/CLT 工具链缓存，不复用编译产物缓存），上传未签名 HAP、SHA256SUMS、来源证明并生成
+#      Draft Release，预览确认后在页面点击「Publish release」正式公开。
+#   4. 点击「Publish release」公开 v* 版本后，触发 Telegram 群组/频道通知（未配凭证自动跳过）。
+#   5. 补传已有 tag：Use workflow from 选该 tag，Run workflow（action=publish，填 tag）。
+#   6. 演练构建：任意分支 Run workflow（action=dry-run，填 tag），只构建不上传。
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".release-please-manifest.json"
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      action:
+        description: prepare=创建/更新发版 PR，publish=补传已有 tag，dry-run=仅演练构建
+        type: choice
+        default: prepare
+        options:
+          - prepare
+          - publish
+          - dry-run
+      tag:
+        description: 仅 publish / dry-run 需要填写，如 v0.7.0
+        required: false
+        type: string
+        default: ""
+      version:
+        description: 仅 prepare 可选填写，手动指定版本号（如 0.7.1）；留空按提交自动推导
+        required: false
+        type: string
+        default: ""
+
+permissions: {}
+
+concurrency:
+  group: release-${{ github.event_name == 'release' && format('notify-{0}', github.event.release.tag_name) || (github.event_name == 'workflow_dispatch' && inputs.action != 'prepare' && inputs.tag || 'main') }}
+  cancel-in-progress: false
+
+jobs:
+  release-please:
+    name: 维护发版 PR / 创建草稿
+    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.action == 'prepare')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
+      pr_branch: ${{ steps.release.outputs.pr && fromJSON(steps.release.outputs.pr).headBranchName }}
+    steps:
+      # draft: true 时草稿发布不会创建 git tag，未公开前跑 prepare 会让 release-please 找不到当前版本锚点而回扫历史提交。
+      # 只认 tag 是否存在：公开后又撤回成草稿的版本 tag 受保护仍在，可以接着发下一版。
+      - name: 校验上一版已有 tag 与目标版本号
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          TARGET_VERSION: ${{ inputs.version }}
+        run: |
+          version="$(gh api -X GET -H "Accept: application/vnd.github.raw+json" "repos/${REPO}/contents/.release-please-manifest.json" -f "ref=${DEFAULT_BRANCH}" | jq -r '."." // empty')"
+          if [[ -z "$version" ]]; then
+            echo "::error::无法从 ${DEFAULT_BRANCH} 分支的 .release-please-manifest.json 读取当前版本号"
+            exit 1
+          fi
+          tag="v${version}"
+          if ! gh api "repos/${REPO}/git/ref/tags/${tag}" >/dev/null 2>&1; then
+            echo "::error::上一版 ${tag} 还没有 tag（Draft Release 尚未公开）；请先在 Releases 页面点击 Publish release 公开 ${tag} 并生成 tag，再运行 prepare"
+            exit 1
+          fi
+          if [[ -n "$TARGET_VERSION" ]]; then
+            target="${TARGET_VERSION#v}"
+            if [[ ! "$target" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+              echo "::error::目标版本号 ${TARGET_VERSION} 不合法，请填写 SemVer（如 0.7.1 或 0.7.1-rc.1）"
+              exit 1
+            fi
+            if [[ "$target" == "$version" ]]; then
+              echo "::error::目标版本号 ${target} 与当前已发布版本 ${version} 相同"
+              exit 1
+            fi
+            if gh api "repos/${REPO}/git/ref/tags/v${target}" >/dev/null 2>&1 || gh api "repos/${REPO}/releases/tags/v${target}" >/dev/null 2>&1; then
+              echo "::error::目标版本 v${target} 已存在，请换一个未发布的版本号"
+              exit 1
+            fi
+          fi
+      # 合并发版 PR（push）只建草稿不提前开下个 PR；手动 prepare 只维护发版 PR 不建发布。
+      - id: release
+        uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
+        with:
+          token: ${{ github.token }}
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+          skip-github-pull-request: ${{ github.event_name == 'push' }}
+          skip-github-release: ${{ github.event_name == 'workflow_dispatch' }}
+      - name: 校验指定版本号时已生成发版 PR
+        if: github.event_name == 'workflow_dispatch' && inputs.action == 'prepare' && inputs.version != '' && steps.release.outputs.pr == ''
+        run: |
+          echo "::error::当前没有可发版的提交（feat/fix/perf），未能创建发版 PR，因此无法应用指定版本号"
+          exit 1
+      - name: 检出发版 PR 分支以应用指定版本号
+        if: github.event_name == 'workflow_dispatch' && inputs.action == 'prepare' && inputs.version != '' && steps.release.outputs.pr != ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ fromJSON(steps.release.outputs.pr || '{}').headBranchName }}
+          # 需推送修改后的版本号到发版 PR 分支；该 job 不上传任何 artifact。
+          persist-credentials: true # zizmor: ignore[artipacked]
+      - name: 覆盖发版 PR 版本号
+        if: github.event_name == 'workflow_dispatch' && inputs.action == 'prepare' && inputs.version != '' && steps.release.outputs.pr != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET_VERSION: ${{ inputs.version }}
+          PR_NUMBER: ${{ fromJSON(steps.release.outputs.pr || '{}').number }}
+          PR_BRANCH: ${{ fromJSON(steps.release.outputs.pr || '{}').headBranchName }}
+        run: |
+          pr_json="$(gh pr view "$PR_NUMBER" --json title,body)"
+          pr_title="$(jq -r '.title' <<<"$pr_json")"
+          jq -r '.body' <<<"$pr_json" > /tmp/release-pr-body-in.md
+          python3 scripts/ci/override-release-version.py \
+            --version "$TARGET_VERSION" \
+            --pr-title "$pr_title" \
+            --pr-body-in /tmp/release-pr-body-in.md \
+            --pr-body-out /tmp/release-pr-body-out.md \
+            --meta-out /tmp/release-pr-meta.json
+          changed="$(jq -r '.changed' /tmp/release-pr-meta.json)"
+          if [[ "$changed" == "true" ]]; then
+            new_version="$(jq -r '.newVersion' /tmp/release-pr-meta.json)"
+            new_title="$(jq -r '.prTitle' /tmp/release-pr-meta.json)"
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add .release-please-manifest.json AppScope/app.json5 CHANGELOG.md
+            git commit -q -m "chore(main): release ${new_version}"
+            git push origin "HEAD:${PR_BRANCH}"
+            gh pr edit "$PR_NUMBER" --title "$new_title" --body-file /tmp/release-pr-body-out.md
+          fi
+
+  # GITHUB_TOKEN 创建的发版 PR 不会自动跑 pull_request，经 workflow_dispatch 触发 CI。
+  release-pr-ci:
+    name: 触发发版 PR 检查
+    needs: release-please
+    if: needs.release-please.outputs.pr_branch != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          BRANCH: ${{ needs.release-please.outputs.pr_branch }}
+        run: scripts/ci/dispatch-bot-ci.sh "$REPO" "$BRANCH"
+
+  # 补传已公开 tag 时必须在 tag 本身上运行；补传尚未公开的 Draft Release 允许在 main 上且与 manifest 一致时运行。
+  check:
+    name: 检查触发参数
+    if: github.event_name == 'workflow_dispatch' && inputs.action != 'prepare'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          ACTION: ${{ inputs.action }}
+          REF: ${{ github.ref }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          if [[ -z "$TAG" ]]; then
+            echo "::error::action=${ACTION} 时必须填写 tag（例如 v0.7.0）"
+            exit 1
+          fi
+          if [[ "$ACTION" == "publish" && "$REF" != "refs/tags/$TAG" ]]; then
+            manifest_ver="$(gh api -X GET -H "Accept: application/vnd.github.raw+json" "repos/${REPO}/contents/.release-please-manifest.json" -f "ref=main" | jq -r '."." // empty')"
+            tag_exists=false
+            if gh api "repos/${REPO}/git/ref/tags/${TAG}" >/dev/null 2>&1; then
+              tag_exists=true
+            fi
+            if [[ "$REF" != "refs/heads/main" || "v${manifest_ver}" != "$TAG" || "$tag_exists" == "true" ]]; then
+              echo "::error::补传 ${TAG} 时，「Use workflow from」要选 ${TAG} 本身（现在是 ${REF}）"
+              exit 1
+            fi
+          fi
+
+  # 构建任务全程只读；同机执行 core + hap 免 73 MB 倒手；复用经 SHA-256 校验的 NDK/CLT 缓存，但编译产物 100% 干净重编。
+  build:
+    name: 干净构建发布包
+    needs: [release-please, check]
+    if: >-
+      ${{ !cancelled() && (
+        (needs.release-please.result == 'success' && needs.release-please.outputs.release_created == 'true') ||
+        (github.event_name == 'workflow_dispatch' && inputs.action != 'prepare' && needs.check.result == 'success')
+      ) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      issues: read
+    steps:
+      # Draft Release 尚未在仓库创建 refs/tags/vX.Y.Z，直接检出触发提交 github.sha（即发版合并提交或选中的 tag）。
+      # fetch-depth: 0 保留完整提交历史，供刷新贡献者与首次参与日期。
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: 刷新贡献者与开源组件数据
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: node scripts/tools/gen-about-data.mjs --strict
+      - uses: ./.github/actions/build-core
+        with:
+          fresh-tools: "false"
+          fresh-build: "true"
+          lint: "true"
+          upload-artifact: "false"
+      - uses: ./.github/actions/build-hap
+        with:
+          repo: ${{ vars.HARMONYOS_TOOLS_REPO }}
+          tag: ${{ vars.HARMONYOS_TOOLS_TAG }}
+          token: ${{ secrets.HARMONYOS_TOOLS_TOKEN }}
+          mode: release
+          download-artifact: "false"
+          fresh-tools: "false"
+          fresh-build: "true"
+          retention-days: "30"
+
+  publish:
+    name: 上传到 Release
+    needs: [release-please, build]
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # 只有发布任务拥有写权限。
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    env:
+      TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.action != 'prepare' && inputs.tag || needs.release-please.outputs.tag_name }}
+      DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.action == 'dry-run' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: hap-release
+          path: dist
+      - run: scripts/ci/publish-release.sh prepare "$TAG"
+      - if: env.DRY_RUN != 'true'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/release/*.hap
+      - if: env.DRY_RUN != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/ci/publish-release.sh upload "$TAG"
+
+  # 维护者在 Release 页面点击 Publish release 公开 v* 版本后，推送更新摘要到 Telegram 群组/频道。
+  notify-telegram:
+    name: Telegram 发布通知
+    if: >-
+      ${{ github.event_name == 'release' &&
+        !github.event.release.draft &&
+        startsWith(github.event.release.tag_name, 'v') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: 发送 Telegram 通知
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID || vars.TELEGRAM_CHAT_ID }}
+          TELEGRAM_TOPIC_ID: ${{ secrets.TELEGRAM_TOPIC_ID || vars.TELEGRAM_TOPIC_ID }}
+          TELEGRAM_NOTIFY_PRERELEASE: ${{ vars.TELEGRAM_NOTIFY_PRERELEASE }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          RELEASE_URL: ${{ github.event.release.html_url }}
+          RELEASE_BODY: ${{ github.event.release.body }}
+          RELEASE_PRERELEASE: ${{ github.event.release.prerelease }}
+        run: python3 scripts/ci/notify-telegram.py

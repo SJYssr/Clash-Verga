@@ -1,0 +1,18 @@
+{
+  "name": "entry",
+  "version": "0.1.0",
+  "description": "Clash verga · ArkUI client based on ArkClash.",
+  "main": "",
+  "author": "Verge Harmony and ArkClash contributors",
+  "license": "GPL-3.0",
+  "dependencies": {
+    "@ohos/zxing": "2.1.6",
+    "libarkclash.so": "file:./src/main/cpp/types/libarkclash",
+    "libarkstore.so": "file:./src/main/cpp/types/libarkstore",
+    "yaml": "2.8.0"
+  },
+  "devDependencies": {
+    "@ohos/hypium": "1.0.25"
+  },
+  "dynamicDependencies": {}
+}

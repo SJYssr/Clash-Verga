@@ -1,0 +1,564 @@
+import { AppearanceState, appAppearance } from '../../components/AppearanceState';
+import { accessibility } from '@kit.AccessibilityKit';
+import { common } from '@kit.AbilityKit';
+import { Connection, connection } from '../../client/Connection';
+import { GeneralSettingsState, generalSettingsState } from '../../client/GeneralSettings';
+import { TabPage } from '../../components/TabPage';
+import { SheetOptionCard, SheetOptionItem, SheetTitleBar } from '../../components/SheetParts';
+import { FLOATING_BAR_INSET, PAGE_GUTTER, TAB_HEADER_HEIGHT } from '../../components/Theme';
+import { generalTestUrl } from '../../shared/GeneralSettings';
+import { proxyNoticeLabel } from './ProxyNotice';
+import { ProfileSummary } from '../../shared/profiles/Summary';
+import { ProxyBrowser } from './Proxies';
+import { ProxyEmpty, ProxyEmptyKind } from './ProxyEmpty';
+import { ProxyGroupList } from './ProxyGroupList';
+import { ProxyNodeActions } from './ProxyNodeActions';
+import { ProxySkeleton } from './ProxySkeleton';
+import { ProxyNoticeState } from './ProxyStateCard';
+import {
+  prepareSaveRuntimeProxy, proxySaveErrorText, resolveSaveProxyConflict, SaveProxyConflict
+} from './ProxySaveToLibrary';
+import { ProxyToolbar } from './ProxyToolbar';
+import { ProxyGroupView, ProxyNodeView } from './ProxyView';
+import { SymbolIcon } from '../../components/SymbolIcon';
+
+@ComponentV2
+export struct ProxiesPage {
+  @Local private appStyle: AppearanceState = appAppearance;
+  @Param @Require scroller: Scroller;
+  @Param topInset: number = 0;
+  @Param visible: boolean = false;
+  @Param profileId: string = '';
+  @Param summary: ProfileSummary | undefined = undefined;
+  @Param profileReady: boolean = false;
+  @Param profileResolving: boolean = false;
+  @Param online: boolean = false;
+  @Param offlineWritable: boolean = false;
+  @Event onScrollDirection: (down: boolean) => void = () => {};
+  @Event onOpenProfiles: () => void = () => {};
+  /** 系统返回时由宿主递增，搜索开着就先收起搜索。 */
+  @Param closeSearchSignal: number = 0;
+  @Event onSearchingChanged: (searching: boolean) => void = (_searching: boolean): void => {};
+  @Local browser: ProxyBrowser = new ProxyBrowser();
+  @Local link: Connection = connection;
+  @Local general: GeneralSettingsState = generalSettingsState;
+  @Local reduceMotion: boolean = true;
+  @Local saveConflictShown: boolean = false;
+  @Local saveConflict: SaveProxyConflict | undefined = undefined;
+  @Local actionsShown: boolean = false;
+  @Local searchShown: boolean = false;
+  @Local pageHeight: number = 0;
+  @Local actionGroup: ProxyGroupView | undefined = undefined;
+  @Local actionNode: ProxyNodeView | undefined = undefined;
+  // 保存和登录会另起抽屉或跳出应用，等动作表收完再做。
+  private afterActions: (() => void) | undefined = undefined;
+  private saveConflictChoice: '' | 'overwrite' | 'rename' = '';
+  private saveConflictGeneration: number = 0;
+  private reductionListener: (enabled: boolean) => void = (enabled: boolean): void => {
+    this.reduceMotion = enabled;
+  };
+  private availableWidth: number = 0;
+  private scrollingDown: boolean = false;
+  private savedProfile: string = '';
+  private restoreListPending: boolean = true;
+  private listOwner: string = '';
+  private savingToLibrary: boolean = false;
+  private saveConflictOpen: boolean = false;
+  private saveGeneration: number = 0;
+
+  aboutToAppear(): void {
+    this.reduceMotion = accessibility.isAnimationReduceEnabledSync();
+    accessibility.onAnimationReduceStateChange(this.reductionListener);
+    if (!this.general.loaded) {
+      this.general.load(this.getUIContext().getHostContext() as common.UIAbilityContext).catch((): void => {});
+    }
+    this.configureBrowser();
+  }
+
+  aboutToDisappear(): void {
+    accessibility.offAnimationReduceStateChange(this.reductionListener);
+    this.listOwner = '';
+    this.saveGeneration++;
+    this.browser.suspend();
+  }
+
+  @Monitor('visible', 'profileId', 'summary', 'profileReady', 'profileResolving', 'online', 'offlineWritable',
+    'link.mode', 'link.bootId', 'link.coreReady', 'link.configRevision', 'general.saved')
+  configureBrowser(): void {
+    const transientEmpty = this.profileId === '' && this.profileResolving;
+    if (!transientEmpty && this.savedProfile !== this.profileId) {
+      this.savedProfile = this.profileId;
+      this.restoreListPending = true;
+      this.setSearchShown(false);
+      if (this.browser.query !== '') {
+        this.browser.setQuery('');
+      }
+    }
+    this.browser.configure({
+      context: this.getUIContext().getHostContext() as common.UIAbilityContext,
+      profile: this.profileId, summary: this.summary, ready: this.profileReady, visible: this.visible,
+      online: this.link.coreReady, offlineWritable: this.offlineWritable,
+      bootId: this.link.bootId, mode: this.link.mode === '' ? 'rule' : this.link.mode,
+      configRevision: this.link.configRevision,
+      picker: false, initialGroup: '',
+      defaultTestUrl: generalTestUrl(this.general.saved),
+      resolving: this.profileResolving
+    });
+  }
+
+  private toast(message: Resource): void {
+    if (!this.visible || this.profileId === '') {
+      return;
+    }
+    const ui = this.getUIContext();
+    const context = ui.getHostContext();
+    if (context !== undefined) {
+      ui.getPromptAction().showToast({ message: context.resourceManager.getStringSync(message.id) });
+    }
+  }
+
+  private toastMessage(message: ResourceStr): void {
+    if (!this.visible || this.profileId === '') {
+      return;
+    }
+    this.getUIContext().getPromptAction().showToast({ message: message });
+  }
+
+  private async saveNodeToLibrary(groupName: string, nodeId: string): Promise<void> {
+    if (!this.visible || !this.link.coreReady || this.savingToLibrary || this.saveConflictOpen ||
+      this.link.bootId === '' || this.link.configRevision <= 0) {
+      return;
+    }
+    const generation = ++this.saveGeneration;
+    const context = this.getUIContext().getHostContext() as common.UIAbilityContext;
+    const bootId = this.link.bootId;
+    const configRevision = this.link.configRevision;
+    this.savingToLibrary = true;
+    try {
+      const result = await prepareSaveRuntimeProxy(context, bootId, configRevision, nodeId, groupName);
+      if (!this.visible || generation !== this.saveGeneration) {
+        return;
+      }
+      if (result.status === 'saved') {
+        this.toastMessage($r('app.string.proxy_saved_to_library', result.savedName));
+      } else if (result.conflict !== undefined) {
+        this.presentSaveConflict(result.conflict, generation);
+      }
+    } catch (error) {
+      if (this.visible && generation === this.saveGeneration) {
+        this.toast(proxySaveErrorText((error as Error).message));
+      }
+    } finally {
+      this.savingToLibrary = false;
+    }
+  }
+
+  private presentSaveConflict(conflict: SaveProxyConflict, generation: number): void {
+    if (!this.visible || this.saveConflictOpen || this.saveConflictShown) {
+      return;
+    }
+    this.saveConflictOpen = true;
+    this.saveConflict = conflict;
+    this.saveConflictChoice = '';
+    this.saveConflictGeneration = generation;
+    this.saveConflictShown = true;
+  }
+
+  private handleSaveConflictDisappear(): void {
+    this.saveConflictOpen = false;
+    const conflict = this.saveConflict;
+    const choice = this.saveConflictChoice;
+    const generation = this.saveConflictGeneration;
+    this.saveConflict = undefined;
+    this.saveConflictChoice = '';
+    if (!this.visible || conflict === undefined || choice === '' || generation !== this.saveGeneration) {
+      return;
+    }
+    this.finishSaveConflict(conflict, choice, generation);
+  }
+
+  private saveConflictOptions(conflict: SaveProxyConflict): SheetOptionItem[] {
+    return [
+      {
+        key: 'overwrite',
+        title: $r('app.string.proxy_save_conflict_overwrite'),
+        icon: $r('sys.symbol.arrow_clockwise')
+      },
+      {
+        key: 'rename',
+        title: $r('app.string.proxy_save_conflict_rename', conflict.suggestedName),
+        icon: $r('sys.symbol.plus_circle')
+      }
+    ];
+  }
+
+  @Builder
+  private SaveConflictSheet() {
+    Column({ space: 14 }) {
+      SheetTitleBar({
+        heading: $r('app.string.proxy_save_conflict_title'),
+        subheading: this.saveConflict !== undefined ?
+          $r('app.string.proxy_save_conflict_message', this.saveConflict.existingName) : '',
+        onClose: (): void => {
+          this.saveConflictChoice = '';
+          this.saveConflictShown = false;
+        }
+      })
+      if (this.saveConflict !== undefined) {
+        SheetOptionCard({
+          options: this.saveConflictOptions(this.saveConflict),
+          onSelect: (key: string): void => {
+            this.saveConflictChoice = key === 'rename' ? 'rename' : 'overwrite';
+            this.saveConflictShown = false;
+          }
+        })
+      }
+    }
+    .width('100%')
+    .padding({ left: PAGE_GUTTER, right: PAGE_GUTTER, top: 20, bottom: 24 })
+  }
+
+  private async finishSaveConflict(conflict: SaveProxyConflict, mode: 'overwrite' | 'rename',
+    generation: number): Promise<void> {
+    if (this.savingToLibrary) {
+      return;
+    }
+    const context = this.getUIContext().getHostContext() as common.UIAbilityContext;
+    this.savingToLibrary = true;
+    try {
+      const savedName = await resolveSaveProxyConflict(context, conflict, mode);
+      if (this.visible && generation === this.saveGeneration) {
+        this.toastMessage(mode === 'overwrite' ?
+          $r('app.string.proxy_saved_overwritten', savedName) :
+          $r('app.string.proxy_saved_to_library', savedName));
+      }
+    } catch (error) {
+      if (this.visible && generation === this.saveGeneration) {
+        this.toast(proxySaveErrorText((error as Error).message));
+      }
+    } finally {
+      this.savingToLibrary = false;
+    }
+  }
+
+  @Monitor('browser.notice', 'browser.noticeVersion')
+  showNotice(): void {
+    if (this.browser.notice !== '') {
+      this.toast(proxyNoticeLabel(this.browser.notice));
+    }
+  }
+
+  @Monitor('browser.loadError')
+  showLoadError(): void {
+    if (this.browser.loadError && this.browser.stale) {
+      this.toast($r('app.string.proxy_stale'));
+    }
+  }
+
+  @Monitor('browser.appearance.error')
+  showPreferenceError(): void {
+    if (this.browser.preferenceError) {
+      this.toast($r('app.string.proxy_preferences_failed'));
+    }
+  }
+
+  @Monitor('browser.appearance.style')
+  applyStyle(): void {
+    this.restoreListPending = true;
+    this.restoreListScroll();
+    this.resizeNodes();
+  }
+
+  @Monitor('browser.groups')
+  restoreListScroll(): void {
+    if (this.restoreListPending && this.visible &&
+      this.browser.groups.length > 0 && this.listOwner === 'groups') {
+      this.restoreListPending = false;
+      this.scroller.scrollTo({ xOffset: 0, yOffset: this.browser.listOffsets.get(this.profileId) ?? 0, animation: false });
+    }
+  }
+
+  private listReady(owner: string): void {
+    this.listOwner = owner;
+    this.restoreListScroll();
+  }
+
+  private listRelease(owner: string): void {
+    if (this.listOwner === owner) {
+      this.listOwner = '';
+      this.restoreListPending = true;
+    }
+  }
+
+  private didScroll(offset: number, source: ScrollSource): void {
+    if (this.listOwner === '') {
+      return;
+    }
+    if (this.listOwner === 'groups') {
+      this.browser.listOffsets.set(this.profileId, Math.max(0, this.scroller.currentOffset().yOffset + offset));
+    }
+    if (!this.visible || source === ScrollSource.EDGE_EFFECT) {
+      return;
+    }
+    let down = this.scrollingDown;
+    if (this.scroller.currentOffset().yOffset <= 0 && offset <= 0) {
+      down = false;
+    } else if ((source === ScrollSource.DRAG || source === ScrollSource.FLING) && Math.abs(offset) >= 2) {
+      down = offset > 0;
+    }
+    if (down !== this.scrollingDown) {
+      this.scrollingDown = down;
+      this.onScrollDirection(down);
+    }
+  }
+
+  private resizeNodes(): void {
+    if (this.availableWidth > 0) {
+      this.browser.resize(this.availableWidth - PAGE_GUTTER * 2 - 20);
+    }
+  }
+
+  private presentActions(groupName: string, nodeId: string): void {
+    const group = this.browser.groups.find((candidate: ProxyGroupView): boolean => candidate.name === groupName);
+    const node = group?.nodes.find((candidate: ProxyNodeView): boolean => candidate.id === nodeId);
+    if (!this.visible || this.actionsShown || group === undefined || node === undefined) {
+      return;
+    }
+    this.afterActions = undefined;
+    this.actionGroup = group;
+    this.actionNode = node;
+    this.actionsShown = true;
+  }
+
+  // 刷新后节点不在了，或页面已经离开，动作表跟着收起。
+  @Monitor('browser.groups', 'visible')
+  dismissStaleActions(): void {
+    const group = this.actionGroup;
+    const node = this.actionNode;
+    if (this.actionsShown && (!this.visible || group === undefined || node === undefined ||
+      !this.browser.groups.includes(group) || !group.nodes.includes(node))) {
+      this.afterActions = undefined;
+      this.actionsShown = false;
+    }
+  }
+
+  private closeActions(then?: () => void): void {
+    this.afterActions = then;
+    this.actionsShown = false;
+  }
+
+  private handleActionsDisappear(): void {
+    const then = this.afterActions;
+    this.afterActions = undefined;
+    this.actionsShown = false;
+    this.actionGroup = undefined;
+    this.actionNode = undefined;
+    then?.();
+  }
+
+  @Builder
+  private NodeActionSheet() {
+    Column() {
+      if (this.actionGroup !== undefined && this.actionNode !== undefined) {
+        ProxyNodeActions({
+          node: this.actionNode, groupType: this.actionGroup.type, active: this.visible,
+          onTest: (): void => {
+            const group = this.actionGroup?.name ?? '';
+            const node = this.actionNode?.id ?? '';
+            this.closeActions();
+            this.browser.test(group, node);
+          },
+          onChoose: (): void => {
+            const group = this.actionGroup?.name ?? '';
+            const node = this.actionNode?.id ?? '';
+            this.closeActions();
+            this.browser.choose(group, node);
+          },
+          onLogin: (): void => {
+            const group = this.actionGroup?.name ?? '';
+            const node = this.actionNode?.id ?? '';
+            this.closeActions((): void => { this.browser.loginTailscale(group, node); });
+          },
+          onSave: (): void => {
+            const group = this.actionGroup?.name ?? '';
+            const node = this.actionNode?.id ?? '';
+            this.closeActions((): void => { this.saveNodeToLibrary(group, node); });
+          }
+        })
+      }
+    }
+    .width('100%')
+  }
+
+  private motionEnabled(): boolean {
+    return this.visible && !this.reduceMotion;
+  }
+
+  @Builder
+  private titleToolbar() {
+    ProxyToolbar({
+      browser: this.browser,
+      active: this.visible,
+      motionEnabled: !this.reduceMotion,
+      searching: this.searchShown,
+      onSearch: (shown: boolean): void => this.showSearch(shown)
+    })
+  }
+
+  private emptyKind(): ProxyEmptyKind {
+    if (this.profileId === '') {
+      return 'noProfile';
+    }
+    if (this.browser.query.trim() !== '') {
+      return 'noMatch';
+    }
+    if (!this.link.coreReady) {
+      return 'coreIdle';
+    }
+    return this.browser.loadError ? 'failed' : 'noGroups';
+  }
+
+  // 直连模式优先说明；否则只在没连接、但选择仍能保存时提示。
+  private noticeState(): ProxyNoticeState {
+    if (this.link.mode === 'direct') {
+      return 'direct';
+    }
+    return !this.link.connected && !this.link.busy && !this.link.coreStarting &&
+      (this.browser.online || this.browser.offlineWritable) ? 'offline' : '';
+  }
+
+  private async useRuleMode(): Promise<void> {
+    try {
+      await this.link.changeMode('rule');
+      this.toast($r('app.string.proxy_rule_switched'));
+    } catch (e) {
+      this.toast($r('app.string.dash_mode_failed'));
+    }
+  }
+
+  @Monitor('closeSearchSignal')
+  closeSearchOnBack(): void {
+    if (this.searchShown) {
+      this.showSearch(false);
+    }
+  }
+
+  private setSearchShown(shown: boolean): void {
+    if (this.searchShown !== shown) {
+      this.searchShown = shown;
+      this.onSearchingChanged(shown);
+    }
+  }
+
+  private showSearch(shown: boolean): void {
+    this.setSearchShown(shown);
+    if (!shown && this.browser.query !== '') {
+      this.browser.setQuery('');
+    }
+  }
+
+  private contentInset(): number {
+    return this.topInset + TAB_HEADER_HEIGHT;
+  }
+
+  @Builder
+  private pageContent() {
+    Stack({ alignContent: Alignment.Top }) {
+    Column() {
+      if (this.browser.groups.length === 0) {
+        List({ scroller: this.scroller }) {
+          ListItem() {
+            if (!this.browser.loadError && (
+              this.browser.loading ||
+              (this.profileId === '' && this.profileResolving) ||
+              (this.profileId !== '' && (!this.browser.settled || !this.profileReady))
+            )) {
+              ProxySkeleton({ motionEnabled: this.motionEnabled() })
+            } else {
+              Column() {
+                ProxyEmpty({
+                  kind: this.emptyKind(), motion: this.motionEnabled(),
+                  available: !this.link.coreStarting,
+                  onProfiles: (): void => this.onOpenProfiles(),
+                  onStart: (): void => { this.browser.startCore(); },
+                  onRetry: (): void => { this.browser.refresh(); }
+                })
+              }
+              .width('100%')
+              .height(Math.max(0, this.pageHeight - this.contentInset()))
+            }
+          }
+        }
+        .layoutWeight(1)
+        .width('100%')
+        .padding({ left: PAGE_GUTTER, right: PAGE_GUTTER })
+        .safeAreaPadding({ top: this.contentInset() })
+        .contentStartOffset(0)
+        .contentEndOffset((this.appStyle.floating ? FLOATING_BAR_INSET : 16))
+        .clipContent(ContentClipMode.BOUNDARY)
+        .edgeEffect(EdgeEffect.Spring)
+        .onWillScroll((offset: number, _state: ScrollState, source: ScrollSource): void => {
+          if (this.listOwner === 'empty') { this.didScroll(offset, source); }
+        })
+        .onAppear((): void => this.listReady('empty'))
+        .onDisAppear((): void => this.listRelease('empty'))
+      } else {
+        ProxyGroupList({
+          browser: this.browser, scroller: this.scroller, active: this.visible,
+          contentInset: this.contentInset(),
+          notice: this.noticeState(),
+          modeBusy: this.link.modePending || this.link.busy,
+          onRuleMode: (): void => { this.useRuleMode(); },
+          motionEnabled: !this.reduceMotion,
+          onNodeActions: (group: string, node: string): void => { this.presentActions(group, node); },
+          onScrollerReady: (): void => this.listReady('groups'),
+          onScrollerRelease: (): void => this.listRelease('groups'),
+          onListScroll: (offset: number, source: ScrollSource) => this.didScroll(offset, source)
+        })
+          .layoutWeight(1)
+      }
+    }
+    .width('100%')
+    .height('100%')
+    }
+    .width('100%')
+    .height('100%')
+    .onSizeChange((_before: SizeOptions, after: SizeOptions): void => {
+      this.availableWidth = Number(after.width);
+      this.pageHeight = Number(after.height);
+      this.resizeNodes();
+    })
+    // 一个节点只能挂一个 bindSheet，动作表挂在内容列上，和根节点的保存冲突抽屉分开。
+    .bindSheet($$this.actionsShown, this.NodeActionSheet, {
+      scrollSizeMode: ScrollSizeMode.CONTINUOUS,
+      height: SheetSize.FIT_CONTENT, preferType: SheetType.BOTTOM, showClose: false,
+      systemMaterial: this.appStyle.sheetMaterial(),
+      onDisappear: (): void => { this.handleActionsDisappear(); }
+    })
+  }
+
+  build() {
+    Column() {
+      TabPage({
+        title: $r('app.string.tab_proxies'),
+        noProfile: this.profileId === '' && !this.profileResolving, proxyPanel: true, motion: !this.reduceMotion,
+        onEmptyAction: (): void => this.onOpenProfiles(),
+        scroller: this.scroller,
+        topInset: this.topInset,
+        contentOwnsScroll: true,
+        customTitle: true,
+        titleContent: (): void => this.titleToolbar(),
+        content: (): void => this.pageContent()
+      })
+    }
+    .width('100%')
+    .height('100%')
+    .backgroundColor(this.appStyle.palette.pageBackground)
+    .bindSheet($$this.saveConflictShown, this.SaveConflictSheet, {
+      scrollSizeMode: ScrollSizeMode.CONTINUOUS,
+      height: SheetSize.FIT_CONTENT, preferType: SheetType.BOTTOM,
+      systemMaterial: this.appStyle.sheetMaterial(), showClose: false,
+      onDisappear: (): void => { this.handleSaveConflictDisappear(); }
+    })
+  }
+}

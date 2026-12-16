@@ -1,0 +1,196 @@
+{
+  "string": [
+    {
+      "name": "verge_edition",
+      "value": "非官方社区版"
+    },
+    {
+      "name": "verge_desktop",
+      "value": "桌面端设计"
+    },
+    {
+      "name": "verge_engine",
+      "value": "代理内核"
+    },
+    {
+      "name": "verge_first_detail",
+      "value": "添加订阅后即可选择节点"
+    },
+    {
+      "name": "verge_start",
+      "value": "开启 VPN"
+    },
+    {
+      "name": "verge_connected_for",
+      "value": "已连接 %s"
+    },
+    {
+      "name": "verge_current_subscription",
+      "value": "当前订阅"
+    },
+    {
+      "name": "verge_selected_node",
+      "value": "当前节点"
+    },
+    {
+      "name": "verge_unknown_node",
+      "value": "选择节点"
+    },
+    {
+      "name": "verge_file",
+      "value": "导入文件"
+    },
+    {
+      "name": "verge_scan",
+      "value": "扫码导入"
+    },
+    {
+      "name": "verge_file_detail",
+      "value": "本地 YAML 配置"
+    },
+    {
+      "name": "verge_scan_detail",
+      "value": "识别订阅或节点二维码"
+    },
+    {
+      "name": "verge_other_import",
+      "value": "其他导入方式"
+    },
+    {
+      "name": "verge_routes",
+      "value": "订阅与节点"
+    },
+    {
+      "name": "verge_actions",
+      "value": "快捷操作"
+    },
+    {
+      "name": "verge_connections",
+      "value": "连接"
+    },
+    {
+      "name": "verge_rules",
+      "value": "规则"
+    },
+    {
+      "name": "verge_logs",
+      "value": "日志"
+    },
+    {
+      "name": "verge_test",
+      "value": "测试"
+    },
+    {
+      "name": "verge_traffic",
+      "value": "实时流量"
+    },
+    {
+      "name": "verge_offline",
+      "value": "未连接"
+    },
+    {
+      "name": "verge_node_count",
+      "value": "%d 个节点"
+    },
+    {
+      "name": "verge_no_selection",
+      "value": "前往选择"
+    },
+    {
+      "name": "verge_net_direct",
+      "value": "不使用代理节点"
+    },
+    {
+      "name": "verge_used",
+      "value": "累计 %s"
+    },
+    {
+      "name": "verge_no_traffic",
+      "value": "暂无流量"
+    },
+    {
+      "name": "verge_local",
+      "value": "本地配置"
+    },
+    {
+      "name": "verge_active",
+      "value": "管理订阅"
+    },
+    {
+      "name": "verge_choose",
+      "value": "查看代理"
+    },
+    {
+      "name": "verge_untested",
+      "value": "测速"
+    },
+    {
+      "name": "verge_qr_link",
+      "value": "订阅链接"
+    },
+    {
+      "name": "verge_locked",
+      "value": "正在读取配置"
+    },
+    {
+      "name": "verge_empty_proxy",
+      "value": "暂无节点"
+    },
+    {
+      "name": "verge_empty_proxy_info",
+      "value": "导入订阅后，可在这里选择节点和测速。"
+    },
+    {
+      "name": "verge_empty_profiles",
+      "value": "尚未添加订阅"
+    },
+    {
+      "name": "verge_empty_profiles_info",
+      "value": "通过订阅链接、本地文件或二维码导入。"
+    },
+    {
+      "name": "verge_profile_unavailable",
+      "value": "请检查订阅配置"
+    },
+    {
+      "name": "verge_contact",
+      "value": "网络诊断"
+    },
+    {
+      "name": "verge_auto_group",
+      "value": "自动选择"
+    },
+    {
+      "name": "verge_chart",
+      "value": "最近 30 秒"
+    },
+    {
+      "name": "verge_response_write",
+      "value": "未能完整接收配置，请检查文件大小或改用本地 YAML 文件。"
+    },
+    {
+      "name": "verge_detect_ip",
+      "value": "轻点检测出口"
+    },
+    {
+      "name": "verge_native_symbol",
+      "value": "鸿蒙系统符号"
+    },
+    {
+      "name": "verge_exit_transport",
+      "value": "出口查询暂不可用"
+    },
+    {
+      "name": "verge_exit_controller",
+      "value": "内核暂未就绪"
+    },
+    {
+      "name": "verge_exit_response",
+      "value": "未返回有效地址"
+    },
+    {
+      "name": "verge_exit_retry",
+      "value": "轻点卡片重新检测"
+    }
+  ]
+}

@@ -1,0 +1,68 @@
+{
+  "string": [
+    {
+      "name": "widget_quick_name",
+      "value": "VPN control"
+    },
+    {
+      "name": "widget_quick_description",
+      "value": "Check VPN status and connect or disconnect."
+    },
+    {
+      "name": "widget_traffic_name",
+      "value": "Network traffic"
+    },
+    {
+      "name": "widget_traffic_description",
+      "value": "View cumulative uploads, downloads and total usage. Tap to refresh."
+    },
+    {
+      "name": "widget_open",
+      "value": "Open Clash verga"
+    },
+    {
+      "name": "widget_refresh",
+      "value": "Refresh"
+    },
+    {
+      "name": "widget_vpn_start",
+      "value": "Connect VPN"
+    },
+    {
+      "name": "widget_vpn_stop",
+      "value": "Disconnect VPN"
+    },
+    {
+      "name": "widget_busy",
+      "value": "Working…"
+    },
+    {
+      "name": "widget_proxy_only",
+      "value": "Proxy only"
+    },
+    {
+      "name": "widget_failed",
+      "value": "Action failed"
+    },
+    {
+      "name": "widget_total",
+      "value": "Total usage"
+    },
+    {
+      "name": "widget_unavailable",
+      "value": "Unavailable"
+    },
+    {
+      "name": "widget_updated",
+      "value": "Updated %s"
+    },
+    {
+      "name": "widget_review",
+      "value": "Check in Clash verga"
+    },
+    {
+      "name": "widget_retry_hint",
+      "value": "Try again"
+    }
+  ]
+}

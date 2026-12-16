@@ -1,0 +1,231 @@
+name: CI
+
+# 统一持续集成流水线（ADR-0006、ADR-0052）：
+#   - 内部 PR / main / 机器人 PR（且已配 CLT）：单机连续执行 build-core + build-hap，省去 73 MB artifact 倒手与额外 runner 启动。
+#   - 外部 fork PR（或未配 CLT）：仅运行只读公开工具链的 core 任务，不接触私有 secret。
+# main 的 ruleset 仅要求「CI 通过」一个检查名，内部任务增减无需改仓库规则。
+on:
+  pull_request:
+    # 不监听 edited：修改 PR 描述或标题不再重复刷出大量运行记录。
+    types: [opened, reopened, synchronize]
+  push:
+    branches: [main]
+  # 机器人 PR（release-please、geodata）由 GITHUB_TOKEN 创建，经 dispatch-bot-ci.sh 手动触发。
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  # PR 上新的推送取消旧的运行；main 上每个提交都跑完。
+  group: ci-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  changes:
+    name: 变更范围
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      core: ${{ steps.changes.outputs.core }}
+      ui: ${{ steps.changes.outputs.ui }}
+      build: ${{ steps.changes.outputs.build }}
+      website: ${{ steps.changes.outputs.website }}
+      deps: ${{ steps.changes.outputs.deps }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: changes
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          BEFORE: ${{ github.event.before }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+          HEAD_MESSAGE: ${{ github.event.head_commit.message }}
+        run: python3 scripts/ci/changes.py | tee -a "$GITHUB_OUTPUT"
+
+  checks:
+    name: 快速检查
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: |
+          scripts/ci/install-actionlint.sh "$RUNNER_TEMP/bin"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: 静态检查与提交规范
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          # zizmor 联网核对 action 固定的 SHA 是否属于对应仓库。
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          checks=(shell arch actions)
+          if [[ "$EVENT" == "pull_request" && -n "$BASE" ]]; then
+            checks+=(commits)
+            export COMMIT_RANGE="${BASE}..${HEAD}"
+          fi
+          make lint CHECKS="${checks[*]}"
+          node --test scripts/tests/ci.test.mjs
+          # PR 标题仅作提示不阻断，避免误拦 merge commit / rebase 合并。
+          if [[ "$EVENT" == "pull_request" && -n "$PR_TITLE" ]]; then
+            if ! python3 scripts/ci/check-commits.py --message "$PR_TITLE"; then
+              echo "::warning::PR 标题不符合 Conventional Commits 格式；若使用 squash 合并请先修正标题。"
+            fi
+          fi
+
+  core-test:
+    name: 内核宿主测试
+    needs: changes
+    if: needs.changes.outputs.core == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: .go-version
+          cache: true
+          cache-dependency-path: core/go.sum
+      - name: 内核宿主回归
+        run: make test TESTS=core
+      - name: 内核竞态检测
+        env:
+          CORE_RACE: "1"
+          # Linux TUN fd 用例以 CGO_ENABLED=0 运行，已在上一非竞态步骤覆盖。
+          CORE_LINUX_FD: "0"
+          # 仅跳过 2 项命中上游 mihomo 非原子全局变量的用例；其余全量跑 -race。
+          CORE_TEST_SKIP: "^(TestGeneralSettingsApplyWithoutReplacingTun|TestHTTPAndFileProviderRetirementReleasesBackgroundResources)$"
+        run: make test TESTS=core
+
+  # 内部 PR / main / 机器人 PR：同机完成内核（命中缓存则秒过）与未签名 HAP 打包，免去 73 MB artifact 倒手。
+  build:
+    name: 构建与检查 HAP
+    needs: changes
+    if: >-
+      needs.changes.outputs.build == 'true' &&
+      vars.HARMONYOS_TOOLS_REPO != '' &&
+      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/build-core
+        with:
+          lint: ${{ needs.changes.outputs.core }}
+          upload-artifact: "false"
+      - uses: ./.github/actions/build-hap
+        with:
+          repo: ${{ vars.HARMONYOS_TOOLS_REPO }}
+          tag: ${{ vars.HARMONYOS_TOOLS_TAG }}
+          token: ${{ secrets.HARMONYOS_TOOLS_TOKEN }}
+          mode: debug
+          lint: "true"
+          run-tests: ${{ needs.changes.outputs.ui }}
+          download-artifact: "false"
+          retention-days: ${{ github.event_name == 'push' && '14' || '7' }}
+          save-baseline: ${{ github.event_name == 'push' && 'true' || 'false' }}
+
+  # 外部 fork 的 PR 或未配置私有 CLT 时：仅用公开 OpenHarmony NDK 验证内核编译与 Go 架构门禁。
+  core:
+    name: 内核（无 CLT）
+    needs: changes
+    if: >-
+      needs.changes.outputs.build == 'true' &&
+      (vars.HARMONYOS_TOOLS_REPO == '' ||
+        (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository))
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/build-core
+        with:
+          lint: ${{ needs.changes.outputs.core }}
+          upload-artifact: "true"
+          retention-days: "7"
+
+  website:
+    name: 官网校验
+    needs: changes
+    # 合并到 main 后由 pages.yml 构建并部署，此处仅在 PR 与机器人 PR 预检。
+    if: github.event_name != 'push' && needs.changes.outputs.website == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('website/bun.lock') }}
+          restore-keys: |
+            bun-${{ runner.os }}-
+      - name: 安装依赖
+        working-directory: website
+        run: bun install --frozen-lockfile
+      - name: 类型与内容检查
+        working-directory: website
+        run: bun run check
+      - name: 静态构建
+        working-directory: website
+        run: bun run build
+
+  # 改了 Go 依赖的 PR 扫描依赖漏洞。存量漏洞（#8）修复前不计入「CI 通过」。
+  vuln:
+    name: 依赖漏洞
+    needs: changes
+    if: needs.changes.outputs.deps == 'true' && github.event_name == 'pull_request'
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-core-toolchain
+      - run: make lint CHECKS=vuln
+
+  ci-ok:
+    name: CI 通过
+    if: always()
+    needs: [changes, checks, core-test, build, core, website]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - env:
+          RESULTS: ${{ toJSON(needs.*.result) }}
+        run: |
+          echo "$RESULTS"
+          # skipped 是按变更范围或外部 fork 跳过，failure / cancelled 才算未通过。
+          if jq -e 'any(.[]; . == "failure" or . == "cancelled")' <<<"$RESULTS" >/dev/null; then
+            exit 1
+          fi

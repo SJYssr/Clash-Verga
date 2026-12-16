@@ -1,0 +1,68 @@
+{
+  "color": [
+    {
+      "name": "start_window_background",
+      "value": "#FFFFFF"
+    },
+    {
+      "name": "status_idle",
+      "value": "#A3A8B3"
+    },
+    {
+      "name": "status_connected",
+      "value": "#16A34A"
+    },
+    {
+      "name": "mask_rim_failed",
+      "value": "#66E5484D"
+    },
+    {
+      "name": "status_error",
+      "value": "#E5484D"
+    },
+    {
+      "name": "upload",
+      "value": "#E8701F"
+    },
+    {
+      "name": "upload_soft",
+      "value": "#1FE8701F"
+    },
+    {
+      "name": "warning",
+      "value": "#B45309"
+    },
+    {
+      "name": "warning_soft",
+      "value": "#FEF3C7"
+    },
+    {
+      "name": "error_soft",
+      "value": "#FEE2E2"
+    },
+    {
+      "name": "success_soft",
+      "value": "#DCFCE7"
+    },
+    {
+      "name": "service_icon_background",
+      "value": "#FFFFFF"
+    },
+    {
+      "name": "dash_remove_background",
+      "value": "#80858F"
+    },
+    {
+      "name": "success_foreground",
+      "value": "#15803D"
+    },
+    {
+      "name": "profile_expiry_error_tonal",
+      "value": "#26E5484D"
+    },
+    {
+      "name": "dashboard_shadow",
+      "value": "#0D000000"
+    }
+  ]
+}
