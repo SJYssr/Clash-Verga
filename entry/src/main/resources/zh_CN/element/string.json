@@ -2965,18 +2965,6 @@
       "value": "后台"
     },
     {
-      "name": "network_keep_alive",
-      "value": "后台保持连接"
-    },
-    {
-      "name": "network_keep_alive_footer",
-      "value": "连接期间让 Clash verga 在后台保持运行，并在通知栏显示隧道流量。VPN 进程被系统回收时自动重连。耗电会增加。"
-    },
-    {
-      "name": "network_keep_alive_state",
-      "value": "状态"
-    },
-    {
       "name": "network_keep_alive_suspended",
       "value": "已被系统暂停"
     },
@@ -2994,7 +2982,7 @@
     },
     {
       "name": "network_keep_alive_notification",
-      "value": "需要允许 Clash verga 发送通知"
+      "value": "请在系统设置中允许 Clash Verga 发送通知"
     },
     {
       "name": "keep_notification_title",
@@ -5421,96 +5409,8 @@
       "value": "后台保活"
     },
     {
-      "name": "run_keep_mode",
-      "value": "保活方式"
-    },
-    {
-      "name": "run_keep_mode_notice",
-      "value": "通知"
-    },
-    {
-      "name": "run_keep_mode_audio",
-      "value": "音频"
-    },
-    {
-      "name": "run_keep_mode_location",
-      "value": "定位"
-    },
-    {
-      "name": "run_keep_mode_pip",
-      "value": "画中画"
-    },
-    {
-      "name": "run_keep_preview_audio_sub",
-      "value": "静音混音 · 播控中心"
-    },
-    {
-      "name": "run_keep_preview_location_sub",
-      "value": "低功耗后台定位"
-    },
-    {
-      "name": "run_keep_preview_location_off",
-      "value": "系统定位服务未开启"
-    },
-    {
-      "name": "run_keep_preview_pip_sub",
-      "value": "退后台自动开启"
-    },
-    {
-      "name": "run_keep_pip_active",
-      "value": "画中画保活中"
-    },
-    {
-      "name": "run_keep_pip_open",
-      "value": "开启小窗"
-    },
-    {
-      "name": "run_keep_pip_close",
-      "value": "收起小窗"
-    },
-    {
-      "name": "run_keep_pip_failed",
-      "value": "当前设备或系统未开启画中画"
-    },
-    {
-      "name": "run_keep_pip_removed",
-      "value": "小窗已关闭，下次连接时恢复"
-    },
-    {
-      "name": "run_keep_audio_removed",
-      "value": "已在播控中心暂停，下次连接时恢复"
-    },
-    {
-      "name": "run_keep_audio_unsupported",
-      "value": "当前设备不支持音频保活"
-    },
-    {
-      "name": "run_keep_location_unsupported",
-      "value": "当前设备不支持定位保活"
-    },
-    {
-      "name": "run_keep_location_service_off",
-      "value": "请先开启系统定位服务"
-    },
-    {
       "name": "run_keep_suspended_low_speed",
       "value": "流量较低，已被系统暂停"
-    },
-    {
-      "name": "run_keep_suspended_audio_idle",
-      "value": "音频未处于播放态，已被系统暂停"
-    },
-    {
-      "name": "run_keep_suspended_audio_mute",
-      "value": "静音播放已被系统暂停"
-    },
-    {
-      "name": "run_keep_suspended_location_idle",
-      "value": "未检测到定位活动，已被系统暂停"
-    },
-    {
-      "name": "run_keep_suspended_not_moved",
-      "value": "设备长时间静止，已被系统暂停"
     },
     {
       "name": "run_keep_suspended_unauthorized",
@@ -5521,56 +5421,12 @@
       "value": "计算任务"
     },
     {
-      "name": "run_keep_state_pending_auth",
-      "value": "待授权"
-    },
-    {
       "name": "run_keep_state_attention",
       "value": "需要处理"
     },
     {
       "name": "run_keep_retry_inline",
       "value": "重试"
-    },
-    {
-      "name": "run_permissions",
-      "value": "权限"
-    },
-    {
-      "name": "run_permission_notification",
-      "value": "通知"
-    },
-    {
-      "name": "run_permission_notification_hint",
-      "value": "用于显示通知栏进度"
-    },
-    {
-      "name": "run_permission_location",
-      "value": "后台定位"
-    },
-    {
-      "name": "run_permission_location_hint",
-      "value": "需设为「始终允许」以在后台保活"
-    },
-    {
-      "name": "run_permission_foreground_only",
-      "value": "仅前台"
-    },
-    {
-      "name": "run_permission_location_denied",
-      "value": "需要授予「始终允许」定位权限"
-    },
-    {
-      "name": "permission_location_reason",
-      "value": "用于在开启定位保活时维持后台连接，不记录或上报位置"
-    },
-    {
-      "name": "permission_location_bg_reason",
-      "value": "用于在应用退到后台后通过低功耗定位维持代理连接"
-    },
-    {
-      "name": "run_permission_authorize",
-      "value": "授权"
     },
     {
       "name": "dash_quota_total",
@@ -6641,10 +6497,6 @@
       "value": "打开应用时连接"
     },
     {
-      "name": "tools_search_item_trusted_wifi",
-      "value": "信任的 Wi-Fi"
-    },
-    {
       "name": "tools_search_item_live_window",
       "value": "实况窗"
     },
@@ -6959,70 +6811,6 @@
     {
       "name": "run_section_connection",
       "value": "连接"
-    },
-    {
-      "name": "run_section_on_demand",
-      "value": "按需运行"
-    },
-    {
-      "name": "run_trusted_wifi_toggle",
-      "value": "连上信任的 Wi‑Fi 时断开"
-    },
-    {
-      "name": "run_trusted_wifi_keep_enabled",
-      "value": "已同时开启后台保活"
-    },
-    {
-      "name": "run_trusted_wifi_current",
-      "value": "当前网络"
-    },
-    {
-      "name": "run_trusted_wifi_add",
-      "value": "添加 Wi‑Fi"
-    },
-    {
-      "name": "run_trusted_wifi_add_title",
-      "value": "添加信任的 Wi‑Fi"
-    },
-    {
-      "name": "run_trusted_wifi_placeholder",
-      "value": "Wi‑Fi 名称（SSID）"
-    },
-    {
-      "name": "run_trusted_wifi_nearby",
-      "value": "附近 Wi‑Fi"
-    },
-    {
-      "name": "run_trusted_wifi_confirm_add",
-      "value": "添加"
-    },
-    {
-      "name": "run_trusted_wifi_added",
-      "value": "已添加 Wi‑Fi"
-    },
-    {
-      "name": "run_trusted_wifi_duplicate",
-      "value": "该 Wi‑Fi 已存在"
-    },
-    {
-      "name": "run_trusted_wifi_remove_title",
-      "value": "移除「%s」？"
-    },
-    {
-      "name": "run_trusted_wifi_remove_action",
-      "value": "移除"
-    },
-    {
-      "name": "run_trusted_wifi_removed",
-      "value": "已移除 Wi‑Fi"
-    },
-    {
-      "name": "run_permission_allowed",
-      "value": "已允许"
-    },
-    {
-      "name": "run_permission_pending",
-      "value": "待授权"
     },
     {
       "name": "lan_sharing_off",

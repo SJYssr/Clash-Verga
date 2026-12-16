@@ -53,49 +53,27 @@ async function flushQueue() {
 
 function createKeepFixture(options = {}) {
   const env = {
-    taskKeepingSupported: options.taskKeepingSupported ?? false,
-    taskKeepingRefused: options.taskKeepingRefused ?? false,
-    refusedModes: new Set(options.refusedModes ?? []),
     notificationEnabled: options.notificationEnabled ?? true,
-    grantOnRequest: options.grantOnRequest ?? false,
-    grantOnSettings: options.grantOnSettings ?? false,
-    audioSysCap: options.audioSysCap ?? true,
-    locationSysCap: options.locationSysCap ?? true,
-    locationForeground: options.locationForeground ?? false,
-    locationBackground: options.locationBackground ?? false,
-    locationServiceEnabled: options.locationServiceEnabled ?? true,
-    grantLocationFgOnPrompt: options.grantLocationFgOnPrompt ?? false,
-    grantLocationBgOnSetting: options.grantLocationBgOnSetting ?? false,
-    pipSupported: options.pipSupported ?? true,
-    pipArmOk: options.pipArmOk ?? true,
-    pipStartOk: options.pipStartOk ?? true,
+    grantOnRequest: false,
+    permissionRequests: 0,
+    preferenceReads: [],
     saved: { ...(options.saved ?? {}) },
     startedModes: [],
     stopCount: 0,
-    wantAgents: [],
     published: [],
     activeNotifications: new Map((options.notifications ?? []).map(request => [request.id, request])),
     settingsOpened: 0,
     intervals: [],
     clearedIntervals: [],
     listeners: new Map(),
-    nextTaskId: 10,
-    audioEvents: [],
-    audioSessionCallbacks: new Map(),
-    audioWriteCallback: null,
-    audioSilentMix: null,
-    audioRendererOptions: null,
-    locationSubscriptions: [],
-    locationOffCount: 0,
-    locationPromptCalls: [],
-    locationSettingCalls: [],
-    pipEvents: [],
-    pipCallback: null,
-    pipTrafficUpdates: []
+    nextTaskId: 10
   };
   let nextTimer = 1;
   const prefs = {
-    getSync(key, fallback) { return key in env.saved ? env.saved[key] : fallback; },
+    getSync(key, fallback) {
+      env.preferenceReads.push(key);
+      return key in env.saved ? env.saved[key] : fallback;
+    },
     putSync(key, value) { env.saved[key] = value; },
     async flush() {}
   };
@@ -113,150 +91,27 @@ function createKeepFixture(options = {}) {
       return { on() {} };
     }
   };
-  const canIUse = (cap) => {
-    if (cap === 'SystemCapability.Multimedia.Audio.Core' ||
-      cap === 'SystemCapability.Multimedia.Audio.Renderer' ||
-      cap === 'SystemCapability.Multimedia.AVSession.Core') {
-      return env.audioSysCap;
-    }
-    if (cap === 'SystemCapability.Location.Location.Core') {
-      return env.locationSysCap;
-    }
-    return true;
-  };
   const abilityKit = {
     AbilityConstant: { MemoryLevel: { MEMORY_LEVEL_CRITICAL: 1, MEMORY_LEVEL_BACKGROUND_CRITICAL: 2 } },
-    bundleManager: {
-      BundleFlag: { GET_BUNDLE_INFO_WITH_APPLICATION: 1 },
-      async getBundleInfoForSelf() { return { appInfo: { accessTokenId: 42 } }; }
-    },
-    abilityAccessCtrl: {
-      GrantStatus: { PERMISSION_DENIED: -1, PERMISSION_GRANTED: 0 },
-      createAtManager() {
-        return {
-          checkAccessTokenSync(_token, perm) {
-            if (perm === 'ohos.permission.APPROXIMATELY_LOCATION') {
-              return env.locationForeground ? 0 : -1;
-            }
-            if (perm === 'ohos.permission.LOCATION_IN_BACKGROUND') {
-              return env.locationBackground ? 0 : -1;
-            }
-            return -1;
-          },
-          async requestPermissionsFromUser(_ctx, perms) {
-            env.locationPromptCalls.push([...perms]);
-            if (perms.includes('ohos.permission.APPROXIMATELY_LOCATION') && env.grantLocationFgOnPrompt) {
-              env.locationForeground = true;
-            }
-            return { authResults: perms.map(() => (env.locationForeground ? 0 : -1)) };
-          },
-          async requestPermissionOnSetting(_ctx, perms) {
-            env.locationSettingCalls.push([...perms]);
-            if (perms.includes('ohos.permission.LOCATION_IN_BACKGROUND') && env.grantLocationBgOnSetting) {
-              env.locationBackground = true;
-            }
-            return perms.map(() => (env.locationBackground ? 0 : -1));
-          }
-        };
-      }
-    },
     wantAgent: {
       OperationType: { START_ABILITY: 2 },
       WantAgentFlags: { UPDATE_PRESENT_FLAG: 1 },
-      async getWantAgent(info) {
-        env.wantAgents.push(info);
-        return { info };
-      }
+      async getWantAgent(info) { return { info }; }
     }
   };
-  const audioKit = {
-    audio: {
-      AudioSamplingRate: { SAMPLE_RATE_16000: 16000 },
-      AudioChannel: { CHANNEL_1: 1 },
-      AudioSampleFormat: { SAMPLE_FORMAT_S16LE: 1 },
-      AudioEncodingType: { ENCODING_TYPE_RAW: 0 },
-      StreamUsage: { STREAM_USAGE_MUSIC: 1 },
-      AudioDataCallbackResult: { INVALID: -1, VALID: 0 },
-      async createAudioRenderer(opts) {
-        env.audioRendererOptions = opts;
-        env.audioEvents.push('renderer:create');
-        return {
-          setSilentModeAndMixWithOthers(on) {
-            env.audioSilentMix = on;
-            env.audioEvents.push(`renderer:silent:${on}`);
-          },
-          on(type, cb) {
-            if (type === 'writeData') env.audioWriteCallback = cb;
-          },
-          off(type) {
-            if (type === 'writeData') env.audioWriteCallback = null;
-          },
-          async start() { env.audioEvents.push('renderer:start'); },
-          async stop() { env.audioEvents.push('renderer:stop'); },
-          async release() { env.audioEvents.push('renderer:release'); }
-        };
-      }
-    }
-  };
-  const avSessionKit = {
-    avSession: {
-      PlaybackState: { PLAYBACK_STATE_PLAY: 2 },
-      async createAVSession(_ctx, tag, type) {
-        env.audioEvents.push(`session:create:${tag}:${type}`);
-        return {
-          async setLaunchAbility() { env.audioEvents.push('session:launch'); },
-          async setAVMetadata(meta) { env.audioEvents.push(`session:meta:${meta.title}`); },
-          async setAVPlaybackState(state) { env.audioEvents.push(`session:state:${state.state}`); },
-          async activate() { env.audioEvents.push('session:activate'); },
-          async deactivate() { env.audioEvents.push('session:deactivate'); },
-          async destroy() { env.audioEvents.push('session:destroy'); },
-          on(type, cb) { env.audioSessionCallbacks.set(type, cb); },
-          off(type) { env.audioSessionCallbacks.delete(type); }
-        };
-      }
-    }
-  };
-  const locationKit = {
-    geoLocationManager: {
-      PowerConsumptionScenario: { LOW_POWER_CONSUMPTION: 0x602 },
-      isLocationEnabled() { return env.locationServiceEnabled; },
-      on(type, request, cb) {
-        assert.equal(type, 'locationChange');
-        env.locationSubscriptions.push({ request, cb });
-      },
-      off(type) {
-        assert.equal(type, 'locationChange');
-        env.locationOffCount++;
-      }
-    }
-  };
-  const audioMod = loadModule('../../entry/src/main/ets/client/BackgroundKeepAudio.ets', {
-    '@kit.AbilityKit': abilityKit,
-    '@kit.AudioKit': audioKit,
-    '@kit.AVSessionKit': avSessionKit,
-    '@kit.BasicServicesKit': {}
-  }, { canIUse });
-  const locationMod = loadModule('../../entry/src/main/ets/client/BackgroundKeepLocation.ets', {
-    '@kit.AbilityKit': abilityKit,
-    '@kit.BasicServicesKit': {},
-    '@kit.LocationKit': locationKit
-  }, { canIUse });
-
   class ContinuousTaskRequest {
     constructor() {
       this.backgroundTaskModes = [];
       this.backgroundTaskSubmodes = [];
     }
     isModeSupported() {
-      return env.taskKeepingSupported && this.backgroundTaskModes.includes(9);
+      return options.taskKeepingSupported === true && this.backgroundTaskModes.includes(9);
     }
   }
   const mod = loadModule('../../entry/src/main/ets/client/BackgroundKeep.ets', {
     '@kit.AbilityKit': abilityKit,
     '@kit.ArkData': { preferences: { getPreferencesSync: () => prefs } },
     '@kit.BasicServicesKit': {},
-    './BackgroundKeepAudio': audioMod,
-    './BackgroundKeepLocation': locationMod,
     '@kit.BackgroundTasksKit': {
       backgroundTaskManager: {
         ContinuousTaskRequest,
@@ -265,9 +120,7 @@ function createKeepFixture(options = {}) {
         ContinuousTaskCancelReason: { USER_CANCEL: 1, USER_CANCEL_REMOVE_NOTIFICATION: 2, SYSTEM_CANCEL: 3 },
         async startBackgroundRunning(_ctx, modes) {
           env.startedModes.push([...modes]);
-          env.audioEvents.push(`bg:start:${modes.join(',')}`);
-          if ((modes.includes('taskKeeping') && env.taskKeepingRefused) ||
-            modes.some(m => env.refusedModes.has(m))) {
+          if (modes.includes('taskKeeping') && options.taskKeepingRefused) {
             throw Object.assign(new Error('refused'), { code: 9800005 });
           }
           const id = ++env.nextTaskId;
@@ -275,7 +128,6 @@ function createKeepFixture(options = {}) {
         },
         async stopBackgroundRunning() {
           env.stopCount++;
-          env.audioEvents.push('bg:stop');
         },
         on(name, callback) {
           env.listeners.set(name, callback);
@@ -293,22 +145,15 @@ function createKeepFixture(options = {}) {
         SlotType, ContentType,
         async isNotificationEnabled() { return env.notificationEnabled; },
         async requestEnableNotification() {
+          env.permissionRequests++;
           if (env.grantOnRequest) {
             env.notificationEnabled = true;
             return;
           }
           throw Object.assign(new Error('denied'), { code: 1600004 });
         },
-        async openNotificationSettingsWithResult() {
-          env.settingsOpened++;
-          if (env.grantOnSettings) {
-            env.notificationEnabled = true;
-          }
-          return {};
-        },
-        async openNotificationSettings() {
-          env.settingsOpened++;
-        },
+        async openNotificationSettingsWithResult() { env.settingsOpened++; },
+        async openNotificationSettings() { env.settingsOpened++; },
         async publish(request) {
           env.published.push(request);
           if (request.notificationSlotType === SlotType.SERVICE_INFORMATION) {
@@ -328,7 +173,6 @@ function createKeepFixture(options = {}) {
       }
     }
   }, {
-    canIUse,
     setInterval(fn, ms) {
       const id = nextTimer++;
       env.intervals.push({ id, fn, ms });
@@ -338,37 +182,9 @@ function createKeepFixture(options = {}) {
       env.clearedIntervals.push(id);
     }
   });
-  const pipHost = {
-    isSupported() { return env.pipSupported; },
-    async arm(cb) {
-      env.pipEvents.push('arm');
-      if (!env.pipArmOk) return false;
-      env.pipCallback = cb;
-      return true;
-    },
-    async startNow() {
-      env.pipEvents.push('startNow');
-      if (!env.pipStartOk) return false;
-      env.pipCallback?.('started');
-      return true;
-    },
-    async stopWindow() {
-      env.pipEvents.push('stopWindow');
-    },
-    async disarm() {
-      env.pipEvents.push('disarm');
-      env.pipCallback = null;
-    },
-    updateTraffic(text) {
-      env.pipTrafficUpdates.push(text);
-    }
-  };
   const keep = new mod.BackgroundKeep();
-  if (options.attachPipHost !== false) {
-    keep.setPipHost(pipHost);
-  }
   keep.restore(abilityContext);
-  return { env, keep, context: abilityContext, pipHost, mod };
+  return { env, keep, context: abilityContext };
 }
 
 test('通知保活只在已连接且退到后台时发静音状态通知，实况窗刷新不重发，回前台和断开时撤销', async () => {
@@ -446,35 +262,39 @@ test('长时任务暂停和取消时撤销状态通知，恢复活跃后只补�
   assert.equal(keep.state, 'removed');
 });
 
-test('通知权限、保活开关和方式约束状态通知，计算任务和画中画不额外发通知', async () => {
-  const { env, keep, context } = createKeepFixture({ notificationEnabled: false, grantOnSettings: true });
+test('用户拒绝通知后不强跳系统设置，重新开启保活可再次申请并恢复状态图标', async () => {
+  const { env, keep, context } = createKeepFixture({ notificationEnabled: false });
   keep.sync(true);
   keep.setStatusVisible(true);
   await keep.setEnabled(context, true);
   await flushQueue();
+  assert.equal(keep.enabled, true);
   assert.equal(keep.permissionMissing, true);
+  assert.equal(keep.state, 'failed');
+  assert.equal(env.permissionRequests, 1);
+  assert.equal(env.settingsOpened, 0);
+  assert.equal(env.startedModes.length, 0);
   assert.equal(env.published.length, 0);
-  await keep.requestNotificationPermission(context);
+  await keep.setEnabled(context, false);
   await flushQueue();
+  assert.equal(env.saved.backgroundKeep, false);
+  assert.equal(keep.state, 'off');
+  env.grantOnRequest = true;
+  await keep.setEnabled(context, true);
+  await flushQueue();
+  assert.equal(env.saved.backgroundKeep, true);
+  assert.equal(env.permissionRequests, 2);
+  assert.equal(env.settingsOpened, 0);
+  assert.equal(keep.permissionMissing, false);
+  assert.equal(keep.running, true);
+  assert.deepEqual(env.startedModes, [['dataTransfer']]);
   assert.equal(statusRequests(env).length, 1);
   const [status] = statusRequests(env);
-  await keep.setMode(context, 'pip');
-  await flushQueue();
-  assert.equal(env.activeNotifications.has(status.id), false);
-  assert.equal(statusRequests(env).length, 1);
-  await keep.setMode(context, 'notice');
-  await flushQueue();
   assert.ok(env.activeNotifications.has(status.id));
   await keep.setEnabled(context, false);
   await flushQueue();
   assert.equal(env.activeNotifications.has(status.id), false);
-
-  const pc = createKeepFixture({ taskKeepingSupported: true, saved: { backgroundKeep: true } });
-  pc.keep.sync(true);
-  pc.keep.setStatusVisible(true);
-  await flushQueue();
-  assert.equal(pc.keep.running, true);
-  assert.equal(pc.env.published.length, 0);
+  assert.ok(env.clearedIntervals.includes(env.intervals[0].id));
 });
 
 test('状态通知发布期间已回前台，迟到的发布结果不残留，重启也只清理自己的状态通知', async () => {
@@ -518,33 +338,29 @@ test('系统拒绝状态通知不会中断后台任务与原有实况窗进度',
   assert.equal(keep.running, true);
 });
 
-test('支持 MODE_TASK_KEEPING 时直接走计算任务，无需通知权限也不起实况窗定时器', async () => {
-  const { env, keep, context } = createKeepFixture({
-    taskKeepingSupported: true,
-    notificationEnabled: false
-  });
-  await flushQueue();
-  assert.equal(keep.mode, 'notice');
-  assert.equal(keep.channel, 'taskKeeping');
-  assert.equal(keep.needsNotification, false);
-
-  await keep.setEnabled(context, true);
-  keep.sync(true);
-  await flushQueue();
-
-  assert.deepEqual(env.startedModes, [['taskKeeping']]);
-  assert.equal(keep.state, 'active');
-  assert.equal(keep.running, true);
-  assert.equal(env.published.length, 0);
-  assert.equal(env.intervals.length, 0);
+test('支持计算任务时无需通知权限，授权后也不额外发状态通知', async () => {
+  for (const notificationEnabled of [false, true]) {
+    const { env, keep, context } = createKeepFixture({ taskKeepingSupported: true, notificationEnabled });
+    await flushQueue();
+    assert.equal(keep.channel, 'taskKeeping');
+    assert.equal(keep.needsNotification, false);
+    await keep.setEnabled(context, true);
+    keep.sync(true);
+    keep.setStatusVisible(true);
+    await flushQueue();
+    assert.deepEqual(env.startedModes, [['taskKeeping']]);
+    assert.equal(keep.running, true);
+    assert.equal(env.permissionRequests, 0);
+    assert.equal(env.published.length, 0);
+    assert.equal(env.intervals.length, 0);
+  }
 });
 
-test('taskKeeping 被拒时自动切回 dataTransfer，补齐通知权限后可就地重试成功', async () => {
+test('计算任务被拒时自动回退到通知保活，外部授权后回前台自动恢复', async () => {
   const { env, keep, context } = createKeepFixture({
     taskKeepingSupported: true,
     taskKeepingRefused: true,
-    notificationEnabled: false,
-    grantOnSettings: true
+    notificationEnabled: false
   });
   await flushQueue();
   await keep.setEnabled(context, true);
@@ -557,10 +373,10 @@ test('taskKeeping 被拒时自动切回 dataTransfer，补齐通知权限后可�
   assert.equal(keep.state, 'failed');
   assert.deepEqual(env.startedModes, [['taskKeeping']]);
 
-  const granted = await keep.requestNotificationPermission(context);
+  env.notificationEnabled = true;
+  keep.foreground();
   await flushQueue();
-  assert.equal(granted, true);
-  assert.equal(env.settingsOpened, 1);
+  assert.equal(env.settingsOpened, 0);
   assert.equal(keep.notificationAllowed, true);
   assert.equal(keep.permissionMissing, false);
   assert.deepEqual(env.startedModes, [['taskKeeping'], ['dataTransfer']]);
@@ -606,219 +422,73 @@ test('保活被系统暂停或通知被移除后，记录暂停原因且 retry �
   assert.equal(keep.running, true);
 });
 
-test('dataTransfer 开启时若缺少通知权限则进入待授权态，就地授权后自动转为连接后启动或运行中', async () => {
-  const { env, keep, context } = createKeepFixture({
-    taskKeepingSupported: false,
-    notificationEnabled: false,
-    grantOnSettings: true
-  });
-  await flushQueue();
-
-  await keep.setEnabled(context, true);
+test('手机在系统设置修改通知授权后按连接状态恢复或停用，不会在启动或回前台时弹授权框', async () => {
+  const { env, keep } = createKeepFixture({ notificationEnabled: false, saved: { backgroundKeep: true } });
   await flushQueue();
   assert.equal(keep.enabled, true);
   assert.equal(keep.permissionMissing, true);
-  assert.equal(keep.state, 'failed');
   assert.equal(env.startedModes.length, 0);
 
-  const granted = await keep.requestNotificationPermission(context);
+  env.notificationEnabled = true;
+  keep.foreground();
   await flushQueue();
-  assert.equal(granted, true);
   assert.equal(keep.permissionMissing, false);
   assert.equal(keep.state, 'idle');
-
+  assert.equal(env.startedModes.length, 0);
   keep.sync(true);
   await flushQueue();
-  assert.equal(keep.state, 'active');
-  assert.deepEqual(env.startedModes, [['dataTransfer']]);
-});
-
-test('保活方式默认回退为 notice，音频模式先启 AVSession 与静音混音流，播控暂停与取消时彻底释放', async () => {
-  const { env, keep, context } = createKeepFixture({
-    notificationEnabled: false,
-    saved: { backgroundKeep: true, backgroundKeepMode: 'unknown_mode' }
-  });
-  await flushQueue();
-  assert.equal(keep.mode, 'notice');
-
-  await keep.setMode(context, 'audio');
-  assert.equal(env.saved.backgroundKeepMode, 'audio');
-  assert.equal(keep.permissionMissing, false);
-
-  keep.sync(true);
-  await flushQueue();
-
-  assert.equal(keep.state, 'active');
   assert.equal(keep.running, true);
-  assert.equal(env.audioSilentMix, true);
-  assert.equal(env.audioRendererOptions.rendererInfo.usage, 1);
-  // AVSession 与渲染器必须在 startBackgroundRunning(['audioPlayback']) 之前启动。
-  const renderStartIdx = env.audioEvents.indexOf('renderer:start');
-  const bgStartIdx = env.audioEvents.indexOf('bg:start:audioPlayback');
-  assert.ok(renderStartIdx >= 0 && bgStartIdx > renderStartIdx);
+  assert.deepEqual(env.startedModes, [['dataTransfer']]);
 
-  // 写入回调必须将缓冲区清零并返回 VALID (0)。
-  const buf = new ArrayBuffer(8);
-  new Uint8Array(buf).fill(0x55);
-  assert.equal(env.audioWriteCallback(buf), 0);
-  assert.deepEqual([...new Uint8Array(buf)], [0, 0, 0, 0, 0, 0, 0, 0]);
-
-  // 记录 API 26 静音暂停原因，激活后清零。
-  const taskId = env.nextTaskId;
-  env.listeners.get('continuousTaskSuspend')({ continuousTaskId: taskId, suspendReason: 16 });
-  assert.equal(keep.state, 'suspended');
-  assert.equal(keep.suspendReason, 16);
-  env.listeners.get('continuousTaskActive')({ id: taskId });
-  assert.equal(keep.state, 'active');
-  assert.equal(keep.suspendReason, 0);
-
-  // 用户在播控中心点击暂停，释放音频并标记 removed。
-  env.audioSessionCallbacks.get('pause')();
+  env.notificationEnabled = false;
+  keep.foreground();
   await flushQueue();
-  assert.equal(keep.state, 'removed');
   assert.equal(keep.running, false);
-  assert.ok(env.audioEvents.includes('renderer:release'));
-  assert.ok(env.audioEvents.includes('session:destroy'));
   assert.equal(env.stopCount, 1);
+  assert.equal(keep.permissionMissing, true);
+  env.notificationEnabled = true;
+  keep.foreground();
+  await flushQueue();
+  assert.equal(keep.running, true);
+  assert.deepEqual(env.startedModes, [['dataTransfer'], ['dataTransfer']]);
+  assert.equal(env.permissionRequests, 0);
+  assert.equal(env.settingsOpened, 0);
 });
 
-test('Clash verga 仅提供通知和画中画，旧模式不会触发定位或音频权限', async () => {
-  const { mod } = createKeepFixture();
+test('手机忽略旧版保活方式和按需运行偏好，统一按总开关启动通知任务', async () => {
+  const retired = ['backgroundKeepMode', 'trustedWifiEnabled', 'trustedWifiSsids'];
+  for (const mode of ['pip', 'audio', 'location', 'unknown']) {
+    const { env, keep } = createKeepFixture({
+      saved: { backgroundKeep: true, backgroundKeepMode: mode, trustedWifiEnabled: true, trustedWifiSsids: '["Home"]' }
+    });
+    keep.sync(true);
+    keep.setStatusVisible(true);
+    await flushQueue();
+    assert.equal(keep.needsNotification, true);
+    assert.equal(keep.running, true);
+    assert.deepEqual(env.startedModes, [['dataTransfer']]);
+    assert.equal(statusRequests(env).length, 1);
+    assert.deepEqual(env.preferenceReads.filter(key => retired.includes(key)), []);
+  }
+
+  const disabled = createKeepFixture({ saved: { backgroundKeep: false, backgroundKeepMode: 'pip' } });
+  disabled.keep.sync(true);
+  disabled.keep.setStatusVisible(true);
   await flushQueue();
-  assert.deepEqual([...mod.BACKGROUND_KEEP_MODES], ['notice', 'pip']);
-  assert.equal(mod.parseKeepMode('pip'), 'pip');
-  for (const old of ['audio', 'location', 'unknown']) assert.equal(mod.parseKeepMode(old), 'notice');
+  assert.equal(disabled.keep.state, 'off');
+  assert.equal(disabled.env.startedModes.length, 0);
+  assert.equal(disabled.env.published.length, 0);
+});
+
+test('后台保活与连接流程不再监听 Wi-Fi，也不再提供保活方式和单独授权入口', () => {
+  for (const file of ['client/Connection', 'client/BackgroundKeep']) {
+    const source = readFileSync(new URL(`../../entry/src/main/ets/${file}.ets`, import.meta.url), 'utf8');
+    assert.doesNotMatch(source, /trustedWifi|wifiManager\.on\(|wifiConnectionChange/i, file);
+  }
+  const page = readFileSync(new URL('../../entry/src/main/ets/features/tools/RunPage.ets', import.meta.url), 'utf8');
+  assert.doesNotMatch(page, /run_keep_mode|run_permission|run_section_on_demand|trustedWifi|requestNotificationPermission/i);
   const manifest = readFileSync(new URL('../../entry/src/main/module.json5', import.meta.url), 'utf8');
   assert.doesNotMatch(manifest, /ohos\.permission\.(?:LOCATION|APPROXIMATELY_LOCATION|LOCATION_IN_BACKGROUND|MICROPHONE)\b/);
-});
-
-test('audioPlayback 被系统拒绝时回滚音频驱动并保持 failed 状态而非覆写为 idle', async () => {
-  const { env, keep, context } = createKeepFixture({
-    refusedModes: ['audioPlayback'],
-    saved: { backgroundKeep: true, backgroundKeepMode: 'audio' }
-  });
-  await flushQueue();
-  assert.equal(keep.mode, 'notice');
-  assert.equal(env.audioEvents.length, 0);
-  // 仅在测试替身中显式调用上游驱动，隔离验证旧实现的异常清理。
-  await keep.setMode(context, 'audio');
-  await flushQueue();
-  keep.sync(true);
-  await flushQueue();
-
-  assert.equal(keep.state, 'failed');
-  assert.equal(keep.running, false);
-  assert.ok(env.audioEvents.includes('renderer:release'));
-  assert.ok(env.audioEvents.includes('session:destroy'));
-});
-
-test('定位模式先申请前台定位再引导后台始终允许，系统定位关闭时保持 failed，切换模式自动取消订阅', async () => {
-  const { env, keep, context } = createKeepFixture({
-    locationForeground: false,
-    locationBackground: false,
-    locationServiceEnabled: false,
-    grantLocationFgOnPrompt: true,
-    grantLocationBgOnSetting: true,
-    saved: { backgroundKeep: true, backgroundKeepMode: 'location' }
-  });
-  await flushQueue();
-  assert.equal(keep.mode, 'notice');
-  assert.equal(env.locationPromptCalls.length, 0);
-  await keep.setMode(context, 'location');
-  await flushQueue();
-  assert.equal(keep.permissionMissing, true);
-  assert.equal(keep.state, 'failed');
-
-  keep.sync(true);
-  await flushQueue();
-  assert.equal(env.startedModes.length, 0);
-
-  const granted = await keep.requestLocationPermission(context);
-  await flushQueue();
-  assert.equal(granted, true);
-  assert.deepEqual(env.locationPromptCalls, [['ohos.permission.APPROXIMATELY_LOCATION']]);
-  assert.deepEqual(env.locationSettingCalls, [['ohos.permission.LOCATION_IN_BACKGROUND']]);
-  assert.equal(keep.permissionMissing, false);
-  // 权限已齐但系统定位开关仍关闭，保持 failed。
-  assert.equal(keep.state, 'failed');
-  assert.equal(env.locationSubscriptions.length, 0);
-
-  env.locationServiceEnabled = true;
-  keep.retry();
-  await flushQueue();
-  assert.equal(keep.state, 'active');
-  assert.equal(keep.running, true);
-  assert.deepEqual(env.startedModes, [['location']]);
-  assert.equal(env.locationSubscriptions.length, 1);
-  assert.equal(env.locationSubscriptions[0].request.interval, 60);
-  assert.equal(env.locationSubscriptions[0].request.locationScenario, 0x602);
-
-  // API 26 静止暂停原因透传。
-  env.listeners.get('continuousTaskSuspend')({ continuousTaskId: env.nextTaskId, suspendReason: 15 });
-  assert.equal(keep.state, 'suspended');
-  assert.equal(keep.suspendReason, 15);
-
-  // 切到画中画时先停掉定位订阅与长时任务。
-  await keep.setMode(context, 'pip');
-  await flushQueue();
-  assert.equal(env.locationOffCount, 1);
-  assert.equal(env.stopCount, 1);
-  assert.equal(keep.state, 'active');
-});
-
-test('画中画模式不申请长时任务，准确区分展开、恢复与应用外关闭状态', async () => {
-  const { env, keep, context } = createKeepFixture({
-    saved: { backgroundKeep: true, backgroundKeepMode: 'pip' }
-  });
-  await flushQueue();
-  keep.sync(true);
-  await flushQueue();
-
-  assert.equal(env.startedModes.length, 0);
-  assert.equal(keep.state, 'active');
-  // 仅就绪、小窗尚未展开时 running 为 false。
-  assert.equal(keep.running, false);
-  assert.deepEqual(env.pipEvents, ['arm']);
-  assert.equal(env.pipTrafficUpdates.at(-1), '↑ 1.0 KB  ↓ 2.0 KB');
-
-  const opened = await keep.startPipNow();
-  assert.equal(opened, true);
-  assert.equal(keep.pipWindowVisible, true);
-  assert.equal(keep.running, true);
-
-  // 手动收起小窗保留就绪态，不进入 removed。
-  await keep.stopPipWindow();
-  assert.equal(keep.pipWindowVisible, false);
-  assert.equal(keep.state, 'active');
-
-  // 退后台自动展开后点击恢复回应用，同样保持就绪态。
-  env.pipCallback('started');
-  assert.equal(keep.running, true);
-  env.pipCallback('restored');
-  assert.equal(keep.pipWindowVisible, false);
-  assert.equal(keep.state, 'active');
-
-  // 用户点掉小窗关闭按钮，进入 removed 并 disarm，不调用 stopBackgroundRunning。
-  env.pipCallback('started');
-  env.pipCallback('closed');
-  await flushQueue();
-  assert.equal(keep.state, 'removed');
-  assert.equal(env.stopCount, 0);
-  assert.ok(env.pipEvents.includes('disarm'));
-});
-
-test('设备不支持画中画时连接后保持 failed', async () => {
-  const { keep } = createKeepFixture({
-    pipSupported: false,
-    saved: { backgroundKeep: true, backgroundKeepMode: 'pip' }
-  });
-  await flushQueue();
-  keep.sync(true);
-  await flushQueue();
-
-  assert.equal(keep.pipSupported, false);
-  assert.equal(keep.state, 'failed');
-  assert.equal(keep.running, false);
 });
 
 test('WindowInsets 在自由多窗与非自由多窗间切换沉浸式布局和避让区，销毁时注销监听', async () => {

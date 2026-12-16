@@ -133,7 +133,7 @@ export function toolEntryValue(route: ToolRoute, conn: Connection, keep: Backgro
         return $r('app.string.tools_run_foreground_only');
       }
       if (keep.permissionMissing) {
-        return $r('app.string.run_keep_state_pending_auth');
+        return $r('app.string.run_keep_state_attention');
       }
       switch (keep.state) {
         case 'active':

@@ -130,7 +130,6 @@ function loadConsumer(relative, bindings, modules = new Map()) {
     require(name) {
       if (name in bindings) { return bindings[name]; }
       if (name === '@kit.PerformanceAnalysisKit') { return { hilog: { info() {}, warn() {}, error() {} } }; }
-      if (name === '@kit.ConnectivityKit') { return { wifiManager: {} }; }
       assert.ok(name.startsWith('.'), `unexpected consumer module ${name}`);
       return loadConsumer(new URL(`${name}.ets`, file), bindings, modules);
     },

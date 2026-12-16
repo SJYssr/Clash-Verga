@@ -2985,18 +2985,6 @@
       "value": "Background"
     },
     {
-      "name": "network_keep_alive",
-      "value": "Stay connected in background"
-    },
-    {
-      "name": "network_keep_alive_footer",
-      "value": "Keeps Clash verga running in the background while connected and shows tunnel traffic in a notification. Reconnects automatically if the system reclaims the VPN process. Uses more battery."
-    },
-    {
-      "name": "network_keep_alive_state",
-      "value": "Status"
-    },
-    {
       "name": "network_keep_alive_suspended",
       "value": "Paused by the system"
     },
@@ -3014,7 +3002,7 @@
     },
     {
       "name": "network_keep_alive_notification",
-      "value": "Allow Clash verga to send notifications first"
+      "value": "Allow notifications for Clash Verga in system settings"
     },
     {
       "name": "keep_notification_title",
@@ -5441,96 +5429,8 @@
       "value": "Background keep-alive"
     },
     {
-      "name": "run_keep_mode",
-      "value": "Keep-alive mode"
-    },
-    {
-      "name": "run_keep_mode_notice",
-      "value": "Notice"
-    },
-    {
-      "name": "run_keep_mode_audio",
-      "value": "Audio"
-    },
-    {
-      "name": "run_keep_mode_location",
-      "value": "Location"
-    },
-    {
-      "name": "run_keep_mode_pip",
-      "value": "PiP"
-    },
-    {
-      "name": "run_keep_preview_audio_sub",
-      "value": "Silent mix · Media session"
-    },
-    {
-      "name": "run_keep_preview_location_sub",
-      "value": "Low-power background location"
-    },
-    {
-      "name": "run_keep_preview_location_off",
-      "value": "System location service is off"
-    },
-    {
-      "name": "run_keep_preview_pip_sub",
-      "value": "Auto on background"
-    },
-    {
-      "name": "run_keep_pip_active",
-      "value": "PiP keep-alive active"
-    },
-    {
-      "name": "run_keep_pip_open",
-      "value": "Open PiP"
-    },
-    {
-      "name": "run_keep_pip_close",
-      "value": "Close PiP"
-    },
-    {
-      "name": "run_keep_pip_failed",
-      "value": "PiP is unavailable or disabled in system settings"
-    },
-    {
-      "name": "run_keep_pip_removed",
-      "value": "PiP closed; restores on next connection"
-    },
-    {
-      "name": "run_keep_audio_removed",
-      "value": "Paused in media controls; restores on next connection"
-    },
-    {
-      "name": "run_keep_audio_unsupported",
-      "value": "Audio keep-alive is unsupported on this device"
-    },
-    {
-      "name": "run_keep_location_unsupported",
-      "value": "Location keep-alive is unsupported on this device"
-    },
-    {
-      "name": "run_keep_location_service_off",
-      "value": "Turn on system location services first"
-    },
-    {
       "name": "run_keep_suspended_low_speed",
       "value": "Paused by system due to low traffic"
-    },
-    {
-      "name": "run_keep_suspended_audio_idle",
-      "value": "Paused by system while audio is inactive"
-    },
-    {
-      "name": "run_keep_suspended_audio_mute",
-      "value": "Paused by system for silent playback"
-    },
-    {
-      "name": "run_keep_suspended_location_idle",
-      "value": "Paused by system while location is inactive"
-    },
-    {
-      "name": "run_keep_suspended_not_moved",
-      "value": "Paused by system while device is stationary"
     },
     {
       "name": "run_keep_suspended_unauthorized",
@@ -5541,56 +5441,12 @@
       "value": "Background computing"
     },
     {
-      "name": "run_keep_state_pending_auth",
-      "value": "Needs permission"
-    },
-    {
       "name": "run_keep_state_attention",
       "value": "Needs attention"
     },
     {
       "name": "run_keep_retry_inline",
       "value": "Retry"
-    },
-    {
-      "name": "run_permissions",
-      "value": "Permissions"
-    },
-    {
-      "name": "run_permission_notification",
-      "value": "Notifications"
-    },
-    {
-      "name": "run_permission_notification_hint",
-      "value": "Required for progress notification"
-    },
-    {
-      "name": "run_permission_location",
-      "value": "Background location"
-    },
-    {
-      "name": "run_permission_location_hint",
-      "value": "Set to Always allow for background keep-alive"
-    },
-    {
-      "name": "run_permission_foreground_only",
-      "value": "While in use"
-    },
-    {
-      "name": "run_permission_location_denied",
-      "value": "Background location permission (Always allow) is required"
-    },
-    {
-      "name": "permission_location_reason",
-      "value": "Used to keep the proxy connection alive in location keep-alive mode without recording or uploading coordinates"
-    },
-    {
-      "name": "permission_location_bg_reason",
-      "value": "Used to keep the proxy connection alive via low-power location updates while the app is in the background"
-    },
-    {
-      "name": "run_permission_authorize",
-      "value": "Allow"
     },
     {
       "name": "dash_quota_total",
@@ -6661,10 +6517,6 @@
       "value": "Connect on launch"
     },
     {
-      "name": "tools_search_item_trusted_wifi",
-      "value": "Trusted Wi-Fi"
-    },
-    {
       "name": "tools_search_item_live_window",
       "value": "Live window"
     },
@@ -6979,70 +6831,6 @@
     {
       "name": "run_section_connection",
       "value": "Connection"
-    },
-    {
-      "name": "run_section_on_demand",
-      "value": "On demand"
-    },
-    {
-      "name": "run_trusted_wifi_toggle",
-      "value": "Disconnect on trusted Wi-Fi"
-    },
-    {
-      "name": "run_trusted_wifi_keep_enabled",
-      "value": "Background keep-alive enabled"
-    },
-    {
-      "name": "run_trusted_wifi_current",
-      "value": "Current network"
-    },
-    {
-      "name": "run_trusted_wifi_add",
-      "value": "Add Wi-Fi"
-    },
-    {
-      "name": "run_trusted_wifi_add_title",
-      "value": "Add trusted Wi-Fi"
-    },
-    {
-      "name": "run_trusted_wifi_placeholder",
-      "value": "Wi-Fi name (SSID)"
-    },
-    {
-      "name": "run_trusted_wifi_nearby",
-      "value": "Nearby Wi-Fi"
-    },
-    {
-      "name": "run_trusted_wifi_confirm_add",
-      "value": "Add"
-    },
-    {
-      "name": "run_trusted_wifi_added",
-      "value": "Wi-Fi added"
-    },
-    {
-      "name": "run_trusted_wifi_duplicate",
-      "value": "Wi-Fi already added"
-    },
-    {
-      "name": "run_trusted_wifi_remove_title",
-      "value": "Remove \"%s\"?"
-    },
-    {
-      "name": "run_trusted_wifi_remove_action",
-      "value": "Remove"
-    },
-    {
-      "name": "run_trusted_wifi_removed",
-      "value": "Wi-Fi removed"
-    },
-    {
-      "name": "run_permission_allowed",
-      "value": "Allowed"
-    },
-    {
-      "name": "run_permission_pending",
-      "value": "Not allowed"
     },
     {
       "name": "lan_sharing_off",

@@ -10,7 +10,6 @@ import { common } from '@kit.AbilityKit';
 import { accessibility } from '@kit.AccessibilityKit';
 import { AppStorageV2 } from '@kit.ArkUI';
 import { HdsBarStyle, HdsTabs, HdsTabsBarChangeMode, HdsTabsController, HdsTabsFloatingStyle } from '@kit.UIDesignKit';
-import { backgroundKeep } from '../client/BackgroundKeep';
 import { connection, Connection } from '../client/Connection';
 import { DiagnosticFeedTarget } from '../client/Diagnostics';
 import { generalSettingsState } from '../client/GeneralSettings';
@@ -57,7 +56,6 @@ import { IconSetPreviewPage, IconSetsPage } from '../features/tools/IconSetsPage
 import { TabGlyph } from '../components/TabGlyph';
 import { WindowInsets, windowInsets } from '../components/WindowInsets';
 import { DashboardTab } from './DashboardTab';
-import { PipKeepHost } from './PipKeepHost';
 import lazy { syncDesktopWidgets } from './DesktopWidgets';
 
 enum Tab {
@@ -149,14 +147,11 @@ struct Index {
   private warmRequested: boolean = false;
   private proxiesPreloaded: boolean = false;
   private proxiesPreloadTimer: number = -1;
-  private pipHost?: PipKeepHost;
 
   aboutToAppear(): void {
     this.reduceMotion = accessibility.isAnimationReduceEnabledSync();
     accessibility.onAnimationReduceStateChange(this.reductionListener);
     this.profiles.load(this.context);
-    this.pipHost = new PipKeepHost(this.context, this.getUIContext());
-    backgroundKeep.setPipHost(this.pipHost);
     this.conn.restore(this.context);
     applyBackupPreferences(this.context).then((changed: boolean): void => {
       if (changed) { this.backupChanged(); }
@@ -180,14 +175,6 @@ struct Index {
     this.conn.observe(this.context, false);
     this.profiles.setForeground(false);
     this.installInbox.finish();
-    backgroundKeep.setPipHost(undefined);
-    this.pipHost = undefined;
-  }
-
-  // 画中画状态卡由 BuilderNode 构建，不随系统深浅色或语言切换刷新，需手动下发。
-  @Monitor('appStyle.configEpoch')
-  refreshPipColors(): void {
-    this.pipHost?.refreshColors();
   }
 
   @Monitor('installInbox.pending', 'foreground', 'profiles.loaded', 'profiles.loadError')
@@ -285,10 +272,6 @@ struct Index {
   }
 
   onPageShow(): void {
-    // 从后台经桌面图标切回时收起画中画小窗，保留退后台自动拉起；应用内手动点「开启小窗」不触发此处。
-    if (!this.foreground && backgroundKeep.pipWindowVisible) {
-      backgroundKeep.stopPipWindow().catch((): void => {});
-    }
     this.foreground = true;
     this.scheduleProxiesPreload();
   }

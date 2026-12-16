@@ -2,7 +2,7 @@
 
 ## 状态
 
-已采纳（扩展 [ADR-0038](0038-bind-vpn-host-and-background-keep.md) 与 [ADR-0046](0046-adaptive-background-keepalive-and-run-settings.md)）。
+已被 [ADR-0055](0055-notification-keepalive.md) 取代。原方案扩展了 [ADR-0038](0038-bind-vpn-host-and-background-keep.md) 与 [ADR-0046](0046-adaptive-background-keepalive-and-run-settings.md)。
 
 ## 背景
 

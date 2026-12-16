@@ -10,7 +10,6 @@ import {
   updateRuntimeOptions
 } from './CoreClient';
 import { backgroundKeep } from './BackgroundKeep';
-import { trustedWifiState } from './TrustedWifi';
 import { flushProxySelections } from './Proxies';
 import { traffic } from './Traffic';
 import { vpnHostBinding } from './VpnHostBinding';
@@ -144,11 +143,6 @@ export class Connection {
     this.context = context;
     vpnHostBinding.setListener((bootId: string): void => { this.hostLost(bootId); });
     backgroundKeep.restore(context);
-    trustedWifiState.restore(context, (): void => {
-      if (this.connected && !this.busy && this.context !== undefined) {
-        this.disconnect(this.context).catch((): void => {});
-      }
-    });
     this.filesDir = context.filesDir;
     this.prefs = preferences.getPreferencesSync(context, { name: 'settings' });
     const saved = this.prefs.getSync(PREF_MODE, '') as string;

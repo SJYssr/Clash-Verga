@@ -1811,7 +1811,7 @@ test('工具一级页设置搜索索引按关键词命中并精确拆分高亮�
   const { buildToolSearchIndex, filterToolSearchItems, splitToolHighlight } =
     h.load('features/tools/ToolSearchIndex.ets');
   const items = buildToolSearchIndex();
-  assert.ok(items.length >= 29);
+  assert.ok(items.length >= 28);
   assert.equal(new Set(items.map(item => item.id)).size, items.length);
   assert.ok(items.every(item => item.route && !['lanSharing', 'theme', 'contributors', 'accessControl'].includes(item.route)));
   for (const [locale, keepTitle] of [['zh_CN', '后台保活'], ['base', 'Background keep-alive']]) {
@@ -1827,6 +1827,7 @@ test('工具一级页设置搜索索引按关键词命中并精确拆分高亮�
     assert.equal(search('disclaimer').find(item => item.id === 'about_disclaimer')?.route, 'about');
     for (const removed of ['局域网共享', 'allow-lan', 'LAN sharing', '主题', 'theme', 'accent color',
       '访问控制', '白名单', '黑名单', '分应用代理', 'access control', 'whitelist', 'blacklist',
+      '保活方式', '画中画', '按需运行', '信任的 Wi-Fi', 'trusted wifi', 'on demand', '后台定位', '音频保活',
       '贡献者', 'contributors', '许可证', 'license', '开源组件', 'Auto-check updates']) {
       assert.equal(search(removed).length, 0);
     }
@@ -2302,25 +2303,6 @@ test('TrafficUsage 明细请求在途期间离开并重进统计页时立即重�
     assert.equal(usage.report('today').outbounds[0].name, '新代次节点');
     usage.stop('traffic-stats');
     usage.stop('dashboard');
-  } finally { await h.cleanup(); }
-});
-
-test('TrustedWifi 清洗 SSID 并去重限长，忽略未知占位值', async () => {
-  const h = createToolsHarness({
-    '@kit.AbilityKit': {},
-    '@kit.ArkData': { preferences: { getPreferencesSync: () => ({ getSync: () => '', putSync: () => {}, flush: async () => {} }) } },
-    '@kit.ConnectivityKit': { wifiManager: { getLinkedInfo: async () => ({ ssid: '' }), getScanInfoList: () => [], on: () => {}, off: () => {} } }
-  });
-  try {
-    const { normalizeWifiSsid, parseTrustedWifiList } = h.load('client/TrustedWifi.ets');
-    assert.equal(normalizeWifiSsid('"Home-5G"'), 'Home-5G');
-    assert.equal(normalizeWifiSsid('<unknown ssid>'), '');
-    assert.equal(normalizeWifiSsid('   '), '');
-    assert.deepEqual(
-      parseTrustedWifiList(JSON.stringify(['"Home-5G"', 'Office', 'Home-5G', '<unknown ssid>', ''])),
-      ['Home-5G', 'Office']
-    );
-    assert.deepEqual(parseTrustedWifiList('broken-json'), []);
   } finally { await h.cleanup(); }
 });
 
