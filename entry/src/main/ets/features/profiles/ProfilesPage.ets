@@ -67,6 +67,9 @@ export struct ProfilesPage {
   @Local removeItem: ProfileItem | undefined = undefined;
   @Local removing: boolean = false;
   @Local currentTime: number = Date.now();
+  @Local private demotedId: string = '';
+  @Local private switchSerial: number = 0;
+  private previousSelectedId: string = '';
   private rows: ListSource<ProfileItem> = new ListSource<ProfileItem>();
   private clockTimer: number = -1;
   private clockInView: boolean = false;
@@ -108,7 +111,24 @@ export struct ProfilesPage {
 
   @Monitor('store.items', 'store.current')
   onItemsChanged(): void {
-    this.rows.replace(this.store.items.filter((item: ProfileItem): boolean => item.id !== this.store.selectedId()));
+    const selectedId = this.store.selectedId();
+    const switched = this.previousSelectedId !== '' && selectedId !== '' &&
+      this.previousSelectedId !== selectedId;
+    if (switched) {
+      this.demotedId = this.previousSelectedId;
+      this.switchSerial++;
+    } else if (selectedId === '' || this.store.find(this.demotedId) === undefined) {
+      this.demotedId = '';
+    }
+    this.previousSelectedId = selectedId;
+    const nextRows = this.store.items.filter((item: ProfileItem): boolean => item.id !== selectedId);
+    if (switched && !this.reduceMotion && this.visible && this.clockInView) {
+      this.getUIContext().animateTo({ curve: SETTLE_SPRING }, (): void => {
+        this.rows.replace(nextRows);
+      });
+    } else {
+      this.rows.replace(nextRows);
+    }
   }
 
   @Monitor('store.applyError')
@@ -455,6 +475,8 @@ export struct ProfilesPage {
       ProfileCard({ item: item, store: this.store, motion: !this.reduceMotion, selected: selected,
         currentTime: this.currentTime,
         first: index === 0, last: index === this.rows.totalCount() - 1,
+        arrived: !selected && item.id === this.demotedId,
+        arriveSerial: this.switchSerial,
         onOverview: (): void => this.onOverview(item.id, this.measureCardOrigin(item, selected, index)),
         onSort: (): void => this.openSort(),
         applying: this.store.pending === item.id, running: this.store.coreReady && this.store.running === item.id,

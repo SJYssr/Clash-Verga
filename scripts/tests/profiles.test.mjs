@@ -1670,15 +1670,47 @@ test('订阅页按选中配置分组，切换时保留其他配置顺序且不�
   page.onItemsChanged();
   assert.equal(page.currentItem.id, 'p3');
   assert.deepEqual(otherIds(), ['p1', 'p2']);
+  assert.equal(page.demotedId, 'p2');
+  assert.equal(page.switchSerial, 1);
   page.store.items = [page.currentItem];
   page.onItemsChanged();
   assert.deepEqual(otherIds(), []);
+  assert.equal(page.demotedId, '');
   page.store.items = [];
   page.store.current = '';
   page.onItemsChanged();
   assert.equal(page.currentItem, undefined);
   assert.deepEqual(otherIds(), []);
   page.aboutToDisappear();
+});
+
+test('不同订阅分配互不重复的专属图标与色系，且切入正在使用前后的线框与实心图标成对切换', () => {
+  const emblemPath = path.join(featureDir, 'ProfileEmblem.ets');
+  const emblemSource = fs.readFileSync(emblemPath, 'utf8').split('@ComponentV2')[0];
+  const { resolveProfileEmblem } = load(emblemPath, emblemSource, {
+    '@kit.ArkUI': { curves: {} },
+    '../../components/AppearanceState': { AppearanceState: class {}, appAppearance: testAppearance },
+    '../../components/SymbolIcon': { SymbolIcon: {} },
+    './Profiles': { ProfileItem: class {}, ProfileStore: class {} },
+    $r: (name) => name
+  });
+  const remotes = ['a', 'b', 'c', 'd', 'e', 'f'].map(id => ({ id, isSubscription: true }));
+  const remoteSpecs = remotes.map(item =>
+    resolveProfileEmblem(item.id, true, remotes, false, false, '#7150E4', '#EEE9FF'));
+  assert.equal(new Set(remoteSpecs.map(s => s.bucket)).size, 6);
+  assert.equal(new Set(remoteSpecs.map(s => s.outlineSymbol)).size, 6);
+  assert.equal(new Set(remoteSpecs.map(s => s.activeSymbol)).size, 6);
+  for (const spec of remoteSpecs) {
+    assert.notEqual(spec.outlineSymbol, spec.activeSymbol);
+  }
+  const locals = ['l1', 'l2', 'l3'].map(id => ({ id, isSubscription: false }));
+  const localSpecs = locals.map(item =>
+    resolveProfileEmblem(item.id, false, locals, true, false, '#B6A0FF', '#3B3158'));
+  assert.equal(new Set(localSpecs.map(s => s.bucket)).size, 3);
+  // 单色主题下保持各自图标差异，颜色统一回落到主题品牌色。
+  const mono = resolveProfileEmblem('b', true, remotes, false, true, '#000000', '#EAEAEA');
+  assert.equal(mono.ink, '#000000');
+  assert.equal(mono.surface, '#EAEAEA');
 });
 
 test('订阅卡片优先复用最新摘要，迟到的旧配置和卸载后的读取不覆盖统计', async () => {

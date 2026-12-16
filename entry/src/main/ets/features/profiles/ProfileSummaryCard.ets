@@ -1,9 +1,11 @@
+import { curves } from '@kit.ArkUI';
 import { VergaSurface } from '../../components/VergaSurface';
 import { appAppearance, AppearanceState } from '../../components/AppearanceState';
 import { formatBytes, formatDate, formatUpdatedAgo } from '../../components/Format';
 import { VergaGlyph } from '../../components/VergaGlyph';
 import { uiResourceText } from '../../components/ResourceText';
 import { ProfileSummary } from '../../shared/profiles/Summary';
+import { ProfileEmblem } from './ProfileEmblem';
 import { describeError } from './ProfileErrors';
 import { ProfileItem, ProfileStore } from './Profiles';
 
@@ -99,6 +101,60 @@ export struct ProfileSummaryCard {
   @Event onOverview: () => void = (): void => {};
   @Event onEdit: () => void = (): void => {};
   @Event onUpdate: () => void = (): void => {};
+  @Local private switchOffsetY: number = 0;
+  @Local private switchScale: number = 1;
+  @Local private switchOpacity: number = 1;
+  private mounted: boolean = false;
+  private lastItemId: string = '';
+  private switchTimer: number = -1;
+  private switchEpoch: number = 0;
+
+  aboutToAppear(): void {
+    this.mounted = true;
+    this.lastItemId = this.item.id;
+  }
+
+  aboutToDisappear(): void {
+    this.mounted = false;
+    ++this.switchEpoch;
+    if (this.switchTimer >= 0) {
+      clearTimeout(this.switchTimer);
+      this.switchTimer = -1;
+    }
+  }
+
+  @Monitor('item', 'item.id')
+  onActiveProfileChanged(): void {
+    const nextId = this.item.id;
+    if (!this.mounted || nextId === this.lastItemId) {
+      return;
+    }
+    const hadPrevious = this.lastItemId !== '';
+    this.lastItemId = nextId;
+    if (!hadPrevious || this.compact || this.ghost || !this.motion) {
+      return;
+    }
+    if (this.switchTimer >= 0) {
+      clearTimeout(this.switchTimer);
+      this.switchTimer = -1;
+    }
+    const epoch = ++this.switchEpoch;
+    // 先落到下沉起点，下一帧弹性上浮回位，避免同帧批处理合并掉动画。
+    this.switchOffsetY = 22;
+    this.switchScale = 0.955;
+    this.switchOpacity = 0.62;
+    this.switchTimer = setTimeout((): void => {
+      this.switchTimer = -1;
+      if (!this.mounted || epoch !== this.switchEpoch) {
+        return;
+      }
+      this.getUIContext().animateTo({ curve: curves.responsiveSpringMotion(0.42, 0.80) }, (): void => {
+        this.switchOffsetY = 0;
+        this.switchScale = 1;
+        this.switchOpacity = 1;
+      });
+    }, 16);
+  }
 
   private muted(): ResourceColor { return this.ui.isDark ? $r('sys.color.font_secondary') : '#656A81'; }
   private rule(): ResourceColor { return this.ui.isDark ? this.ui.palette.divider : '#ECEEF5'; }
@@ -117,15 +173,14 @@ export struct ProfileSummaryCard {
   @Builder
   Identity() {
     Row({ space: this.compact ? 14 : 12 }) {
-      Stack() {
-        VergaGlyph({
-          source: this.item.isSubscription ?
-            (this.compact ? $r('app.media.sub_cloud_detail') : $r('app.media.sub_cloud')) : $r('app.media.verga_file_text'),
-          edge: this.compact ? 22 : 23, ink: this.ui.palette.brand
-        })
-      }
-      .width(this.compact ? 42 : 44).height(this.compact ? 42 : 44).borderRadius(14)
-      .backgroundColor(this.ui.palette.brandSoft)
+      ProfileEmblem({
+        item: this.item,
+        store: this.store,
+        active: !this.compact || this.store.selectedId() === this.item.id,
+        edge: this.compact ? 42 : 44,
+        radius: 14,
+        motion: this.motion && !this.compact && !this.ghost
+      })
       ProfileCaption({ item: this.item, store: this.store }).layoutWeight(1)
       if (this.store.pending === this.item.id || (this.compact && this.item.updating)) {
         LoadingProgress().width(24).height(24).color(this.ui.palette.brand)
@@ -157,6 +212,7 @@ export struct ProfileSummaryCard {
         Row().height(7).width(Math.min(100, Math.max(0, this.used() / this.total() * 100)) + '%')
           .linearGradient({ direction: GradientDirection.Right, colors: [['#8B65F3', 0], ['#DF79CC', 1]] })
           .borderRadius(4)
+          .animation(this.motion && !this.ghost ? { duration: 360, curve: Curve.EaseOut } : { duration: 0 })
       }
       .width('100%').height(7).borderRadius(4).clip(true)
       .backgroundColor(this.ui.isDark ? this.ui.palette.track : '#EAECF4')
@@ -256,6 +312,9 @@ export struct ProfileSummaryCard {
         { level: ClickEffectLevel.LIGHT, scale: 0.98 } : null)
       .accessibilityDescription($r('app.string.profile_details_title'))
       .id('subscription-overview')
+      .translate({ y: this.switchOffsetY })
+      .scale({ x: this.switchScale, y: this.switchScale })
+      .opacity(this.switchOpacity)
       .onClick((): void => {
         if (!this.item.updating && this.store.pending === '') {
           this.onOverview();

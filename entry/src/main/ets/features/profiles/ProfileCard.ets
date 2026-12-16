@@ -1,4 +1,4 @@
-import { VergaTile } from '../../components/VergaTile';
+import { curves } from '@kit.ArkUI';
 import { AppearanceState, appAppearance } from '../../components/AppearanceState';
 import {
   HEADER_MENU_FONT, HEADER_MENU_RADIUS, HEADER_MENU_SUB_MODE, HEADER_MENU_WIDTH, HEADER_SUB_MENU_WIDTH
@@ -6,6 +6,7 @@ import {
 import { menuIcon, menuSymbol } from '../../components/MenuIcon';
 import { SymbolIcon } from '../../components/SymbolIcon';
 import { VergaGlyph } from '../../components/VergaGlyph';
+import { ProfileEmblem } from './ProfileEmblem';
 import { ProfileItem, ProfileStore } from './Profiles';
 import { ProfileCaption, ProfileSummaryCard } from './ProfileSummaryCard';
 
@@ -23,6 +24,8 @@ export struct ProfileCard {
   @Param first: boolean = false;
   @Param last: boolean = false;
   @Param ghost: boolean = false;
+  @Param arrived: boolean = false;
+  @Param arriveSerial: number = 0;
   @Event onOverview: () => void = (): void => {};
   @Event onSort: () => void = (): void => {};
   @Event onSelect: () => void = (): void => {};
@@ -37,7 +40,134 @@ export struct ProfileCard {
   @Param runtimePreviewAvailable: boolean = false;
   @Event onRuntimePreview: () => void = (): void => {};
   @Event onDetails: () => void = (): void => {};
+  @Local private launching: boolean = false;
+  @Local private arrowOffsetY: number = 0;
+  @Local private arrowScale: number = 1;
+  @Local private buttonScale: number = 1;
+  @Local private rowOffsetY: number = 0;
+  @Local private rowScale: number = 1;
+  @Local private rowOpacity: number = 1;
   private contextMenuOpen: boolean = false;
+  private mounted: boolean = false;
+  private launchTimer: number = -1;
+  private demoteTimer: number = -1;
+  private lastArriveSerial: number = 0;
+  private seenItemId: string = '';
+
+  aboutToAppear(): void {
+    this.mounted = true;
+    this.seenItemId = this.item.id;
+    if (this.arrived && this.arriveSerial > 0 && !this.ghost && !this.selected && this.motion) {
+      this.lastArriveSerial = this.arriveSerial;
+      this.playDemoteEntrance();
+    }
+  }
+
+  aboutToDisappear(): void {
+    this.mounted = false;
+    this.clearLaunchTimer();
+    this.clearDemoteTimer();
+  }
+
+  private clearLaunchTimer(): void {
+    if (this.launchTimer >= 0) {
+      clearTimeout(this.launchTimer);
+      this.launchTimer = -1;
+    }
+  }
+
+  private clearDemoteTimer(): void {
+    if (this.demoteTimer >= 0) {
+      clearTimeout(this.demoteTimer);
+      this.demoteTimer = -1;
+    }
+  }
+
+  private resetMotionState(): void {
+    this.launching = false;
+    this.arrowOffsetY = 0;
+    this.arrowScale = 1;
+    this.buttonScale = 1;
+    this.rowOffsetY = 0;
+    this.rowScale = 1;
+    this.rowOpacity = 1;
+  }
+
+  @Monitor('item', 'item.id')
+  onItemRecycled(): void {
+    if (this.item.id === this.seenItemId) {
+      return;
+    }
+    this.seenItemId = this.item.id;
+    this.clearLaunchTimer();
+    this.clearDemoteTimer();
+    this.resetMotionState();
+  }
+
+  @Monitor('arrived', 'arriveSerial')
+  onArrivedChanged(): void {
+    if (!this.mounted || !this.arrived || this.arriveSerial === 0 ||
+      this.arriveSerial === this.lastArriveSerial || this.ghost || this.selected || !this.motion) {
+      return;
+    }
+    this.lastArriveSerial = this.arriveSerial;
+    this.playDemoteEntrance();
+  }
+
+  private playDemoteEntrance(): void {
+    this.clearDemoteTimer();
+    // 先落到上方起点，下一帧弹性落入「其他配置」行位，避免同帧批处理吞掉过渡。
+    this.rowOffsetY = -16;
+    this.rowScale = 0.97;
+    this.rowOpacity = 0.48;
+    this.demoteTimer = setTimeout((): void => {
+      this.demoteTimer = -1;
+      if (!this.mounted) {
+        return;
+      }
+      this.getUIContext().animateTo({ curve: curves.responsiveSpringMotion(0.44, 0.84) }, (): void => {
+        this.rowOffsetY = 0;
+        this.rowScale = 1;
+        this.rowOpacity = 1;
+      });
+    }, 16);
+  }
+
+  private triggerQuickUse(): void {
+    if (this.contextMenuOpen || !this.canQuickUse() || this.launching) {
+      return;
+    }
+    if (!this.motion) {
+      this.onSelect();
+      return;
+    }
+    this.clearLaunchTimer();
+    this.launching = true;
+    const ui = this.getUIContext();
+    ui.animateTo({ curve: curves.responsiveSpringMotion(0.28, 0.72) }, (): void => {
+      this.arrowOffsetY = -8;
+      this.arrowScale = 1.16;
+      this.buttonScale = 1.08;
+      this.rowOffsetY = -5;
+      this.rowScale = 0.985;
+    });
+    this.launchTimer = setTimeout((): void => {
+      this.launchTimer = -1;
+      if (!this.mounted) {
+        return;
+      }
+      this.onSelect();
+      this.launchTimer = setTimeout((): void => {
+        this.launchTimer = -1;
+        if (!this.mounted) {
+          return;
+        }
+        this.getUIContext().animateTo({ curve: curves.responsiveSpringMotion(0.36, 0.82) }, (): void => {
+          this.resetMotionState();
+        });
+      }, 260);
+    }, 95);
+  }
 
   @Builder
   DetailsMenu() {
@@ -126,24 +256,31 @@ export struct ProfileCard {
           LoadingProgress().width(20).height(20).color(this.appStyle.palette.brand)
         } else {
           Button({ type: ButtonType.Circle }) {
-            SymbolIcon({ symbol: $r('sys.symbol.arrow_up'), iconSize: 17, iconColor: this.appStyle.palette.brand })
+            Stack() {
+              SymbolIcon({
+                symbol: $r('sys.symbol.arrow_up'),
+                iconSize: 17,
+                iconColor: this.launching ? this.appStyle.palette.onBrand : this.appStyle.palette.brand
+              })
+            }
+            .translate({ y: this.arrowOffsetY })
+            .scale({ x: this.arrowScale, y: this.arrowScale })
           }
           .stateEffect(false)
-          .attributeModifier(this.appStyle.buttonLight('inline'))
+          .attributeModifier(this.appStyle.buttonLight(this.launching ? 'brand' : 'inline'))
           .width(34)
           .height(34)
           .padding(0)
-          .backgroundColor(this.appStyle.palette.brandSoft)
-          .opacity(this.canQuickUse() ? 1 : 0.45)
+          .backgroundColor(this.launching ? this.appStyle.palette.brand : this.appStyle.palette.brandSoft)
+          .scale({ x: this.buttonScale, y: this.buttonScale })
+          .opacity(this.canQuickUse() || this.launching ? 1 : 0.45)
           .clickEffect(this.motion ? { level: ClickEffectLevel.LIGHT, scale: 0.92 } : null)
           .enabled(this.canQuickUse())
           .responseRegion({ x: -5, y: -5, width: 44, height: 44 })
           .id('profile-quick-use-' + this.item.id)
           .accessibilityText($r('app.string.profile_overview_use'))
           .onClick((): void => {
-            if (!this.contextMenuOpen && this.canQuickUse()) {
-              this.onSelect();
-            }
+            this.triggerQuickUse();
           })
         }
       }
@@ -157,8 +294,7 @@ export struct ProfileCard {
   @Builder
   AlternativeBody() {
     Row({ space: 12 }) {
-      VergaTile({ name: this.item.isSubscription ? 'subscription' : 'profiles',
-        source: this.item.isSubscription ? $r('app.media.sub_remote') : $r('app.media.sub_local') })
+      ProfileEmblem({ item: this.item, store: this.store, active: false, edge: 34, radius: 11, motion: false })
       ProfileCaption({ store: this.store, item: this.item, small: true }).layoutWeight(1)
       if (!this.applying && !this.item.updating && this.running) {
         Text($r('app.string.profile_running')).fontColor(this.appStyle.palette.brand).fontSize(12)
@@ -183,6 +319,9 @@ export struct ProfileCard {
         .width('100%')
         .attributeModifier(this.appStyle.buttonLight('inline'))
         .clickEffect(this.motion ? { level: ClickEffectLevel.LIGHT, scale: 0.98 } : null)
+        .translate({ y: this.rowOffsetY })
+        .scale({ x: this.rowScale, y: this.rowScale })
+        .opacity(this.rowOpacity)
         .onClick((): void => { if (!this.contextMenuOpen) { this.onOverview(); } })
       }
       if (!this.last) {
