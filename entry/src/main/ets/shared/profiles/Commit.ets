@@ -118,6 +118,7 @@ export async function commitCandidate(env: UpdateEnv, profile: string, candidate
         await readOptionalText(statePath(env.filesDir, subscription.id)) : undefined;
       checkProfileCommit(eligible);
       let replaced = false;
+      const hasFreshDownloadState = change.state !== undefined;
       try {
         if (subscription !== undefined && change.state === undefined) {
           const previous = oldState !== undefined ? JSON.parse(oldState) as SubscriptionState :
@@ -154,6 +155,10 @@ export async function commitCandidate(env: UpdateEnv, profile: string, candidate
           if (latest.current === '' && change.selectOnCreate !== false) {
             latest.current = profile;
           }
+        } else if (hasFreshDownloadState && !record.nameEdited && change.state?.name !== undefined &&
+          change.state.name.trim() !== '') {
+          // 未手动锁定名称的订阅在拉取到新响应头名称时同步更新显示名（如更换订阅链接或服务端改名）。
+          record.name = uniqueProfileName(latest, change.state.name, record.id);
         }
         record.contentRevision = summary.revision;
         record.updatedAt = change.state?.updatedAt ?? Date.now();

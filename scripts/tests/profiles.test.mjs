@@ -1903,6 +1903,64 @@ test('更新订阅返回 HTTP 400 时，列表页与详情页弹窗均展开嵌�
   assert.deepEqual(overviewToasts, ['下载失败：服务器返回 400']);
 });
 
+test('更换订阅链接且未手动改名时自动更新为新订阅名称，手动改名则保留自定义名称', async () => {
+  await sandbox(async (dir) => {
+    const fixture = await actualProfileConsumer(dir, { subscription: true });
+    try {
+      const original = (await fixture.store.readListAsync(dir)).subscriptions[0];
+      const initial = (await fixture.store.readListAsync(dir)).profiles[0];
+      // 模拟旧订阅已有手动锁定名称，随后在编辑页仅更换订阅链接。
+      assert.equal(await fixture.view.edit('p1', {
+        name: 'Old Provider', url: original.url, autoUpdate: true, intervalMinutes: 1440,
+        baseName: initial.name, baseUrl: original.url
+      }), undefined);
+      assert.equal((await fixture.store.readListAsync(dir)).profiles[0].nameEdited, true);
+
+      // 更换为返回新 Content-Disposition 的订阅链接：应解除旧名锁定并更新为服务端新名称。
+      const firstReplace = fixture.view.edit('p1', {
+        name: 'Old Provider', url: 'https://new-sub.invalid/feed', autoUpdate: true, intervalMinutes: 1440,
+        baseName: 'Old Provider', baseUrl: original.url
+      });
+      const firstRequest = await fixture.take('/feed');
+      firstRequest.respondSource(
+        'proxies:\n  - { name: NewNode, type: http, server: 1.1.1.1, port: 443 }\n',
+        { 'Content-Disposition': "attachment; filename*=UTF-8''%E6%96%B0%E8%AE%A2%E9%98%85" }
+      );
+      assert.equal(await firstReplace, undefined);
+      assert.equal(fixture.view.find('p1').name, '新订阅');
+      assert.equal((await fixture.store.readListAsync(dir)).profiles[0].name, '新订阅');
+      assert.equal((await fixture.store.readListAsync(dir)).profiles[0].nameEdited, false);
+
+      // 再更换为不带 Content-Disposition 的链接：不能停留在旧名「新订阅」，应回退为新链接主机名。
+      const secondReplace = fixture.view.edit('p1', {
+        name: '新订阅', url: 'https://plain-host.invalid/plain', autoUpdate: true, intervalMinutes: 1440,
+        baseName: '新订阅', baseUrl: 'https://new-sub.invalid/feed'
+      });
+      const secondRequest = await fixture.take('/plain');
+      secondRequest.respondSource('proxies:\n  - { name: HostNode, type: http, server: 1.1.1.1, port: 443 }\n', {});
+      assert.equal(await secondReplace, undefined);
+      assert.equal(fixture.view.find('p1').name, 'plain-host.invalid');
+      assert.equal((await fixture.store.readListAsync(dir)).profiles[0].nameEdited, false);
+
+      // 同时更换链接并手动填写新名称：保留手动名称，不被服务端 Content-Disposition 覆盖。
+      const thirdReplace = fixture.view.edit('p1', {
+        name: '我的主力', url: 'https://custom-host.invalid/custom', autoUpdate: true, intervalMinutes: 1440,
+        baseName: 'plain-host.invalid', baseUrl: 'https://plain-host.invalid/plain'
+      });
+      const thirdRequest = await fixture.take('/custom');
+      thirdRequest.respondSource(
+        'proxies:\n  - { name: CustomNode, type: http, server: 1.1.1.1, port: 443 }\n',
+        { 'Content-Disposition': 'attachment; filename=ServerName.yaml' }
+      );
+      assert.equal(await thirdReplace, undefined);
+      assert.equal(fixture.view.find('p1').name, '我的主力');
+      assert.equal((await fixture.store.readListAsync(dir)).profiles[0].nameEdited, true);
+    } finally {
+      await fixture.close();
+    }
+  });
+});
+
 
 const scriptsPath = path.join(etsDir, 'shared/profiles/Scripts.ets');
 const scripts = load(scriptsPath, fs.readFileSync(scriptsPath, 'utf8').replace(/^@Concurrent\s*$/gm, ''));

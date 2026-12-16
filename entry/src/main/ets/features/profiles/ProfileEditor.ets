@@ -220,11 +220,16 @@ export struct ProfileEditor {
         content: this.draft.content, baseContentRevision: this.draft.baseContentRevision,
         baseName: this.draft.baseName, baseUrl: this.draft.baseLink, baseAgeSecretKey: this.draft.baseAgeSecretKey };
       const failure = await this.store.edit(this.draft.id, edit);
+      const latest = this.store.find(this.draft.id);
       if (failure !== undefined) {
         this.reportFailure(failure);
-        if (failure === 'metadata_saved') { this.draft.saved(); }
+        if (failure === 'metadata_saved') {
+          if (latest !== undefined) { this.draft.name = latest.name; }
+          this.draft.saved();
+        }
         return false;
       }
+      if (latest !== undefined) { this.draft.name = latest.name; }
       this.draft.saved();
       this.toast($r('app.string.profile_saved_toast'));
       if (this.appeared) { this.onSaved(); }

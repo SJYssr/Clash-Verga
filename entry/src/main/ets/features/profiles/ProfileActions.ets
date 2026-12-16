@@ -1,11 +1,11 @@
 import { fileIo as fs } from '@kit.CoreFileKit';
-import { validSubscriptionUrl } from '../../shared/profiles/Download';
+import { hostOf, validSubscriptionUrl } from '../../shared/profiles/Download';
 import { ProfileError } from '../../shared/profiles/Errors';
 import { isProxyShareLink } from '../../shared/profiles/ShareProfile';
 import {
   candidatePath, checkProfileCommit, findProfile, findSubscription, intervalMinutes, listPath, newId, ProfileList,
   ProfileRecord, readListAsync, readOptionalText, removeProfileFile, selectedPath, statePath, SubscriptionRecord,
-  summaryPath, withProfileStorage, withProfileTask, writeList,
+  summaryPath, uniqueProfileName, withProfileStorage, withProfileTask, writeList,
   writeProfileText, yamlPath
 } from '../../shared/profiles/Store';
 import { commitCandidate, ProfileCandidateChange, UpdateEnv } from '../../shared/profiles/Updater';
@@ -54,6 +54,7 @@ function applyMetadata(list: ProfileList, id: string, edit: ProfileEdit): boolea
   if (edit.baseName !== undefined && record.name !== edit.baseName && record.name !== name) {
     throw new ProfileError('conflict');
   }
+  let urlChanged = false;
   let sourceChanged = false;
   const sub = findSubscription(list, record.subscription);
   if (sub !== undefined) {
@@ -76,7 +77,8 @@ function applyMetadata(list: ProfileList, id: string, edit: ProfileEdit): boolea
     if (edit.baseAgeSecretKey !== undefined && oldKey !== edit.baseAgeSecretKey && oldKey !== newKey) {
       throw new ProfileError('conflict');
     }
-    sourceChanged = source !== sub.url || newKey !== oldKey;
+    urlChanged = source !== sub.url;
+    sourceChanged = urlChanged || newKey !== oldKey;
     if (sourceChanged) {
       sub.url = source;
       sub.ageSecretKey = newKey === '' ? undefined : newKey;
@@ -89,6 +91,13 @@ function applyMetadata(list: ProfileList, id: string, edit: ProfileEdit): boolea
   if (record.name !== name) {
     record.name = name;
     record.nameEdited = true;
+  } else if (urlChanged) {
+    // 更换订阅链接且未手动输入新名称时，解除旧名称锁定并先按新链接主机名重置，拉取到新响应头后再自动更新。
+    record.nameEdited = false;
+    const host = hostOf(edit.url.trim());
+    if (host !== '') {
+      record.name = uniqueProfileName(list, host, record.id);
+    }
   }
   return sourceChanged;
 }

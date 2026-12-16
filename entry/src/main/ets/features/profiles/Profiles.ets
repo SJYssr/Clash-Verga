@@ -411,6 +411,7 @@ export class ProfileStore {
       if (sourceChanged) {
         const failure = await this.update(id);
         if (failure !== undefined) { return 'metadata_saved'; }
+        this.markLocalMutation();
       }
       return undefined;
     } catch (e) {
