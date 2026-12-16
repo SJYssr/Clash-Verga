@@ -102,7 +102,11 @@ func readProbeRequest(r *http.Request) (RequestBody, *regexp.Regexp, error) {
 	}
 	for name, value := range options.Headers {
 		switch http.CanonicalHeaderKey(name) {
-		case "User-Agent", "Accept", "Content-Type", "Authorization":
+		case "User-Agent", "Accept", "Content-Type":
+		case "Authorization":
+			if options.BodyMode == "favicon" {
+				return options, nil, errors.New("invalid_probe_headers")
+			}
 		default:
 			return options, nil, errors.New("invalid_probe_headers")
 		}
@@ -113,6 +117,12 @@ func readProbeRequest(r *http.Request) (RequestBody, *regexp.Regexp, error) {
 		}
 	}
 	switch options.BodyMode {
+	case "favicon":
+		if options.Method != http.MethodGet || options.Body != "" || options.ScanPattern != "" {
+			return options, nil, errors.New("invalid_probe_favicon")
+		}
+		options.NoRedirect = true
+		return options, nil, nil
 	case "none", "small", "html", "json":
 		if options.ScanPattern != "" {
 			return options, nil, errors.New("invalid_probe_scan_pattern")
@@ -269,7 +279,8 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if response != nil {
 		defer response.Body.Close()
 	}
-	if err == nil && options.Method != http.MethodHead {
+	if err == nil && options.Method != http.MethodHead &&
+		(options.BodyMode != "favicon" || response.StatusCode == http.StatusOK) {
 		body, err = ReadBody(response.Body, options.BodyMode, pattern)
 	}
 	if r.Context().Err() != nil {

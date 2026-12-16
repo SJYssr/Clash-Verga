@@ -18,6 +18,8 @@ const (
 func ReadBody(body io.Reader, mode string, pattern *regexp.Regexp) (string, error) {
 	var limit int64
 	switch mode {
+	case "favicon":
+		return readFavicon(body)
 	case "none":
 		return "", nil
 	case "small":

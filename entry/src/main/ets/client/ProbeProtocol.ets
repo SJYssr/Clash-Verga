@@ -1,5 +1,5 @@
 export type ProbeMethod = 'GET' | 'HEAD' | 'POST';
-export type ProbeBodyMode = 'none' | 'small' | 'html' | 'scan' | 'json';
+export type ProbeBodyMode = 'none' | 'small' | 'html' | 'scan' | 'json' | 'favicon';
 
 export interface ProbeRequestOptions {
   url: string;
