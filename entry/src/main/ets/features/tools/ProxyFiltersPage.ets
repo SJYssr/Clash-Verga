@@ -523,7 +523,7 @@ struct ProxyFilterHeaderButton {
     Button({ type: ButtonType.Circle }) {
       SymbolIcon({ symbol: this.icon, iconSize: HEADER_ICON_SIZE, iconColor: $r('sys.color.font_primary') })
     }
-    .attributeModifier(HEADER_ACTION).systemMaterial(this.appStyle.headerMaterial())
+    .attributeModifier(HEADER_ACTION).stateEffect(false).attributeModifier(this.appStyle.buttonLight())
     .accessibilityText(this.label).enabled(this.available).onClick((): void => this.onPress())
   }
 }
@@ -572,6 +572,7 @@ struct ProxyFilterRow {
     .backgroundColor(this.selected ? this.appStyle.palette.tileBackground : this.appStyle.palette.cardBackground)
     .borderRadius({ topLeft: this.first ? 22 : 0, topRight: this.first ? 22 : 0,
       bottomLeft: this.last ? 22 : 0, bottomRight: this.last ? 22 : 0 })
+    .attributeModifier(this.appStyle.buttonLight('inline'))
     .accessibilitySelected(this.selected).onClick((): void => this.onTap())
     .gesture(LongPressGesture().onAction((): void => { this.onLongPress(); }))
   }

@@ -32,6 +32,7 @@ export struct LatestPill {
         }
         .padding({ left: 16, right: 16, top: 10, bottom: 10 })
       }
+      .stateEffect(false).attributeModifier(this.appStyle.buttonLight('brand'))
       .backgroundColor(this.appStyle.palette.brand)
       .shadow({ radius: 16, offsetY: 4, color: $r('app.color.dashboard_shadow') })
       .margin({ bottom: 20 })

@@ -454,7 +454,7 @@ export struct ResourcesPage {
         }
       }
       .attributeModifier(HEADER_ACTION)
-      .systemMaterial(this.appStyle.headerMaterial())
+      .stateEffect(false).attributeModifier(this.appStyle.buttonLight())
       .enabled(this.canSyncAll() && !this.isAnySyncing())
       .accessibilityText($r('app.string.action_update_all'))
       .accessibilityDescription(this.isAnySyncing() ?
@@ -495,7 +495,8 @@ export struct ResourcesPage {
           .width('100%')
           .alignItems(HorizontalAlign.Start)
         }, (item: GeoResourceStatus): string => item.id)
-        Button($r('app.string.action_close')).fontFamily(this.appStyle.fontFamily).onClick((): void => { this.failuresShown = false; })
+        Button($r('app.string.action_close')).stateEffect(false).attributeModifier(this.appStyle.buttonLight('brand'))
+          .fontFamily(this.appStyle.fontFamily).onClick((): void => { this.failuresShown = false; })
       }
       .width('100%')
       .alignItems(HorizontalAlign.Start)
@@ -566,7 +567,7 @@ export struct ResourcesPage {
 
   @Builder
   private ActionMenuButton(label: Resource, icon: Resource, onSelect: () => void) {
-    Button({ type: ButtonType.Normal, buttonStyle: ButtonStyleMode.NORMAL, stateEffect: true }) {
+    Button({ type: ButtonType.Normal, buttonStyle: ButtonStyleMode.NORMAL, stateEffect: false }) {
       Row({ space: 12 }) {
         SymbolIcon({ symbol: icon, iconSize: 22, iconColor: $r('sys.color.font_primary') })
         Text(label)
@@ -579,6 +580,7 @@ export struct ResourcesPage {
       }
       .width('100%')
     }
+    .attributeModifier(this.appStyle.buttonLight('inline'))
     .width('100%')
     .constraintSize({ minHeight: 56 })
     .padding({ left: 16, right: 16, top: 16, bottom: 16 })
@@ -613,6 +615,7 @@ export struct ResourcesPage {
         }
       }
       Button($r('app.string.action_cancel'))
+        .stateEffect(false).attributeModifier(this.appStyle.buttonLight())
         .fontFamily(this.appStyle.fontFamily)
         .width('100%')
         .constraintSize({ minHeight: 48 })
@@ -656,6 +659,7 @@ export struct ResourcesPage {
         }
       }
       Button($r('app.string.action_cancel'))
+        .stateEffect(false).attributeModifier(this.appStyle.buttonLight())
         .fontFamily(this.appStyle.fontFamily)
         .width('100%')
         .constraintSize({ minHeight: 48 })
@@ -866,7 +870,8 @@ export struct ResourcesPage {
                 Text(item.url).fontFamily(this.appStyle.fontFamily).fontSize(13).fontColor($r('sys.color.font_secondary'))
                   .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
               }.width('100%').alignItems(HorizontalAlign.Start)
-            }.layoutWeight(1).height(56).padding(0).backgroundColor(Color.Transparent)
+            }.stateEffect(false).attributeModifier(this.appStyle.buttonLight('inline'))
+                .layoutWeight(1).height(56).padding(0).backgroundColor(Color.Transparent)
               .enabled(this.syncingScript === '').onClick((): void => this.onScript(item.id))
             Text(formatUpdatedAgo(item.updatedAt, this.store.now)).fontSize(13).fontColor($r('sys.color.font_secondary'))
             Button({ type: ButtonType.Circle, buttonStyle: ButtonStyleMode.NORMAL }) {
@@ -875,7 +880,8 @@ export struct ResourcesPage {
               } else {
                 SymbolIcon({ symbol: $r('sys.symbol.arrow_clockwise'), iconSize: 20, iconColor: $r('sys.color.font_secondary') })
               }
-            }.width(40).height(40).backgroundColor(Color.Transparent).enabled(this.syncingScript === '')
+            }.stateEffect(false).attributeModifier(this.appStyle.buttonLight())
+                .width(40).height(40).backgroundColor(Color.Transparent).enabled(this.syncingScript === '')
               .accessibilityText($r('app.string.script_sync')).onClick((): void => { this.syncScripts([item]); })
           }.width('100%').height(64).padding({ left: 16, right: 8 })
         }, (item: ConfigScript): string => item.id)
@@ -936,6 +942,7 @@ export struct ResourcesPage {
                         .constraintSize({ minHeight: 64 })
                         .padding({ left: 16, right: 16, top: 12, bottom: 12 })
                       }
+                      .stateEffect(false).attributeModifier(this.appStyle.buttonLight('inline'))
                       .width('100%').borderRadius(0).buttonStyle(ButtonStyleMode.NORMAL)
                       .backgroundColor(Color.Transparent)
                       .enabled(this.store.loaded && !this.store.saving && this.store.settingsError === '')
@@ -969,6 +976,7 @@ export struct ResourcesPage {
                   Column({ space: 12 }) {
                     Text(geoErrorText(this.store.settingsError)).fontFamily(this.appStyle.fontFamily).fontSize(13).fontColor($r('app.color.status_error'))
                     Button($r('app.string.geo_reset_settings'))
+                      .stateEffect(false).attributeModifier(this.appStyle.buttonLight())
                       .fontFamily(this.appStyle.fontFamily)
                       .buttonStyle(ButtonStyleMode.NORMAL)
                       .enabled(!this.store.saving)

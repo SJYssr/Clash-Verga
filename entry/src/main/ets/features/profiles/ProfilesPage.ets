@@ -317,6 +317,7 @@ export struct ProfilesPage {
               ink: this.appStyle.isDark ? $r('sys.color.icon_primary') : '#191B2E' })
           }
         }
+        .stateEffect(false).attributeModifier(this.appStyle.buttonLight())
         .attributeModifier(HEADER_ACTION).backgroundColor(this.appStyle.palette.cardBackground)
         .id('subscriptions-refresh').accessibilityText($r('app.string.action_update_all'))
         .enabled(!this.store.updatingAll).onClick((): void => { this.updateAll(); })
@@ -324,6 +325,7 @@ export struct ProfilesPage {
       Button({ type: ButtonType.Circle }) {
         VergaGlyph({ source: $r('app.media.sub_add'), edge: 21, ink: this.appStyle.palette.onBrand })
       }
+      .stateEffect(false).attributeModifier(this.appStyle.buttonLight('brand'))
       .attributeModifier(HEADER_ACTION).backgroundColor(this.appStyle.palette.brand)
       .id('subscriptions-add').accessibilityText($r('app.string.action_add_subscription'))
       .enabled(this.store.loaded && this.store.loadError === '' && !this.scanningQr)
@@ -360,6 +362,7 @@ export struct ProfilesPage {
           .textAlign(TextAlign.Center).maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis })
       }
     }
+    .stateEffect(false).attributeModifier(this.appStyle.buttonLight('inline'))
     .layoutWeight(1).height(94).padding({ left: 4, right: 4 }).borderRadius(20)
     .backgroundColor(this.appStyle.palette.cardBackground).id('subscription-import-' + method)
     .clickEffect(this.reduceMotion ? null : { level: ClickEffectLevel.LIGHT, scale: 0.97 })
@@ -414,7 +417,8 @@ export struct ProfilesPage {
         Column({ space: 12 }) {
           Text($r('app.string.profile_load_error', describeError(this.store.loadError)))
             .fontFamily(this.appStyle.fontFamily).fontColor($r('app.color.status_error'))
-          Button($r('app.string.action_update')).fontFamily(this.appStyle.fontFamily)
+          Button($r('app.string.action_update')).stateEffect(false).attributeModifier(this.appStyle.buttonLight('brand'))
+              .fontFamily(this.appStyle.fontFamily)
             .onClick((): void => this.store.retryLoad())
         }.width('100%').padding(16)
       }

@@ -68,6 +68,10 @@ export struct DashboardExitDetails {
     }
   }
 
+  private canRetry(field: DashboardExitDetailField): boolean {
+    return field.retry === true && this.appeared && this.visible && !this.probe.busy && !this.probe.qualityBusy;
+  }
+
   @Builder
   DetailField(field: DashboardExitDetailField) {
     Row({ space: 16 }) {
@@ -106,11 +110,8 @@ export struct DashboardExitDetails {
     .width('100%')
     .alignItems(VerticalAlign.Top)
     .accessibilityDescription(field.retry ? uiResourceText(this.getUIContext(), $r('app.string.dash_retry_exit')) : '')
-    .onClick((): void => {
-      if (field.retry && this.appeared && this.visible && !this.probe.busy && !this.probe.qualityBusy) {
-        this.onRefresh();
-      }
-    })
+    .attributeModifier(this.appStyle.buttonLight('inline', this.canRetry(field)))
+    .onClick((): void => { if (this.canRetry(field)) { this.onRefresh(); } })
   }
 
   build() {
@@ -210,6 +211,7 @@ export struct DashboardExitDetails {
       .align(Alignment.TopStart)
       .scrollBar(BarState.Off)
       Button($r('app.string.dash_copy_ip'))
+        .stateEffect(false).attributeModifier(this.appStyle.buttonLight('brand'))
         .fontFamily(this.appStyle.fontFamily)
         .width('100%')
         .height(40)

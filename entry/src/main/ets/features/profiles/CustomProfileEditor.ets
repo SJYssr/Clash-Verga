@@ -98,7 +98,8 @@ struct CustomProfileRow {
   IconAction($$: CustomProfileIconAction) {
     Button({ type: ButtonType.Circle, buttonStyle: ButtonStyleMode.TEXTUAL }) {
       SymbolIcon({ symbol: $$.icon, iconSize: 17, iconColor: $r('sys.color.font_secondary') })
-    }.width(40).height(40).enabled($$.available)
+    }.stateEffect(false).attributeModifier(this.style.buttonLight())
+        .width(40).height(40).enabled($$.available)
       .accessibilityText(uiResourceText(this.getUIContext(), $$.label)).onClick((): void => $$.invoke())
   }
 
@@ -113,7 +114,8 @@ struct CustomProfileRow {
               .fontColor($r('sys.color.font_secondary')).width('100%')
           }
         }.alignItems(HorizontalAlign.Start).padding({ left: 16, right: 12, top: 8, bottom: 8 }).width('100%')
-      }.layoutWeight(1).constraintSize({ minHeight: 56 })
+      }.stateEffect(false).attributeModifier(this.style.buttonLight('inline'))
+        .layoutWeight(1).constraintSize({ minHeight: 56 })
       .accessibilityText(uiResourceText(this.getUIContext(), this.entry.label)).onClick((): void => this.onOpen())
       if (this.ordered) {
         this.IconAction({ icon: $r('sys.symbol.chevron_up'), label: $r('app.string.custom_move_up'),
@@ -635,6 +637,7 @@ export struct CustomProfileEditor {
   @Builder
   Action(label: ResourceStr, action: () => void) {
     Button(label, { type: ButtonType.Normal, buttonStyle: ButtonStyleMode.NORMAL })
+      .stateEffect(false).attributeModifier(this.style.buttonLight('inline'))
       .fontFamily(this.style.fontFamily).fontSize(15).borderRadius(22).constraintSize({ minHeight: 44 })
       .enabled(!this.draft.busy).onClick(action)
   }

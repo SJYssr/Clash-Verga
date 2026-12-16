@@ -204,6 +204,7 @@ export struct ContributorsPage {
       }
       .width('100%')
     }
+    .stateEffect(false).attributeModifier(this.appStyle.buttonLight('inline'))
     .id(CARD_ID)
     .width('100%')
     .padding(0)
@@ -262,6 +263,7 @@ export struct ContributorsPage {
           .padding({ left: 14, right: 16, top: 8, bottom: 8 })
           .alignItems(VerticalAlign.Center)
         }
+        .stateEffect(false).attributeModifier(this.appStyle.buttonLight('inline'))
         .id(`contributor_row_${person.key}`)
         .width('100%')
         .padding(0)
@@ -291,6 +293,7 @@ export struct ContributorsPage {
       .padding({ left: 16, right: 16 })
       .alignItems(VerticalAlign.Center)
     }
+    .stateEffect(false).attributeModifier(this.appStyle.buttonLight('inline'))
     .width('100%')
     .padding(0)
     .borderRadius(0)

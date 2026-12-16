@@ -76,7 +76,7 @@ export struct HeaderMoreButton {
       }
     }
     .attributeModifier(HEADER_ACTION)
-    .systemMaterial(this.appStyle.headerMaterial())
+    .stateEffect(false).attributeModifier(this.appStyle.buttonLight())
     .accessibilityText(uiResourceText(this.getUIContext(), this.label))
     .id(this.inspectorId)
     .enabled(this.available)

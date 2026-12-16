@@ -199,7 +199,7 @@ export struct EmptyAction {
   @Local private menuShown: boolean = false;
 
   build() {
-    Button({ type: ButtonType.Capsule, stateEffect: true }) {
+    Button({ type: ButtonType.Capsule, stateEffect: false }) {
       Row({ space: 6 }) {
         SymbolIcon({ symbol: this.icon, iconSize: 18, iconColor: this.primary ? this.appStyle.palette.onBrand : this.appStyle.palette.brand })
         Text(this.label)
@@ -210,6 +210,7 @@ export struct EmptyAction {
           .maxLines(1)
       }
     }
+    .attributeModifier(this.appStyle.buttonLight())
     .height(ACTION_HEIGHT)
     .padding({ left: 18, right: 20 })
     .backgroundColor(this.primary ? this.appStyle.palette.brand : this.appStyle.palette.brandSoft)

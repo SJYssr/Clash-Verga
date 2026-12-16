@@ -195,6 +195,7 @@ export struct ProfileSummaryCard {
           .fontColor(this.ui.palette.brand).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
       }
     }
+    .stateEffect(false).attributeModifier(this.ui.buttonLight('inline'))
     .padding(0).height(40).layoutWeight(1).backgroundColor(Color.Transparent)
     .enabled(!this.item.updating && this.store.pending === '')
     .clickEffect(this.motion ? { level: ClickEffectLevel.LIGHT, scale: 0.98 } : null)
@@ -213,6 +214,7 @@ export struct ProfileSummaryCard {
             Button({ type: ButtonType.Normal }) {
               this.Identity()
             }
+            .stateEffect(false).attributeModifier(this.ui.buttonLight('inline'))
             .width('100%').padding(0).backgroundColor(Color.Transparent).borderRadius(16)
             .clickEffect(this.motion ? { level: ClickEffectLevel.LIGHT, scale: 0.98 } : null)
             .enabled(!this.item.updating && this.store.pending === '')

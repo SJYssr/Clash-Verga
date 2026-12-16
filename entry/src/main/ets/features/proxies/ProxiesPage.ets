@@ -234,6 +234,7 @@ export struct ProxiesPage {
             VergaGlyph({ source: $r('app.media.px_search'), edge: 21,
               ink: this.appStyle.isDark ? $r('sys.color.icon_primary') : '#191B2E' })
           }
+          .stateEffect(false).attributeModifier(this.appStyle.buttonLight())
           .attributeModifier(HEADER_ACTION).backgroundColor(this.appStyle.palette.cardBackground)
           .accessibilityText($r('app.string.proxy_search')).id('policy-search')
           .onClick((): void => this.browse(this.primary, true))

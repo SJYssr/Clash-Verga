@@ -21,7 +21,6 @@ export interface AppearancePalette {
   readonly memoryUi: number;
   readonly divider: number;
   readonly track: number;
-  readonly proxyPressFeedback: number;
   readonly idleSoft: number;
 }
 
@@ -259,7 +258,6 @@ export function appearancePalette(seed: number, dark: boolean, pureBlack: boolea
     memoryUi: blend(card, brand, 0.55),
     divider: withAlpha(neutralInk, 0.14),
     track: quietInk,
-    proxyPressFeedback: withAlpha(neutralInk, 0.10),
     idleSoft: quietInk
   };
 }

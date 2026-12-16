@@ -150,12 +150,14 @@ export struct ProfileImportPage {
           .fontFamily(this.appStyle.fontFamily).fontColor($r('sys.color.font_primary'))
           .fontSize(16).lineHeight(24).fontWeight(FontWeight.Medium)
           .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis }).layoutWeight(1)
-        VergaGlyph({ source: $r('app.media.sub_paste'), edge: 16, ink: this.appStyle.palette.brand })
-        PasteButton({ text: PasteDescription.PASTE, buttonType: ButtonType.Normal })
-          .fontSize(14).fontWeight(FontWeight.Medium).fontColor(this.appStyle.palette.brand)
-          .padding({ left: 5, right: 0, top: 2, bottom: 2 })
-          .backgroundColor(this.appStyle.palette.cardBackground)
-          .onClick((_event: ClickEvent, result: PasteButtonOnClickResult): void => { this.paste(result); })
+        Row() {
+          VergaGlyph({ source: $r('app.media.sub_paste'), edge: 16, ink: this.appStyle.palette.brand })
+          PasteButton({ text: PasteDescription.PASTE, buttonType: ButtonType.Normal })
+            .fontSize(14).fontWeight(FontWeight.Medium).fontColor(this.appStyle.palette.brand)
+            .padding({ left: 5, right: 0, top: 2, bottom: 2 })
+            .backgroundColor(this.appStyle.palette.cardBackground)
+            .onClick((_event: ClickEvent, result: PasteButtonOnClickResult): void => { this.paste(result); })
+        }.borderRadius(12).attributeModifier(this.appStyle.buttonLight('inline'))
       }
       .width('100%').constraintSize({ minHeight: 24 })
       TextArea({ text: this.source, placeholder: 'https://' })
@@ -219,6 +221,7 @@ export struct ProfileImportPage {
                 .fontWeight(FontWeight.Medium).fontColor(this.appStyle.palette.onBrand)
             }
           }
+          .stateEffect(false).attributeModifier(this.appStyle.buttonLight('brand'))
           .width('100%').height(50).margin({ top: 20, bottom: 26 })
           .backgroundColor(this.appStyle.palette.brand)
           .onClick((): void => { this.run('link'); })

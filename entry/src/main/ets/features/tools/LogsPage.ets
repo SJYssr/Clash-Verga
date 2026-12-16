@@ -925,6 +925,7 @@ export struct LogsPage {
             .layoutWeight(1)
           if (this.conn.coreReady && (this.streamState === 'failed' || this.streamState === 'closed')) {
             Button($r('app.string.action_retry'))
+              .stateEffect(false).attributeModifier(this.appStyle.buttonLight())
               .fontFamily(this.appStyle.fontFamily)
               .buttonStyle(ButtonStyleMode.NORMAL)
               .onClick((): void => { this.stop(); this.sync(); })

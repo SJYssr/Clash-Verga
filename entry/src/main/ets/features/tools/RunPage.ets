@@ -142,6 +142,7 @@ export struct RunPage {
           .fontWeight(FontWeight.Medium)
           .fontColor(this.appStyle.palette.brand)
           .padding({ left: 4, top: 8, bottom: 8 })
+          .attributeModifier(this.appStyle.buttonLight('inline'))
           .onClick((): void => { this.keep.retry(); })
       }
     }

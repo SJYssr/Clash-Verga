@@ -126,6 +126,7 @@ export struct PolicyCurrent {
         .width('100%').padding({ left: 18, right: 18 })
       }.width('100%').height(102)
     }
+    .stateEffect(false).attributeModifier(this.ui.buttonLight('inline'))
     .id('policy-current').width('100%').height(102).padding(0).borderRadius(26).clip(true)
     .backgroundColor(this.ui.palette.cardBackground)
     .clickEffect(this.motion ? { level: ClickEffectLevel.LIGHT, scale: 0.98 } : null)
@@ -176,6 +177,7 @@ export struct PolicyGroupRow {
         }
         .width('100%').padding({ left: 16, right: 16 })
       }
+      .stateEffect(false).attributeModifier(this.ui.buttonLight('inline'))
       .id('policy-group').width('100%').height(ROW_HEIGHT).padding(0)
       .backgroundColor(Color.Transparent).borderRadius(0)
       .clickEffect(this.motion ? { level: ClickEffectLevel.LIGHT, scale: 0.98 } : null)
@@ -235,6 +237,7 @@ export struct PolicyNodeRow {
       PolicyReading({ delayValue: this.node.delay, testing: this.node.phase !== 'idle',
         motion: this.motion && this.node.phase === 'running' })
     }
+    .attributeModifier(this.ui.buttonLight('inline'))
     .id('policy-delay').width(READING_WIDTH).height(48).padding(0).borderRadius(12)
     .margin({ right: 16 + MARK_SIZE + NODE_GAP }).backgroundColor(Color.Transparent)
     .accessibilityText($r('app.string.proxy_test_node')).accessibilityDescription(uiResourceText(this.getUIContext(), this.delayStatus()))
@@ -263,6 +266,7 @@ export struct PolicyNodeRow {
           }
           .width('100%').padding({ left: 16, right: 16 })
         }
+        .stateEffect(false).attributeModifier(this.ui.buttonLight('inline'))
         .id(this.node.selected ? 'policy-selected' : 'policy-select')
         .width('100%').height(ROW_HEIGHT).padding(0).borderRadius(0).backgroundColor(Color.Transparent)
         .accessibilityText(this.node.name).accessibilityDescription(uiResourceText(this.getUIContext(), this.protocol()))

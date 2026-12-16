@@ -239,6 +239,7 @@ export struct ProxyGroupHeader {
         }
         .width('100%')
       }
+      .stateEffect(false).attributeModifier(this.appStyle.buttonLight('inline'))
       .width('100%')
       .height(proxyHeaderHeight(this.textScale))
       .padding({ left: (this.group.iconStyle === 'hidden' ? 16 : 14) - PRESS_INSET, right: HEADER_END - PRESS_INSET })
@@ -255,6 +256,7 @@ export struct ProxyGroupHeader {
           Button({ type: ButtonType.Circle }) {
             AppGlyph({ name: 'locate', iconSize: TOOL_ICON_SIZE })
           }
+          .stateEffect(false).attributeModifier(this.appStyle.buttonLight())
           .width(TOOL_SIZE)
           .height(TOOL_SIZE)
           .padding(0)
@@ -273,6 +275,7 @@ export struct ProxyGroupHeader {
                 iconColor: this.online ? $r('sys.color.icon_primary') : $r('sys.color.font_tertiary') })
             }
           }
+          .stateEffect(false).attributeModifier(this.appStyle.buttonLight())
           .width(TOOL_SIZE)
           .height(TOOL_SIZE)
           .padding(0)

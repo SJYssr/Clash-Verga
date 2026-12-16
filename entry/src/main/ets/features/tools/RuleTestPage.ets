@@ -239,6 +239,7 @@ struct RuleTestResultCard {
       // 快捷操作：添加规则 / 复制结果。
       Row({ space: 10 }) {
         Button($r('app.string.records_action_add_rule'))
+          .stateEffect(false).attributeModifier(this.appStyle.buttonLight())
           .fontFamily(this.appStyle.fontFamily)
           .fontSize(14)
           .fontWeight(FontWeight.Medium)
@@ -248,6 +249,7 @@ struct RuleTestResultCard {
           .layoutWeight(1)
           .onClick((): void => { this.onAddRule(this.result.host || this.result.target); })
         Button($r('app.string.rule_test_copy_result'))
+          .stateEffect(false).attributeModifier(this.appStyle.buttonLight())
           .fontFamily(this.appStyle.fontFamily)
           .fontSize(14)
           .fontWeight(FontWeight.Medium)
@@ -446,6 +448,7 @@ export struct RuleTestPage {
                     .fontColor(this.appStyle.palette.onBrand)
                 }
               }
+              .stateEffect(false).attributeModifier(this.appStyle.buttonLight('brand'))
               .height(48)
               .constraintSize({ minWidth: 76 })
               .padding({ left: 18, right: 18 })
@@ -535,6 +538,7 @@ export struct RuleTestPage {
                     .padding({ left: 16, right: 16, top: 10, bottom: 10 })
                     .alignItems(VerticalAlign.Center)
                   }
+                  .stateEffect(false).attributeModifier(this.appStyle.buttonLight('inline'))
                   .width('100%')
                   .padding(0)
                   .borderRadius(0)

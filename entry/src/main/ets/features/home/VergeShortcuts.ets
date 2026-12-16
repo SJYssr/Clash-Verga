@@ -26,6 +26,7 @@ export struct VergeShortcuts {
           .textOverflow({ overflow: TextOverflow.Ellipsis })
       }.width('100%')
     }
+    .stateEffect(false).attributeModifier(this.ui.buttonLight('inline'))
     .id('verga-' + page)
     .layoutWeight(1).padding(0).borderRadius(16)
     .backgroundColor(Color.Transparent)

@@ -178,6 +178,8 @@ export struct DashboardRates {
         connected: this.connected, upload: true })
     }
     .width('100%').padding({ left: RATE_INSET, right: RATE_INSET, top: 6, bottom: 10 })
+    .borderRadius(20)
+    .attributeModifier(this.ui.buttonLight('inline'))
     .id('verga-traffic').accessibilityDescription($r('app.string.verga_records'))
     .onSizeChange((_before: SizeOptions, after: SizeOptions): void => { this.chartWidth = Number(after.width); })
     .clickEffect(this.motion ? { level: ClickEffectLevel.LIGHT, scale: 0.987 } : null)

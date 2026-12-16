@@ -66,7 +66,8 @@ export struct ProfileQrShare {
         Column() { LoadingProgress().width(28).height(28).color(this.appStyle.palette.brand) }
           .width(264).height(264).justifyContent(FlexAlign.Center)
       }
-      Button($r('app.string.action_copy_link')).fontFamily(this.appStyle.fontFamily)
+      Button($r('app.string.action_copy_link')).stateEffect(false).attributeModifier(this.appStyle.buttonLight())
+          .fontFamily(this.appStyle.fontFamily)
         .buttonStyle(ButtonStyleMode.NORMAL).height(48).onClick((): void => this.onCopy())
     }
     .width('100%').padding({ left: PAGE_GUTTER, right: PAGE_GUTTER, top: 12, bottom: 24 })

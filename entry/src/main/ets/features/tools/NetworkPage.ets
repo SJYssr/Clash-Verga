@@ -288,6 +288,7 @@ export struct NetworkPage {
       .padding({ left: 16, right: 16 })
       .alignItems(VerticalAlign.Center)
     }
+    .stateEffect(false).attributeModifier(this.appStyle.buttonLight('inline'))
     .width('100%')
     .padding(0)
     .borderRadius(0)
@@ -383,6 +384,7 @@ export struct NetworkPage {
         Column({ space: 16 }) {
           if (this.loadFailed) {
             Button($r('app.string.network_load_retry'))
+              .stateEffect(false).attributeModifier(this.appStyle.buttonLight('brand'))
               .enabled(!this.loading)
               .onClick((): void => { this.load(); })
           }

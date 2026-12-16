@@ -572,6 +572,7 @@ export struct TrafficStatsPage {
             .constraintSize({ minHeight: 58 })
             .padding({ left: 16, right: 16, top: 10, bottom: 10 })
             .alignItems(VerticalAlign.Center)
+            .attributeModifier(this.appStyle.buttonLight('inline'))
             .onClick((): void => {
               this.actionDomain = ri.item.name;
               this.actionShown = true;

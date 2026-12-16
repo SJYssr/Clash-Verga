@@ -25,7 +25,8 @@ struct CustomChoiceRow {
             .fontColor($r('sys.color.font_secondary')).width('100%')
         }
       }.padding({ top: 8, bottom: 8 }).width('100%')
-    }.width('100%').constraintSize({ minHeight: 56 }).onClick((): void => this.onChoose())
+    }.stateEffect(false).attributeModifier(this.style.buttonLight('inline'))
+      .width('100%').constraintSize({ minHeight: 56 }).onClick((): void => this.onChoose())
   }
 }
 

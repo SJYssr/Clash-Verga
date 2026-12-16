@@ -595,6 +595,7 @@ export struct KernelResourcesPage {
       .padding({ left: 16, right: 16 })
       .alignItems(VerticalAlign.Center)
     }
+    .stateEffect(false).attributeModifier(this.appStyle.buttonLight('inline'))
     .width('100%')
     .padding(0)
     .borderRadius(0)
@@ -620,6 +621,7 @@ export struct KernelResourcesPage {
       .padding({ left: 16, right: 16 })
       .alignItems(VerticalAlign.Center)
     }
+    .stateEffect(false).attributeModifier(this.appStyle.buttonLight('inline'))
     .width('100%')
     .padding(0)
     .borderRadius(0)
@@ -664,6 +666,7 @@ export struct KernelResourcesPage {
           .constraintSize({ minHeight: 42 })
           .padding({ left: 14, right: 14 })
           .alignItems(VerticalAlign.Center)
+          .attributeModifier(this.appStyle.buttonLight('inline'))
           .onClick((): void => { this.openGeoItemDialog(item.id); })
         }, (item: GeoResourceItem): string => item.id)
 
@@ -690,7 +693,7 @@ export struct KernelResourcesPage {
           .layoutWeight(1)
           .alignItems(VerticalAlign.Center)
 
-          Button({ type: ButtonType.Capsule, buttonStyle: ButtonStyleMode.NORMAL, stateEffect: true }) {
+          Button({ type: ButtonType.Capsule, buttonStyle: ButtonStyleMode.NORMAL, stateEffect: false }) {
             Row({ space: 6 }) {
               Stack() {
                 if (this.geoUpdating) {
@@ -712,6 +715,7 @@ export struct KernelResourcesPage {
             }
             .alignItems(VerticalAlign.Center)
           }
+          .attributeModifier(this.appStyle.buttonLight())
           .height(36)
           .padding({ left: 14, right: 14 })
           .backgroundColor(this.appStyle.palette.brandSoft)
@@ -761,6 +765,7 @@ export struct KernelResourcesPage {
       .padding({ left: 14, right: 14 })
       .alignItems(VerticalAlign.Center)
     }
+    .stateEffect(false).attributeModifier(this.appStyle.buttonLight('inline'))
     .width('100%')
     .padding(0)
     .borderRadius(0)
@@ -789,7 +794,7 @@ export struct KernelResourcesPage {
 
       Row({ space: 8 }) {
         ForEach(GEO_INTERVAL_PRESETS, (hours: number) => {
-          Button({ type: ButtonType.Capsule, buttonStyle: ButtonStyleMode.NORMAL, stateEffect: true }) {
+          Button({ type: ButtonType.Capsule, buttonStyle: ButtonStyleMode.NORMAL, stateEffect: false }) {
             Text(this.geoIntervalPresetLabel(hours))
               .fontFamily(this.appStyle.fontFamily)
               .fontSize(13)
@@ -798,6 +803,7 @@ export struct KernelResourcesPage {
                 this.appStyle.palette.brand : $r('sys.color.font_secondary'))
               .maxLines(1)
           }
+          .attributeModifier(this.appStyle.buttonLight())
           .layoutWeight(1)
           .height(34)
           .padding({ left: 6, right: 6 })
@@ -835,12 +841,14 @@ export struct KernelResourcesPage {
 
       Row({ space: 10 }) {
         Button($r('app.string.action_cancel'))
+          .stateEffect(false).attributeModifier(this.appStyle.buttonLight())
           .fontFamily(this.appStyle.fontFamily)
           .layoutWeight(1)
           .constraintSize({ minHeight: 44 })
           .buttonStyle(ButtonStyleMode.NORMAL)
           .onClick((): void => { this.geoIntervalSheetOpen = false; })
         Button($r('app.string.action_save'))
+          .stateEffect(false).attributeModifier(this.appStyle.buttonLight('brand'))
           .fontFamily(this.appStyle.fontFamily)
           .layoutWeight(1)
           .constraintSize({ minHeight: 44 })
@@ -870,6 +878,7 @@ export struct KernelResourcesPage {
           .layoutWeight(1)
         if (this.geoUrlCanRestore()) {
           Button($r('app.string.geo_restore_default'), { type: ButtonType.Capsule, buttonStyle: ButtonStyleMode.TEXTUAL })
+            .stateEffect(false).attributeModifier(this.appStyle.buttonLight('brand'))
             .fontFamily(this.appStyle.fontFamily)
             .fontSize(13)
             .fontColor(this.appStyle.palette.brand)
@@ -911,13 +920,14 @@ export struct KernelResourcesPage {
 
       Row({ space: 10 }) {
         Button($r('app.string.action_save'))
+          .stateEffect(false).attributeModifier(this.appStyle.buttonLight())
           .fontFamily(this.appStyle.fontFamily)
           .layoutWeight(1)
           .constraintSize({ minHeight: 42 })
           .buttonStyle(ButtonStyleMode.NORMAL)
           .enabled(!this.store.saving && !this.geoItemBusy && this.geoUrlChanged())
           .onClick((): void => { this.saveGeoUrlAndClose(); })
-        Button({ type: ButtonType.Capsule, stateEffect: true }) {
+        Button({ type: ButtonType.Capsule, stateEffect: false }) {
           Row({ space: 6 }) {
             if (this.geoItemBusy || this.isGeoItemUpdating(this.geoItemTarget)) {
               LoadingProgress()
@@ -935,6 +945,7 @@ export struct KernelResourcesPage {
           }
           .alignItems(VerticalAlign.Center)
         }
+        .attributeModifier(this.appStyle.buttonLight('brand'))
         .layoutWeight(1)
         .constraintSize({ minHeight: 42 })
         .backgroundColor(this.appStyle.palette.brand)
@@ -972,12 +983,14 @@ export struct KernelResourcesPage {
         .onSubmit((): void => { this.saveSecret(); })
       Row({ space: 10 }) {
         Button($r('app.string.kernel_secret_regenerate'))
+          .stateEffect(false).attributeModifier(this.appStyle.buttonLight())
           .fontFamily(this.appStyle.fontFamily)
           .layoutWeight(1)
           .constraintSize({ minHeight: 44 })
           .buttonStyle(ButtonStyleMode.NORMAL)
           .onClick((): void => { this.secretDraft = randomControllerSecret(); })
         Button($r('app.string.action_save'))
+          .stateEffect(false).attributeModifier(this.appStyle.buttonLight('brand'))
           .fontFamily(this.appStyle.fontFamily)
           .layoutWeight(1)
           .constraintSize({ minHeight: 44 })
@@ -1154,6 +1167,7 @@ export struct KernelResourcesPage {
                 .padding({ left: 16, right: 16 })
                 .alignItems(VerticalAlign.Center)
               }
+              .stateEffect(false).attributeModifier(this.appStyle.buttonLight('inline'))
               .width('100%')
               .padding(0)
               .borderRadius(0)
@@ -1186,6 +1200,7 @@ export struct KernelResourcesPage {
                 .padding({ left: 16, right: 16 })
                 .alignItems(VerticalAlign.Center)
               }
+              .stateEffect(false).attributeModifier(this.appStyle.buttonLight('inline'))
               .width('100%')
               .padding(0)
               .borderRadius(0)
@@ -1212,6 +1227,7 @@ export struct KernelResourcesPage {
                 .padding({ left: 16, right: 16 })
                 .alignItems(VerticalAlign.Center)
               }
+              .stateEffect(false).attributeModifier(this.appStyle.buttonLight('inline'))
               .width('100%')
               .padding(0)
               .borderRadius(0)
@@ -1249,6 +1265,7 @@ export struct KernelResourcesPage {
                 .padding({ left: 16, right: 16 })
                 .alignItems(VerticalAlign.Center)
               }
+              .stateEffect(false).attributeModifier(this.appStyle.buttonLight('inline'))
               .width('100%')
               .padding(0)
               .borderRadius(0)
@@ -1272,6 +1289,7 @@ export struct KernelResourcesPage {
                 .padding({ left: 16, right: 16 })
                 .alignItems(VerticalAlign.Center)
               }
+              .stateEffect(false).attributeModifier(this.appStyle.buttonLight('inline'))
               .width('100%')
               .padding(0)
               .borderRadius(0)

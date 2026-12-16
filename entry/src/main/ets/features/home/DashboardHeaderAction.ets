@@ -1,3 +1,4 @@
+import { appAppearance } from '../../components/AppearanceState';
 import { uiResourceText } from '../../components/ResourceText';
 import { AppGlyph } from '../../components/AppGlyph';
 
@@ -20,6 +21,7 @@ export struct DashboardHeaderAction {
           AppGlyph({ name: this.glyph, iconSize: 18, iconColor: $r('sys.color.font_secondary') })
         }
       }
+      .stateEffect(false).attributeModifier(appAppearance.buttonLight())
       .width(32)
       .height(32)
       .padding(0)

@@ -117,6 +117,7 @@ export struct ScriptRow {
         Button({ type: ButtonType.Circle, buttonStyle: ButtonStyleMode.TEXTUAL }) {
           SymbolIcon({ symbol: $r('sys.symbol.ellipsis_circle'), iconSize: 20, iconColor: $r('sys.color.font_secondary') })
         }
+        .stateEffect(false).attributeModifier(this.appStyle.buttonLight())
         .width(40)
         .height(40)
         .accessibilityText($r('app.string.action_more'))
@@ -135,6 +136,7 @@ export struct ScriptRow {
         Button({ type: ButtonType.Normal, buttonStyle: ButtonStyleMode.TEXTUAL }) {
           this.Label()
         }
+        .stateEffect(false).attributeModifier(this.appStyle.buttonLight('inline'))
         .layoutWeight(1)
         .height('100%')
         .borderRadius(0)

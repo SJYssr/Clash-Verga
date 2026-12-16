@@ -56,6 +56,7 @@ export struct Delay {
           .textAlign(TextAlign.Center)
       }
     }
+    .stateEffect(false).attributeModifier(this.appStyle.buttonLight('inline'))
     .constraintSize({ minWidth: 60, minHeight: 48 })
     .padding({ left: 6, right: 6, top: 8, bottom: 8 })
     .backgroundColor(Color.Transparent)

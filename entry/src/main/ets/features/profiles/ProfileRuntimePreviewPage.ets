@@ -114,7 +114,7 @@ export struct ProfileRuntimePreviewPage {
     Row({ space: HEADER_GAP }) {
       Button({ type: ButtonType.Circle }) {
         SymbolIcon({ symbol: $r('sys.symbol.arrow_clockwise'), iconSize: HEADER_ICON_SIZE, iconColor: $r('sys.color.font_primary') })
-      }.attributeModifier(HEADER_ACTION).systemMaterial(this.appStyle.headerMaterial())
+      }.attributeModifier(HEADER_ACTION).stateEffect(false).attributeModifier(this.appStyle.buttonLight())
         .accessibilityText($r('app.string.action_retry'))
         .enabled(!this.loading && !this.startingCore)
         .onClick((): void => { this.load(); })
@@ -138,9 +138,11 @@ export struct ProfileRuntimePreviewPage {
             Text($r('app.string.profile_preview_host_unavailable')).fontFamily(this.appStyle.fontFamily)
               .fontSize(15).lineHeight(22).fontColor($r('sys.color.font_secondary')).textAlign(TextAlign.Center)
             Row({ space: 12 }) {
-              Button($r('app.string.profile_preview_start_core')).height(44)
+              Button($r('app.string.profile_preview_start_core')).stateEffect(false).attributeModifier(this.appStyle.buttonLight('brand'))
+                  .height(44)
                 .onClick((): void => { this.startCoreAndRetry(); })
-              Button($r('app.string.action_retry'), { buttonStyle: ButtonStyleMode.NORMAL }).height(44)
+              Button($r('app.string.action_retry'), { buttonStyle: ButtonStyleMode.NORMAL }).stateEffect(false).attributeModifier(this.appStyle.buttonLight('brand'))
+                  .height(44)
                 .onClick((): void => { this.load(); })
             }
           }.width('100%').layoutWeight(1).justifyContent(FlexAlign.Center).padding(PAGE_GUTTER)
@@ -148,7 +150,8 @@ export struct ProfileRuntimePreviewPage {
           Column({ space: 16 }) {
             Text(this.failureText).fontFamily(this.appStyle.fontFamily)
               .fontSize(15).lineHeight(22).fontColor($r('app.color.status_error')).textAlign(TextAlign.Center)
-            Button($r('app.string.action_retry')).height(44).onClick((): void => { this.load(); })
+            Button($r('app.string.action_retry')).stateEffect(false).attributeModifier(this.appStyle.buttonLight('brand'))
+              .height(44).onClick((): void => { this.load(); })
           }.width('100%').layoutWeight(1).justifyContent(FlexAlign.Center).padding(PAGE_GUTTER)
         } else if (this.preview !== undefined) {
           SourceCodeViewer({

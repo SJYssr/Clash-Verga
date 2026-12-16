@@ -84,7 +84,7 @@ export struct ProfileImportSheet {
       SymbolIcon({ symbol: this.importingMany ? $r('sys.symbol.doc_text') : $r('sys.symbol.sort'), iconSize: HEADER_ICON_SIZE, iconColor: $r('sys.color.font_primary') })
     }
     .attributeModifier(HEADER_ACTION)
-    .systemMaterial(this.appStyle.headerMaterial())
+    .stateEffect(false).attributeModifier(this.appStyle.buttonLight())
     .enabled(!this.adding)
     .accessibilityText(this.importingMany ? $r('app.string.profile_import_single') : $r('app.string.profile_import_batch'))
     .onClick((): void => this.toggleBatch())

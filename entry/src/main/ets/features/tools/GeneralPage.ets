@@ -530,6 +530,7 @@ export struct GeneralPage {
           SymbolIcon({ symbol: $r('sys.symbol.minus'), iconSize: 16, iconColor: $r('app.color.status_error') })
         }
       }
+      .stateEffect(false).attributeModifier(this.appStyle.buttonLight())
       .width(40)
       .height(40)
       .buttonStyle(ButtonStyleMode.NORMAL)
@@ -609,6 +610,7 @@ export struct GeneralPage {
       .width('100%')
       .constraintSize({ minHeight: 56 })
       .padding({ left: 16, right: 16 })
+      .attributeModifier(this.appStyle.buttonLight('inline', !this.isSaving))
       .stateStyles({
         pressed: { .backgroundColor($r('sys.color.interactive_pressed')) },
         normal: { .backgroundColor(Color.Transparent) }
@@ -688,6 +690,7 @@ export struct GeneralPage {
             .fontColor(this.appStyle.palette.brand)
         }
       }
+      .stateEffect(false).attributeModifier(this.appStyle.buttonLight())
       .buttonStyle(ButtonStyleMode.TEXTUAL)
       .enabled(!this.isSaving)
       .onClick((): void => this.saveEditor(true))
@@ -721,7 +724,8 @@ export struct GeneralPage {
       Text('127.0.0.1:9090').fontSize(14).fontColor($r('sys.color.font_secondary'))
       TextInput({ text: this.editorText, placeholder: $r('app.string.general_controller_secret') })
         .type(InputType.Password).maxLength(512).onChange((text: string): void => { this.editorText = text; })
-      Button($r('app.string.general_new_secret')).buttonStyle(ButtonStyleMode.TEXTUAL)
+      Button($r('app.string.general_new_secret')).stateEffect(false).attributeModifier(this.appStyle.buttonLight())
+          .buttonStyle(ButtonStyleMode.TEXTUAL)
         .onClick((): void => { this.editorText = generatedCredential(32); })
     }
   }
@@ -759,13 +763,16 @@ export struct GeneralPage {
         .accessibilityText($r('app.string.general_ua'))
         .onChange((text: string): void => { this.editorText = text; })
       Row({ space: 8 }) {
-        Button($r('app.string.action_cancel')).buttonStyle(ButtonStyleMode.TEXTUAL)
+        Button($r('app.string.action_cancel')).stateEffect(false).attributeModifier(this.appStyle.buttonLight())
+            .buttonStyle(ButtonStyleMode.TEXTUAL)
           .onClick((): void => this.closeAgentEditor())
         if (this.editedAgent !== '') {
-          Button($r('app.string.action_delete'), { role: ButtonRole.ERROR }).buttonStyle(ButtonStyleMode.TEXTUAL)
+          Button($r('app.string.action_delete'), { role: ButtonRole.ERROR }).stateEffect(false).attributeModifier(this.appStyle.buttonLight())
+              .buttonStyle(ButtonStyleMode.TEXTUAL)
             .onClick((): void => this.deleteAgent())
         }
-        Button($r('app.string.dash_done')).onClick((): void => this.applyAgent())
+        Button($r('app.string.dash_done')).stateEffect(false).attributeModifier(this.appStyle.buttonLight('brand'))
+          .onClick((): void => this.applyAgent())
       }.width('100%').justifyContent(FlexAlign.End)
     } else {
       ListRow({ title: $r('app.string.general_default'), chevron: false,
@@ -778,11 +785,13 @@ export struct GeneralPage {
               trailingIcon: this.activeAgent === agent ? $r('sys.symbol.checkmark') : undefined,
               onTap: (): void => { this.activeAgent = agent; } })
           }.layoutWeight(1)
-          Button($r('app.string.action_edit')).buttonStyle(ButtonStyleMode.TEXTUAL)
+          Button($r('app.string.action_edit')).stateEffect(false).attributeModifier(this.appStyle.buttonLight())
+              .buttonStyle(ButtonStyleMode.TEXTUAL)
             .onClick((): void => this.editAgent(agent))
         }.width('100%')
       }, (agent: string): string => agent)
-      Button($r('app.string.action_add')).buttonStyle(ButtonStyleMode.TEXTUAL)
+      Button($r('app.string.action_add')).stateEffect(false).attributeModifier(this.appStyle.buttonLight())
+          .buttonStyle(ButtonStyleMode.TEXTUAL)
         .enabled(this.userAgents.length < GENERAL_USER_AGENT_LIMIT)
         .onClick((): void => this.editAgent(''))
     }
@@ -828,6 +837,7 @@ export struct GeneralPage {
                 .fontColor($r('sys.color.font_on_primary'))
             }
           }
+          .stateEffect(false).attributeModifier(this.appStyle.buttonLight())
           .id('general-editor-save')
           .width('100%')
           .height(48)
@@ -847,7 +857,8 @@ export struct GeneralPage {
         Scroll() {
           Column({ space: 16 }) {
             if (this.loadFailed) {
-              Button($r('app.string.action_retry')).onClick((): void => { this.load(); })
+              Button($r('app.string.action_retry')).stateEffect(false).attributeModifier(this.appStyle.buttonLight('brand'))
+                .onClick((): void => { this.load(); })
             } else if (!this.settings.loaded) {
               LoadingProgress().width(32).height(32)
             } else {
@@ -953,6 +964,7 @@ struct CoreOverridePickerRow {
     .width('100%')
     .constraintSize({ minHeight: 56 })
     .padding({ left: 16, right: 14, top: 8, bottom: 8 })
+    .attributeModifier(this.appStyle.buttonLight('inline', this.interactive))
     .stateStyles({
       pressed: { .backgroundColor($r('sys.color.interactive_pressed')) },
       normal: { .backgroundColor(Color.Transparent) }

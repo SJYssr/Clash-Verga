@@ -207,7 +207,7 @@ export struct NodeSheet {
         }
       }
       .attributeModifier(HEADER_ACTION)
-      .systemMaterial(this.appStyle.headerMaterial())
+      .attributeModifier(this.appStyle.buttonLight())
       .stateEffect(!(this.group()?.testing ?? false))
       .hitTestBehavior(this.group()?.testing ? HitTestMode.None : HitTestMode.Default)
       .accessibilityText($r('app.string.dash_test_all'))
@@ -354,7 +354,7 @@ struct NodeGroupChip {
   }
 
   build() {
-    Button({ type: ButtonType.Capsule, stateEffect: true }) {
+    Button({ type: ButtonType.Capsule, stateEffect: false }) {
       Text(displayNodeText(this.name))
         .fontFamily(this.appStyle.fontFamily)
         .fontSize(13.5)
@@ -362,6 +362,7 @@ struct NodeGroupChip {
         .fontColor(this.isSelected() ? this.appStyle.palette.brand : $r('sys.color.font_secondary'))
         .maxLines(1)
     }
+    .attributeModifier(this.appStyle.buttonLight())
     .height(34)
     .padding({ left: 15, right: 15 })
     .backgroundColor(this.isSelected() ? this.appStyle.palette.brandSoft : this.appStyle.palette.tileBackground)
@@ -499,6 +500,7 @@ struct NodeSheetRow {
      .width('100%')
      .height(NODE_ROW_HEIGHT)
     }
+    .attributeModifier(this.appStyle.buttonLight('native'))
     .width('100%')
     .padding(0)
     .borderRadius(20)

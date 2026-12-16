@@ -193,6 +193,7 @@ export struct LogRecordItem {
           .fontWeight(600)
           .fontColor(logLevelInk(this.row.record.level, this.appStyle.palette.brand))
       }
+      .stateEffect(false).attributeModifier(this.appStyle.buttonLight('inline'))
       .width(32)
       .height(32)
       .padding(0)
@@ -256,6 +257,7 @@ export struct LogRecordItem {
     .borderRadius(16)
     .animation(this.reduceMotion ? { duration: 0 } : { duration: 180, curve: Curve.EaseOut })
     .id('logs-item-' + this.row.id)
+    .attributeModifier(this.appStyle.buttonLight('inline'))
     .enabled(this.active)
     .onTouch((event: TouchEvent): void => {
       if (event.type === TouchType.Down) { this.consumed = false; }
@@ -394,6 +396,7 @@ export struct LogRecordDetails {
                 .alignItems(VerticalAlign.Center)
                 .padding({ left: 16, right: 16, top: 10, bottom: 10 })
               }
+              .stateEffect(false).attributeModifier(this.appStyle.buttonLight('inline'))
               .width('100%')
               .padding(0)
               .onClick((): void => { this.onCopyValue(field.copyText); })
@@ -447,6 +450,7 @@ export struct LogRecordDetails {
 
         if (this.runId !== '') {
           Button($r('app.string.logs_same_run'), { type: ButtonType.Capsule })
+            .stateEffect(false).attributeModifier(this.appStyle.buttonLight())
             .fontFamily(this.appStyle.fontFamily)
             .fontSize(16)
             .fontWeight(FontWeight.Medium)
@@ -459,6 +463,7 @@ export struct LogRecordDetails {
         }
 
         Button($r('app.string.logs_copy_record'), { type: ButtonType.Capsule })
+          .stateEffect(false).attributeModifier(this.appStyle.buttonLight('brand'))
           .fontFamily(this.appStyle.fontFamily)
           .fontSize(16)
           .fontWeight(FontWeight.Medium)

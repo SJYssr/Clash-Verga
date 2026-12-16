@@ -759,7 +759,7 @@ struct AddedRuleHeaderButton {
       SymbolIcon({ symbol: this.icon, iconSize: HEADER_ICON_SIZE, iconColor: $r('sys.color.font_primary') })
     }
     .attributeModifier(HEADER_ACTION)
-    .systemMaterial(this.appStyle.headerMaterial())
+    .stateEffect(false).attributeModifier(this.appStyle.buttonLight())
     .accessibilityText(this.label)
     .enabled(this.available)
     .onClick((): void => this.onPress())
@@ -862,6 +862,7 @@ struct AddedRuleRow {
       bottomLeft: this.last ? 20 : 0, bottomRight: this.last ? 20 : 0 })
     .backgroundColor(this.selected ? this.appStyle.palette.tileBackground : this.appStyle.palette.cardBackground)
     .accessibilitySelected(this.selected)
+    .attributeModifier(this.appStyle.buttonLight('inline'))
     .onClick((): void => this.onTap())
     .gesture(LongPressGesture().onAction((): void => { this.onLongPress(); }))
   }

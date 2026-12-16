@@ -49,7 +49,7 @@ export struct ProxyNodeActions {
           .strokeWidth(0.5)
           .padding({ left: ACTION_TEXT_INSET })
       }
-      Button({ type: ButtonType.Normal, buttonStyle: ButtonStyleMode.TEXTUAL, stateEffect: true }) {
+      Button({ type: ButtonType.Normal, buttonStyle: ButtonStyleMode.TEXTUAL, stateEffect: false }) {
         Row({ space: 14 }) {
           AppGlyph({ name: glyph, iconSize: HEADER_ICON_SIZE, iconColor: $r('sys.color.font_secondary') })
           Text(label)
@@ -61,6 +61,7 @@ export struct ProxyNodeActions {
         }
         .width('100%')
       }
+      .attributeModifier(this.appStyle.buttonLight('inline'))
       .width('100%')
       .constraintSize({ minHeight: ACTION_ROW_HEIGHT })
       .padding({ left: 16, right: 16 })

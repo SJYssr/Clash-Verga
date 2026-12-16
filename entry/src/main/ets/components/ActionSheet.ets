@@ -80,6 +80,7 @@ export struct ObjectActionSheet {
           .padding({ left: 16, right: 16, top: 10, bottom: 10 })
           .alignItems(VerticalAlign.Center)
         }
+        .stateEffect(false).attributeModifier(this.appStyle.buttonLight('inline'))
         .width('100%')
         .padding(0)
         .borderRadius(0)

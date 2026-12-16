@@ -17,11 +17,11 @@ export struct ProfileSheetHeader {
 
   build() {
     Row({ space: HEADER_GAP }) {
-      Button({ type: ButtonType.Circle, buttonStyle: ButtonStyleMode.TEXTUAL, stateEffect: true }) {
+      Button({ type: ButtonType.Circle, buttonStyle: ButtonStyleMode.TEXTUAL, stateEffect: false }) {
         SymbolIcon({ symbol: $r('sys.symbol.xmark'), iconSize: HEADER_ICON_SIZE, iconColor: $r('sys.color.font_primary') })
       }
       .attributeModifier(HEADER_ACTION)
-      .systemMaterial(this.appStyle.headerMaterial())
+      .attributeModifier(this.appStyle.buttonLight())
       .enabled(!this.saving)
       .accessibilityText($r('app.string.action_cancel'))
       .onClick((): void => this.onClose())
@@ -32,7 +32,7 @@ export struct ProfileSheetHeader {
         .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
         .textAlign(TextAlign.Center).layoutWeight(1)
       this.actions()
-      Button({ type: ButtonType.Circle, buttonStyle: ButtonStyleMode.TEXTUAL, stateEffect: true }) {
+      Button({ type: ButtonType.Circle, buttonStyle: ButtonStyleMode.TEXTUAL, stateEffect: false }) {
         if (this.saving) {
           LoadingProgress().width(HEADER_ICON_SIZE).height(HEADER_ICON_SIZE).color(this.appStyle.palette.brand)
         } else {
@@ -40,7 +40,7 @@ export struct ProfileSheetHeader {
         }
       }
       .attributeModifier(HEADER_ACTION)
-      .systemMaterial(this.appStyle.headerMaterial())
+      .attributeModifier(this.appStyle.buttonLight())
       .enabled(this.canSave && !this.saving)
       .accessibilityText(uiResourceText(this.getUIContext(), this.confirmLabel))
       .onClick((): void => this.onSave())

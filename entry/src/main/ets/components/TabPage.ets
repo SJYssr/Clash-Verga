@@ -114,7 +114,7 @@ export struct TabPage {
             }
           }
           .attributeModifier(HEADER_ACTION)
-          .systemMaterial(this.appStyle.headerMaterial())
+          .stateEffect(false).attributeModifier(this.appStyle.buttonLight())
           .enabled(menu.item.content?.isEnabled ?? true)
           .accessibilityText(uiResourceText(this.getUIContext(), menu.item.content?.label ?? ''))
           .onClick((): void => { menu.item.content?.action?.(); })

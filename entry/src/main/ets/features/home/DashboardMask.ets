@@ -1,3 +1,4 @@
+import { appAppearance } from '../../components/AppearanceState';
 import { curves } from '@kit.ArkUI';
 import { CometDust, CometGlint } from './DashboardCometEffects';
 import { MaskPower } from './DashboardHeroColors';
@@ -347,6 +348,8 @@ export struct DashboardMask {
     }
     .width(this.maskWidth)
     .height(this.maskWidth)
+    .borderRadius(this.maskWidth / 2)
+    .attributeModifier(appAppearance.buttonLight('brand', this.interactive))
     .translate({ x: this.shift })
     .onTouch((event: TouchEvent): void => {
       if (event.type === TouchType.Down) {

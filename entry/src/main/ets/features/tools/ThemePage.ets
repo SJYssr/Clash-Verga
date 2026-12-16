@@ -256,6 +256,8 @@ export struct ThemePage {
     .id('theme-swatch-custom')
     .accessibilityText($r('app.string.theme_custom_color'))
     .accessibilitySelected(this.customSeed() !== 0)
+    .borderRadius(22)
+    .attributeModifier(this.appStyle.buttonLight())
     .onClick((): void => { this.customOpen = true; })
     .bindSheet($$this.customOpen, this.CustomColorSheet, {
       scrollSizeMode: ScrollSizeMode.CONTINUOUS,
@@ -293,6 +295,8 @@ export struct ThemePage {
     .accessibilityText(appearanceHex(seed))
     .accessibilitySelected(this.swatchOn(seed))
     .animation(this.reduceMotion ? { duration: 0 } : { duration: 200, curve: Curve.EaseOut })
+    .borderRadius(22)
+    .attributeModifier(this.appStyle.buttonLight())
     .onClick((): void => { this.change((config: AppearanceSettings): void => { config.seed = seed; }); })
   }
 
@@ -344,6 +348,7 @@ export struct ThemePage {
     .height(56)
     .padding({ left: 16, right: 16 })
     .id('theme-font-open')
+    .attributeModifier(this.appStyle.buttonLight('inline'))
     .onClick((): void => { this.fontsOpen = true; })
 
     this.Rule()
@@ -374,6 +379,7 @@ export struct ThemePage {
     .height(56)
     .padding({ left: 16, right: 16 })
     .id('theme-icon-set-open')
+    .attributeModifier(this.appStyle.buttonLight('inline'))
     .onClick((): void => { this.iconsOpen = true; })
     this.Rule()
     this.SegmentRow($r('app.string.theme_navigation'), NAV_OPTIONS, 'nav',
@@ -434,6 +440,7 @@ export struct ThemePage {
         .height(60)
         .padding({ left: 16, right: 16 })
         .backgroundColor(this.appStyle.config.iconSet === option.key ? this.appStyle.palette.selectionTonal : Color.Transparent)
+        .attributeModifier(this.appStyle.buttonLight('inline'))
         .onClick((): void => {
           this.change((config: AppearanceSettings): void => { config.iconSet = option.key; });
           this.iconsOpen = false;

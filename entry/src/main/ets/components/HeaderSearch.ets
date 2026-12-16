@@ -154,6 +154,7 @@ export struct HeaderSearch {
               name: 'search', iconSize: this.open ? FIELD_ICON_SIZE : HEADER_ICON_SIZE, iconColor: this.searchIconColor()
             })
           }
+          .attributeModifier(this.appStyle.buttonLight())
           .width(HEADER_ACTION_SIZE)
           .height(HEADER_ACTION_SIZE)
           .padding(0)
@@ -219,6 +220,7 @@ export struct HeaderSearch {
             if (!this.dest.provided) { Button({ type: ButtonType.Circle }) {
               AppGlyph({ name: 'close', iconSize: CLEAR_ICON_SIZE, iconColor: $r('sys.color.font_secondary') })
             }
+            .stateEffect(false).attributeModifier(this.appStyle.buttonLight())
             .width(CLEAR_SIZE)
             .height(CLEAR_SIZE)
             .padding(0)
@@ -242,7 +244,7 @@ export struct HeaderSearch {
       .height(HEADER_ACTION_SIZE)
       .borderRadius(HEADER_ACTION_SIZE / 2)
       .clip(true)
-      .systemMaterial(this.appStyle.headerMaterial())
+      .attributeModifier(this.appStyle.buttonLight('native'))
       .margin({ right: this.trailingGap })
       .animation(this.fieldAnimation())
     }

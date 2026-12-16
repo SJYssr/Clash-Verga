@@ -144,6 +144,7 @@ export struct ConnectionBar {
           .scale(this.pressed && this.motionEnabled ? { x: 0.9, y: 0.9 } : { x: 1, y: 1 })
           .animation(this.motionEnabled ? { curve: PRESS_SPRING } : { duration: 0 })
         }
+        .stateEffect(false).attributeModifier(this.appStyle.buttonLight())
         // 单独露出时整个圆钮就是按钮，连接后整圆填主题色；展开成迷你栏时缩成左端的小圆。
         .width(this.expanded ? BUTTON_SIZE : '100%')
         .height(this.expanded ? BUTTON_SIZE : '100%')
@@ -204,6 +205,7 @@ export struct ConnectionBar {
         .alignItems(HorizontalAlign.Start)
         .layoutWeight(1)
         .margin({ right: 12 })
+        .attributeModifier(this.appStyle.buttonLight('inline'))
         .onClick(() => this.onOpen())
       }
     }

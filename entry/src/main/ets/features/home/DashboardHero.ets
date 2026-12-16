@@ -307,12 +307,9 @@ export struct DashboardHero {
     return this.power() === 'busy' ? this.appStyle.palette.brand : $r('sys.color.font_secondary');
   }
 
-  private statusTap(): void {
-    if (!this.interactive) { return; }
-    if ((this.cleanupPending() || this.conn.hostState === 'unknown') &&
-      this.conn.state !== ConnectionState.Disconnecting) {
-      this.toggleRun();
-    }
+  private canRetryStatus(): boolean {
+    return this.interactive && (this.cleanupPending() || this.conn.hostState === 'unknown') &&
+      this.conn.state !== ConnectionState.Disconnecting;
   }
 
   private nodeName(): ResourceStr {
@@ -432,6 +429,7 @@ export struct DashboardHero {
         }
       }
     }
+    .stateEffect(false).attributeModifier(this.appStyle.buttonLight())
     .height(34).constraintSize({ minWidth: LATENCY_PILL_MIN_WIDTH }).padding({ left: 12, right: 12 })
     .backgroundColor(this.appStyle.isDark ? '#8F2C273F' : '#CFFFFFFF')
     .id('verga-latency').accessibilityDescription($r('app.string.dash_latency'))
@@ -462,7 +460,9 @@ export struct DashboardHero {
           .textOverflow({ overflow: TextOverflow.Ellipsis }).flexShrink(1)
       }
       .width('100%').constraintSize({ minHeight: 43 })
-      .onClick((): void => this.statusTap()).accessibilityGroup(true)
+      .attributeModifier(this.appStyle.buttonLight('inline', this.canRetryStatus()))
+      .onClick((): void => { if (this.canRetryStatus()) { this.toggleRun(); } })
+      .accessibilityGroup(true)
       Text(this.statusDetail()).fontFamily(this.appStyle.fontFamily).fontSize(this.conn.connected ? 19 : 14)
         .fontWeight(FontWeight.Medium).fontFeature('"tnum" on').fontColor(this.muted())
         .height(26).maxFontScale(1.2).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
@@ -505,6 +505,7 @@ export struct DashboardHero {
         }
       }.width('100%')
     }
+    .stateEffect(false).attributeModifier(this.appStyle.buttonLight('inline'))
     .id('verga-node-picker').width('100%').height(68).borderRadius(19)
     .padding({ left: 6, right: 9 }).backgroundColor(Color.Transparent)
     .opacity(this.nodeOpacity()).clickEffect(this.motionEnabled ? { level: ClickEffectLevel.LIGHT, scale: 0.985 } : null)

@@ -24,7 +24,7 @@ struct ExtensionScriptOption {
   @Event onPick: () => void = (): void => {};
 
   build() {
-    Button({ type: ButtonType.Normal, buttonStyle: ButtonStyleMode.NORMAL, stateEffect: true }) {
+    Button({ type: ButtonType.Normal, buttonStyle: ButtonStyleMode.NORMAL, stateEffect: false }) {
       Row({ space: 12 }) {
         Column({ space: 4 }) {
           Text(this.label).fontFamily(this.appStyle.fontFamily).fontSize(16).fontColor($r('sys.color.font_primary'))
@@ -38,7 +38,8 @@ struct ExtensionScriptOption {
           SymbolIcon({ symbol: $r('sys.symbol.checkmark_circle_fill'), iconSize: 22, iconColor: this.appStyle.palette.brand })
         }
       }.width('100%').padding({ left: 16, right: 16, top: 12, bottom: 12 })
-    }.width('100%').constraintSize({ minHeight: 54 }).borderRadius(0).enabled(this.active)
+    }.attributeModifier(this.appStyle.buttonLight('inline'))
+        .width('100%').constraintSize({ minHeight: 54 }).borderRadius(0).enabled(this.active)
       .backgroundColor(this.picked ? this.appStyle.palette.selectionTonal : this.appStyle.palette.cardBackground)
       .accessibilitySelected(this.picked).onClick((): void => this.onPick())
   }
@@ -171,7 +172,8 @@ export struct ProfileExtensionPage {
   HeaderMenus() {
     Row() {
       if (this.pending() || this.applying) {
-        Button($r('app.string.script_apply_now')).height(36).enabled(!this.applying && !this.saving && !this.missing())
+        Button($r('app.string.script_apply_now')).stateEffect(false).attributeModifier(this.appStyle.buttonLight('brand'))
+            .height(36).enabled(!this.applying && !this.saving && !this.missing())
           .onClick((): void => { this.apply(false); })
       }
     }.height('100%').padding({ right: PAGE_GUTTER })
@@ -209,7 +211,8 @@ export struct ProfileExtensionPage {
           LoadingProgress().width(28).height(28).margin({ top: 20 })
         } else if (this.loadFailed) {
           Text($r('app.string.script_err_store')).margin(16)
-          Button($r('app.string.action_retry')).onClick((): void => { this.refresh(); })
+          Button($r('app.string.action_retry')).stateEffect(false).attributeModifier(this.appStyle.buttonLight('brand'))
+            .onClick((): void => { this.refresh(); })
         } else {
           List() {
             ListItem() { this.Heading($r('app.string.script_extend_script')) }

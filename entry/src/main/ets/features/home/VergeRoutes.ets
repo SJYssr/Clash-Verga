@@ -154,6 +154,7 @@ export struct VergeRoutes {
           SymbolIcon({ symbol: $r('sys.symbol.chevron_right'), iconSize: 15, iconColor: $r('sys.color.icon_secondary') })
         }.width('100%')
       }
+      .stateEffect(false).attributeModifier(this.ui.buttonLight('inline'))
       .id(first ? 'verga-profile-row' : 'verga-node-row')
       .backgroundColor(Color.Transparent).layoutWeight(1).height(65).borderRadius(15).padding(0)
       .onClick((): void => this.open(first))
@@ -166,6 +167,7 @@ export struct VergeRoutes {
               .fontColor(this.delay < 0 ? $r('app.color.warning') : this.ui.palette.brand)
           }
         }
+        .stateEffect(false).attributeModifier(this.ui.buttonLight())
         .height(34).constraintSize({ minWidth: 58 }).padding({ left: 9, right: 9 })
         .backgroundColor(this.ui.palette.brandSoft)
         .enabled(!this.latencyTesting && this.interactive)

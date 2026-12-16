@@ -220,6 +220,7 @@ struct ConnectionStatTile {
       .width('100%')
       .alignItems(HorizontalAlign.Start)
     }
+    .attributeModifier(this.appStyle.buttonLight('inline'))
     .width('100%')
     .padding({ left: 14, right: 12, top: 12, bottom: 11 })
     .borderRadius(18)

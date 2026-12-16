@@ -82,7 +82,7 @@ export struct SheetTitleBar {
           SymbolIcon({ symbol: $r('sys.symbol.xmark'), iconSize: 20, iconColor: $r('sys.color.icon_primary') })
         }
         .attributeModifier(HEADER_ACTION)
-        .systemMaterial(this.appStyle.headerMaterial())
+        .stateEffect(false).attributeModifier(this.appStyle.buttonLight())
         .accessibilityText($r('app.string.action_close'))
         .enabled(this.closable)
         .onClick((): void => this.onClose())
@@ -160,6 +160,7 @@ export struct SheetOptionCard {
           .padding({ left: 16, right: 14, top: 10, bottom: 10 })
           .alignItems(VerticalAlign.Center)
         }
+        .stateEffect(false).attributeModifier(this.appStyle.buttonLight('inline'))
         .width('100%')
         .padding(0)
         .borderRadius(0)
@@ -219,7 +220,7 @@ export struct SheetHeader {
         SymbolIcon({ symbol: $r('sys.symbol.xmark'), iconSize: 20, iconColor: $r('sys.color.icon_primary') })
       }
       .attributeModifier(HEADER_ACTION)
-      .systemMaterial(this.appStyle.headerMaterial())
+      .stateEffect(false).attributeModifier(this.appStyle.buttonLight())
       .accessibilityText($r('app.string.action_close'))
       .enabled(this.closable)
       .onClick((): void => this.onClose())
@@ -247,7 +248,7 @@ export struct PrimaryButton {
   }
 
   build() {
-    Button({ type: ButtonType.Capsule, stateEffect: true }) {
+    Button({ type: ButtonType.Capsule, stateEffect: false }) {
       Row({ space: 8 }) {
         if (this.busy) {
           LoadingProgress().width(20).height(20).color(this.ink())
@@ -260,6 +261,7 @@ export struct PrimaryButton {
           .maxLines(1)
       }
     }
+    .attributeModifier(this.appStyle.buttonLight('brand'))
     .width('100%')
     .height(SHEET_ACTION_HEIGHT)
     .backgroundColor(this.danger ? $r('app.color.profile_expiry_error_tonal') : this.appStyle.palette.brand)
@@ -291,6 +293,7 @@ export struct SecondaryButton {
         .fontColor(this.danger ? $r('app.color.status_error') : $r('sys.color.font_primary'))
         .maxLines(1)
     }
+    .stateEffect(false).attributeModifier(this.appStyle.buttonLight())
     .width('100%')
     .height(SHEET_ACTION_HEIGHT)
     .enabled(this.available)
@@ -375,6 +378,7 @@ export struct ChoiceChip {
     .borderRadius(18)
     .backgroundColor(this.selected ? this.appStyle.palette.brand : this.appStyle.palette.tileBackground)
     .animation(this.motion ? { curve: SETTLE_SPRING } : { duration: 0 })
+    .attributeModifier(this.appStyle.buttonLight())
     .clickEffect(pressEffect(this.motion))
     .accessibilityGroup(true)
     .accessibilitySelected(this.selected)

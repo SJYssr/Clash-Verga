@@ -95,6 +95,7 @@ export struct GeoResourceEditor {
         }
         if (this.draft.mode === 'url') {
           Button($r('app.string.geo_restore_default'))
+            .stateEffect(false).attributeModifier(this.appStyle.buttonLight())
             .fontFamily(this.appStyle.fontFamily)
             .buttonStyle(ButtonStyleMode.NORMAL)
             .enabled(!this.saving)
@@ -102,12 +103,14 @@ export struct GeoResourceEditor {
         }
         Row({ space: 12 }) {
           Button($r('app.string.action_cancel'))
+            .stateEffect(false).attributeModifier(this.appStyle.buttonLight())
             .fontFamily(this.appStyle.fontFamily)
             .buttonStyle(ButtonStyleMode.NORMAL)
             .layoutWeight(1)
             .enabled(!this.saving)
             .onClick((): void => { this.onClose(); })
           Button($r('app.string.action_save'))
+            .stateEffect(false).attributeModifier(this.appStyle.buttonLight('brand'))
             .fontFamily(this.appStyle.fontFamily)
             .layoutWeight(1)
             .enabled(!this.saving)

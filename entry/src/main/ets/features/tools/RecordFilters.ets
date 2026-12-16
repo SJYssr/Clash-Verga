@@ -74,6 +74,7 @@ export struct RecordActionMenu {
       .width('100%').layoutWeight(1).scrollBar(BarState.Auto).cachedCount(2)
       .divider({ strokeWidth: 0.5, color: this.appStyle.palette.divider, startMargin: 16, endMargin: 16 })
       Button($r('app.string.diagnostics_cancel'))
+        .stateEffect(false).attributeModifier(this.appStyle.buttonLight())
         .fontFamily(this.appStyle.fontFamily)
         .width('100%').constraintSize({ minHeight: 48 }).margin({ top: 16 })
         .buttonStyle(ButtonStyleMode.NORMAL)
@@ -106,6 +107,7 @@ struct RecordMenuRow {
       Text(this.option.title).fontFamily(this.appStyle.fontFamily).fontSize(17).lineHeight(24).fontColor($r('sys.color.font_primary'))
         .width('100%').textAlign(TextAlign.Start)
     }
+    .stateEffect(false).attributeModifier(this.appStyle.buttonLight('inline'))
     .width('100%').constraintSize({ minHeight: 56 })
     .padding({ left: 16, right: 16, top: 16, bottom: 16 })
     .buttonStyle(ButtonStyleMode.NORMAL).backgroundColor(Color.Transparent).borderRadius(12)
@@ -150,6 +152,7 @@ export struct RecordFilterChips {
                 }
                 .padding({ left: 12, right: 10, top: 7, bottom: 7 })
               }
+              .stateEffect(false).attributeModifier(this.appStyle.buttonLight())
               .constraintSize({ maxWidth: 280 })
               .buttonStyle(ButtonStyleMode.NORMAL)
               .backgroundColor(this.appStyle.palette.cardBackground)

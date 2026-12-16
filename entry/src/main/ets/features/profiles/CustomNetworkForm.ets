@@ -77,6 +77,7 @@ export struct CustomNetworkForm {
         Row() { this.FieldName(field) }.layoutWeight(1)
         if (this.settings[field.key] !== undefined) {
           Button($r('app.string.general_default'), { buttonStyle: ButtonStyleMode.TEXTUAL })
+            .stateEffect(false).attributeModifier(this.style.buttonLight('brand'))
             .onClick((): void => this.onEdit(field.key, undefined))
         }
       }.width('100%').constraintSize({ minHeight: 40 })
@@ -103,6 +104,7 @@ export struct CustomNetworkForm {
           }
         }, (field: CustomNetworkField): string => this.section + ':' + field.key)
         Button($r('app.string.custom_network_yaml'), { buttonStyle: ButtonStyleMode.TEXTUAL })
+          .stateEffect(false).attributeModifier(this.style.buttonLight('brand'))
           .onClick((): void => this.onYaml())
       }.width('100%').padding({ left: PAGE_GUTTER, right: PAGE_GUTTER, top: 8, bottom: 24 })
         .enabled(!this.busy)

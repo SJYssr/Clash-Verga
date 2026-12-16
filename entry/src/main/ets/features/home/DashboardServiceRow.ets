@@ -233,6 +233,7 @@ export struct DashboardServiceRow {
       Button({ type: ButtonType.Normal, buttonStyle: ButtonStyleMode.TEXTUAL }) {
         this.ServiceSummary()
       }
+      .attributeModifier(this.appStyle.buttonLight('inline'))
       .layoutWeight(1)
       .padding(0)
       .borderRadius(16)
@@ -243,6 +244,7 @@ export struct DashboardServiceRow {
       Button({ type: ButtonType.Circle, buttonStyle: ButtonStyleMode.TEXTUAL }) {
         VergaGlyph({ source: $r('app.media.sub_trash'), edge: 19, ink: $r('app.color.status_error') })
       }
+      .stateEffect(false).attributeModifier(this.appStyle.buttonLight())
       .id('verga-service-remove')
       .width(40)
       .height(40)

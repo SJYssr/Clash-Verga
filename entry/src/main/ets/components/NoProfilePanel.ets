@@ -98,6 +98,7 @@ export struct NoProfilePanel {
             .fontColor(this.ui.palette.onBrand)
         }
       }
+      .stateEffect(false).attributeModifier(this.ui.buttonLight('brand'))
       .id('verga-empty-action')
       .height(50).constraintSize({ minWidth: 154 }).padding({ left: 20, right: 20 })
       .margin({ top: 18 }).backgroundColor(this.ui.palette.brand)

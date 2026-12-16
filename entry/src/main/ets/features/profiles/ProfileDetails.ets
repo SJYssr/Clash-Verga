@@ -705,6 +705,7 @@ export struct ProfileDetails {
     .width('100%')
     .height(52)
     .padding({ left: 16, right: 16 })
+    .attributeModifier(this.appStyle.buttonLight('inline'))
     .stateStyles({
       pressed: { .backgroundColor($r('sys.color.interactive_pressed')) },
       normal: { .backgroundColor(Color.Transparent) }

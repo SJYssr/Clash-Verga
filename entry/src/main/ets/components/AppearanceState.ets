@@ -3,7 +3,7 @@ import { preferences } from '@kit.ArkData';
 import { CustomTheme, uiAppearance, uiMaterial } from '@kit.ArkUI';
 import { resourceManager } from '@kit.LocalizationKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
-import { AppearanceColorStyle, AppearancePalette, appearancePalette, DEFAULT_APPEARANCE_SEED } from './AppearancePalette';
+import { AppearanceColorStyle, AppearancePalette, appearanceFade, appearancePalette, DEFAULT_APPEARANCE_SEED } from './AppearancePalette';
 
 export type AppearanceMode = 'system' | 'light' | 'dark';
 export type AppearanceMotion = 'slide' | 'fade';
@@ -102,12 +102,45 @@ const TAG = 'Appearance';
 const DARK = ConfigurationConstant.ColorMode.COLOR_MODE_DARK;
 const LIGHT = ConfigurationConstant.ColorMode.COLOR_MODE_LIGHT;
 const SYSTEM = ConfigurationConstant.ColorMode.COLOR_MODE_NOT_SET;
-const STANDARD_HEADER = new uiMaterial.ImmersiveMaterial({
-  style: uiMaterial.ImmersiveStyle.THIN, interactive: true, lightEffect: {}
-});
-const ULTRA_HEADER = new uiMaterial.ImmersiveMaterial({
-  style: uiMaterial.ImmersiveStyle.ULTRA_THIN, interactive: true, lightEffect: {}
-});
+type ButtonSurface = 'normal' | 'inline' | 'brand' | 'native';
+
+function lightTint(color: number, alpha: number): number {
+  return ((Math.round(255 * alpha) << 24) | (color & 0xFFFFFF)) >>> 0;
+}
+
+// 系统材质在导航与标题区域生效。正文沿用同一光色，以原生按压状态绘制补光，不接管触摸事件。
+class ButtonLight implements AttributeModifier<CommonAttribute> {
+  private readonly material: uiMaterial.Material | undefined;
+  private readonly glow: RadialGradientOptions | undefined;
+
+  constructor(surface: ButtonSurface, light: number, glass: AppearanceGlass, motion: boolean, active: boolean) {
+    if (!active || glass === 'none') { return; }
+    const inline = surface === 'inline' || surface === 'native';
+    const bright = surface === 'brand';
+    this.material = new uiMaterial.ImmersiveMaterial({
+      style: inline || glass === 'ultra' ? uiMaterial.ImmersiveStyle.ULTRA_THIN : uiMaterial.ImmersiveStyle.THIN,
+      interactive: motion && !inline, applyShadow: false, lightEffect: { color: light }
+    });
+    // 已有随触点扩散光层的列表行只接入系统光感，避免重复叠色。
+    if (surface === 'native') { return; }
+    const strength = Math.min((light >>> 24) / 255, inline ? 0.24 : 0.4);
+    this.glow = {
+      center: ['50%', '32%'], radius: '81%',
+      colors: [[bright ? lightTint(0xE6DFFF, strength) : lightTint(light, strength), 0],
+        [lightTint(light, strength * 0.52), 0.44], [appearanceFade(light), 1]]
+    };
+  }
+
+  applyNormalAttribute(instance: CommonAttribute): void {
+    instance.systemMaterial(this.material);
+    if (this.glow !== undefined) { instance.radialGradient(undefined); }
+  }
+
+  applyPressedAttribute(instance: CommonAttribute): void {
+    if (this.glow !== undefined) { instance.radialGradient(this.glow); }
+  }
+}
+
 const STANDARD_SHEET = new uiMaterial.ImmersiveMaterial({ style: uiMaterial.ImmersiveStyle.THICK });
 const ULTRA_SHEET = new uiMaterial.ImmersiveMaterial({ style: uiMaterial.ImmersiveStyle.THIN });
 const STANDARD_REGULAR = new uiMaterial.ImmersiveMaterial({ style: uiMaterial.ImmersiveStyle.REGULAR });
@@ -138,6 +171,8 @@ export class AppearanceState {
   @Trace fontFamily: string = '';
   @Trace floating: boolean = true;
   @Trace runButton: boolean = false;
+  @Trace reduceButtonMotion: boolean = true;
+  private buttonLights: Map<string, ButtonLight> = new Map<string, ButtonLight>();
   @Trace motion: AppearanceMotion = 'slide';
   @Trace glass: AppearanceGlass = 'standard';
   @Trace systemSeed: number = DEFAULT_APPEARANCE_SEED;
@@ -289,9 +324,16 @@ export class AppearanceState {
     return resolvesDark(this.config.mode, this.dark);
   }
 
-  headerMaterial(): uiMaterial.Material {
-    if (this.glass === 'none') { return uiMaterial.Material.empty; }
-    return this.glass === 'ultra' ? ULTRA_HEADER : STANDARD_HEADER;
+  // 相同外观复用不可变修改器，滚动列表不为每一项分配材质对象。
+  buttonLight(surface: ButtonSurface = 'normal', active: boolean = true): AttributeModifier<CommonAttribute> {
+    const light = this.palette.tabLight;
+    const key = `${surface}-${light}-${this.glass}-${this.reduceButtonMotion}-${active}`;
+    let effect = this.buttonLights.get(key);
+    if (effect === undefined) {
+      effect = new ButtonLight(surface, light, this.glass, !this.reduceButtonMotion, active);
+      this.buttonLights.set(key, effect);
+    }
+    return effect;
   }
 
   sheetMaterial(): uiMaterial.Material {

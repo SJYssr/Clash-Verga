@@ -79,6 +79,7 @@ export struct ProxyNodeCard {
       Button({ type: ButtonType.Normal }) {
         PressRipple({ feedback: this.press })
       }
+        .attributeModifier(this.appStyle.buttonLight('native'))
         .width('100%')
         .height('100%')
         .padding(0)

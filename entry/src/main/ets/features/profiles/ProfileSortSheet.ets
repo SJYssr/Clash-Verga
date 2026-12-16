@@ -159,7 +159,7 @@ export struct ProfileSortSheet {
         SymbolIcon({ symbol: $r('sys.symbol.xmark'), iconSize: 20, iconColor: $r('sys.color.icon_primary') })
       }
       .attributeModifier(HEADER_ACTION)
-      .systemMaterial(this.appStyle.headerMaterial())
+      .stateEffect(false).attributeModifier(this.appStyle.buttonLight())
       .accessibilityText($r('app.string.action_close'))
       .enabled(!this.saving)
       .onClick((): void => this.onCancel())

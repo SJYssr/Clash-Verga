@@ -540,7 +540,7 @@ export struct RuleSetsPage {
         Button({ type: ButtonType.Circle }) {
           SymbolIcon({ symbol: $r('sys.symbol.checkmark'), iconSize: HEADER_ICON_SIZE, iconColor: $r('sys.color.font_primary') })
         }
-        .attributeModifier(HEADER_ACTION).systemMaterial(this.appStyle.headerMaterial())
+        .attributeModifier(HEADER_ACTION).stateEffect(false).attributeModifier(this.appStyle.buttonLight())
         .accessibilityText($r('app.string.action_done'))
         .enabled(!this.busy)
         .onClick((): void => { this.sorting = false; })
@@ -549,7 +549,7 @@ export struct RuleSetsPage {
           SymbolIcon({ symbol: $r('sys.symbol.plus'), iconSize: HEADER_ICON_SIZE, iconColor: $r('sys.color.font_primary') })
         }
         .attributeModifier(HEADER_ACTION)
-        .systemMaterial(this.appStyle.headerMaterial())
+        .stateEffect(false).attributeModifier(this.appStyle.buttonLight())
         .accessibilityText($r('app.string.action_add'))
         .enabled(!this.busy && !this.loading && !this.failed)
         .bindMenu(this.AddMenu)
@@ -585,7 +585,9 @@ export struct RuleSetsPage {
         Text(row.item.url === '' ? $r('app.string.rule_set_local') : $r('app.string.rule_set_remote'))
           .fontSize(13).fontColor($r('sys.color.font_secondary'))
       }
-      .layoutWeight(1).alignItems(HorizontalAlign.Start).padding({ top: 10, bottom: 10 }).onClick((): void => {
+      .layoutWeight(1).alignItems(HorizontalAlign.Start).padding({ top: 10, bottom: 10 })
+      .attributeModifier(this.appStyle.buttonLight('inline', !this.sorting))
+      .onClick((): void => {
         if (!this.sorting) { this.openItem(row.item); }
       })
       if (this.sorting) {
@@ -596,6 +598,7 @@ export struct RuleSetsPage {
         Button({ type: ButtonType.Circle, buttonStyle: ButtonStyleMode.TEXTUAL }) {
           SymbolIcon({ symbol: $r('sys.symbol.ellipsis_circle'), iconSize: 21, iconColor: $r('sys.color.font_secondary') })
         }
+        .stateEffect(false).attributeModifier(this.appStyle.buttonLight())
         .width(40).height(40).accessibilityText($r('app.string.action_more'))
         .bindMenu((): void => this.RowMenu(row.item), headerMenuOptions())
       }
@@ -689,6 +692,7 @@ export struct RuleSetsPage {
       .constraintSize({ minHeight: 56 })
       .backgroundColor(this.appStyle.palette.cardBackground)
       .borderRadius(20)
+      .attributeModifier(this.appStyle.buttonLight('inline'))
       .onClick((): void => { this.openSourceEditor(); })
       .bindSheet($$this.sourceEditorShown, this.SourceEditorSheet(), {
         scrollSizeMode: ScrollSizeMode.CONTINUOUS,
@@ -721,11 +725,11 @@ export struct RuleSetsPage {
   SourceEditorSheet() {
     Column() {
       Row({ space: HEADER_GAP }) {
-        Button({ type: ButtonType.Circle, buttonStyle: ButtonStyleMode.TEXTUAL, stateEffect: true }) {
+        Button({ type: ButtonType.Circle, buttonStyle: ButtonStyleMode.TEXTUAL, stateEffect: false }) {
           SymbolIcon({ symbol: $r('sys.symbol.xmark'), iconSize: HEADER_ICON_SIZE, iconColor: $r('sys.color.font_primary') })
         }
         .attributeModifier(HEADER_ACTION)
-        .systemMaterial(this.appStyle.headerMaterial())
+        .attributeModifier(this.appStyle.buttonLight())
         .accessibilityText($r('app.string.action_cancel'))
         .onClick((): void => { this.sourceEditorShown = false; })
         Text(this.nameText.trim() !== '' ? this.nameText.trim() : $r('app.string.rule_set_edit_source'))
@@ -738,11 +742,11 @@ export struct RuleSetsPage {
           .textOverflow({ overflow: TextOverflow.Ellipsis })
           .textAlign(TextAlign.Center)
           .layoutWeight(1)
-        Button({ type: ButtonType.Circle, buttonStyle: ButtonStyleMode.TEXTUAL, stateEffect: true }) {
+        Button({ type: ButtonType.Circle, buttonStyle: ButtonStyleMode.TEXTUAL, stateEffect: false }) {
           SymbolIcon({ symbol: $r('sys.symbol.checkmark'), iconSize: HEADER_ICON_SIZE, iconColor: this.appStyle.palette.brand })
         }
         .attributeModifier(HEADER_ACTION)
-        .systemMaterial(this.appStyle.headerMaterial())
+        .attributeModifier(this.appStyle.buttonLight())
         .accessibilityText($r('app.string.action_done'))
         .onClick((): void => { this.confirmSourceEditor(); })
       }

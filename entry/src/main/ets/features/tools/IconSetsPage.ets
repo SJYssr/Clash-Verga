@@ -328,7 +328,7 @@ export struct IconSetsPage {
         Button({ type: ButtonType.Circle }) {
           SymbolIcon({ symbol: $r('sys.symbol.checkmark'), iconSize: HEADER_ICON_SIZE, iconColor: $r('sys.color.font_primary') })
         }
-        .attributeModifier(HEADER_ACTION).systemMaterial(this.appStyle.headerMaterial())
+        .attributeModifier(HEADER_ACTION).stateEffect(false).attributeModifier(this.appStyle.buttonLight())
         .enabled(!this.busy && !this.loading && !this.loadFailed)
         .accessibilityText($r('app.string.action_done')).onClick((): void => { this.sorting = false; })
       } else {
@@ -339,7 +339,7 @@ export struct IconSetsPage {
             SymbolIcon({ symbol: $r('sys.symbol.plus'), iconSize: HEADER_ICON_SIZE, iconColor: $r('sys.color.font_primary') })
           }
         }
-        .attributeModifier(HEADER_ACTION).systemMaterial(this.appStyle.headerMaterial())
+        .attributeModifier(HEADER_ACTION).stateEffect(false).attributeModifier(this.appStyle.buttonLight())
         .enabled(!this.busy && !this.loading && !this.loadFailed)
         .accessibilityText($r('app.string.action_add')).bindMenu(this.AddMenu)
         if (this.hasMoreActions()) {
@@ -580,11 +580,13 @@ struct IconSetRow {
       } else {
         Button({ type: ButtonType.Normal, buttonStyle: ButtonStyleMode.TEXTUAL }) {
           this.Label()
-        }.height(62).layoutWeight(1).padding(0).backgroundColor(Color.Transparent)
+        }.stateEffect(false).attributeModifier(this.appStyle.buttonLight('inline'))
+            .height(62).layoutWeight(1).padding(0).backgroundColor(Color.Transparent)
           .onClick((): void => this.onPreview())
         Button({ type: ButtonType.Circle, buttonStyle: ButtonStyleMode.TEXTUAL }) {
           SymbolIcon({ symbol: $r('sys.symbol.ellipsis_circle'), iconSize: 20, iconColor: $r('sys.color.font_secondary') })
-        }.width(40).height(40).accessibilityText($r('app.string.action_more')).bindMenu(this.RowMenu, headerMenuOptions())
+        }.stateEffect(false).attributeModifier(this.appStyle.buttonLight())
+          .width(40).height(40).accessibilityText($r('app.string.action_more')).bindMenu(this.RowMenu, headerMenuOptions())
       }
     }.width('100%').height(64).padding({ left: 16, right: 8 })
       .backgroundColor(this.appStyle.palette.cardBackground)

@@ -14,6 +14,7 @@ export struct ProfilePageTitle {
         VergaGlyph({ source: $r('app.media.sub_back'), edge: 22,
           ink: this.ui.isDark ? $r('sys.color.icon_primary') : '#191B2E' })
       }
+      .stateEffect(false).attributeModifier(this.ui.buttonLight())
       .attributeModifier(HEADER_ACTION).backgroundColor(this.ui.palette.cardBackground)
       .accessibilityText($r('app.string.sub_back')).id('subscription-back').onClick((): void => this.onBack())
       Text(this.titleText).fontFamily(this.ui.fontFamily).fontWeight(FontWeight.Bold).fontSize(22).lineHeight(32)

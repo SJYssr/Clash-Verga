@@ -66,6 +66,7 @@ export struct ProxyDelay {
         .alignItems(VerticalAlign.Center)
       }
     }
+    .attributeModifier(this.appStyle.buttonLight('inline'))
     .constraintSize({ minWidth: this.minTapWidth, minHeight: this.textLeading * this.env.textScale, maxWidth: 84 })
     .padding(0)
     .borderRadius(4)

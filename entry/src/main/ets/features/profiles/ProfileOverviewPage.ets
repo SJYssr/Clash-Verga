@@ -248,6 +248,7 @@ export struct ProfileOverviewPage {
           .fontColor(this.ui.isDark ? $r('app.color.status_error') : '#CC505C')
       }
     }
+    .stateEffect(false).attributeModifier(this.ui.buttonLight('inline'))
     .width('100%').height(58).borderRadius(24).margin({ top: 18 }).backgroundColor(this.ui.palette.cardBackground)
     .enabled(!this.busy && this.store.canRemove(this.profileId))
     .onClick((): void => { this.removeShown = true; })

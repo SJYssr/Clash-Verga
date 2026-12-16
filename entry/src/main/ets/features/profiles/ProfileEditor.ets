@@ -262,13 +262,13 @@ export struct ProfileEditor {
     Button({ type: ButtonType.Circle, buttonStyle: ButtonStyleMode.TEXTUAL }) {
       SymbolIcon({ symbol: $r('sys.symbol.line_3_horizontal'), iconSize: HEADER_ICON_SIZE, iconColor: $r('sys.color.font_primary') })
     }
-    .attributeModifier(HEADER_ACTION).systemMaterial(this.appStyle.headerMaterial())
+    .attributeModifier(HEADER_ACTION).stateEffect(false).attributeModifier(this.appStyle.buttonLight())
     .accessibilityText($r('app.string.proxy_filter_insert')).enabled(!this.validating)
     .onClick((): void => { this.openSourceTool('filter'); })
     Button({ type: ButtonType.Circle, buttonStyle: ButtonStyleMode.TEXTUAL }) {
       SymbolIcon({ symbol: $r('sys.symbol.picture'), iconSize: HEADER_ICON_SIZE, iconColor: $r('sys.color.font_primary') })
     }
-    .attributeModifier(HEADER_ACTION).systemMaterial(this.appStyle.headerMaterial())
+    .attributeModifier(HEADER_ACTION).stateEffect(false).attributeModifier(this.appStyle.buttonLight())
     .accessibilityText($r('app.string.icon_set_choose_icon')).enabled(!this.validating)
     .onClick((): void => { this.openSourceTool('icon'); })
   }
@@ -417,6 +417,7 @@ export struct ProfileEditor {
           .width('100%').padding({ left: 16, right: 16, top: 10, bottom: 10 })
           .constraintSize({ minHeight: 56 })
           .backgroundColor(this.appStyle.palette.cardBackground).borderRadius(24)
+          .attributeModifier(this.appStyle.buttonLight('inline'))
           .enabled(!this.loadingSource)
           .onClick((): void => { this.openSource(); })
           .bindContextMenu(this.FileMenu(), ResponseType.LongPress)

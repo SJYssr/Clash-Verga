@@ -710,7 +710,7 @@ export struct SourceCodeEditor {
     .padding(0)
     .borderRadius(18)
     .buttonStyle(ButtonStyleMode.NORMAL)
-    .systemMaterial(this.appStyle.headerMaterial())
+    .stateEffect(false).attributeModifier(this.appStyle.buttonLight())
     .backgroundColor($$.active === true ?
       this.appStyle.palette.brandSoft : $r('sys.color.comp_background_tertiary'))
     .accessibilityText($$.label)
@@ -827,7 +827,7 @@ export struct SourceCodeEditor {
       .padding(0)
       .borderRadius(18)
       .buttonStyle(ButtonStyleMode.NORMAL)
-      .systemMaterial(this.appStyle.headerMaterial())
+      .stateEffect(false).attributeModifier(this.appStyle.buttonLight())
       .backgroundColor($r('sys.color.comp_background_tertiary'))
       .accessibilityText($r('app.string.action_more'))
       .enabled(this.ready && this.editorEnabled)
@@ -891,6 +891,7 @@ export struct SourceCodeEditor {
             Button({ type: ButtonType.Circle, buttonStyle: ButtonStyleMode.TEXTUAL }) {
               SymbolIcon({ symbol: $r('sys.symbol.xmark'), iconSize: 13, iconColor: $r('sys.color.font_secondary') })
             }
+            .stateEffect(false).attributeModifier(this.appStyle.buttonLight())
             .width(26)
             .height(26)
             .padding(0)
@@ -911,6 +912,7 @@ export struct SourceCodeEditor {
               iconColor: this.replaceOpen ? this.appStyle.palette.brand : $r('sys.color.font_secondary')
             })
           }
+          .stateEffect(false).attributeModifier(this.appStyle.buttonLight())
           .width(28)
           .height(28)
           .padding(0)
@@ -927,6 +929,7 @@ export struct SourceCodeEditor {
         Button({ type: ButtonType.Circle, buttonStyle: ButtonStyleMode.NORMAL }) {
           SymbolIcon({ symbol: $r('sys.symbol.chevron_up'), iconSize: 16, iconColor: $r('sys.color.font_primary') })
         }
+        .stateEffect(false).attributeModifier(this.appStyle.buttonLight())
         .width(36)
         .height(36)
         .padding(0)
@@ -937,6 +940,7 @@ export struct SourceCodeEditor {
         Button({ type: ButtonType.Circle, buttonStyle: ButtonStyleMode.NORMAL }) {
           SymbolIcon({ symbol: $r('sys.symbol.chevron_down'), iconSize: 16, iconColor: $r('sys.color.font_primary') })
         }
+        .stateEffect(false).attributeModifier(this.appStyle.buttonLight())
         .width(36)
         .height(36)
         .padding(0)
@@ -969,6 +973,7 @@ export struct SourceCodeEditor {
               .fontWeight(600)
               .fontColor($r('sys.color.font_primary'))
           }
+          .stateEffect(false).attributeModifier(this.appStyle.buttonLight())
           .height(36)
           .padding({ left: 12, right: 12 })
           .enabled(this.matchTotal > 0 && this.editorEnabled)
@@ -981,6 +986,7 @@ export struct SourceCodeEditor {
               .fontWeight(600)
               .fontColor(this.appStyle.palette.onBrand)
           }
+          .stateEffect(false).attributeModifier(this.appStyle.buttonLight('brand'))
           .height(36)
           .padding({ left: 12, right: 12 })
           .backgroundColor(this.appStyle.palette.brand)
@@ -1000,7 +1006,7 @@ export struct SourceCodeEditor {
     List({ space: 6, scroller: this.outlineScroller }) {
       ForEach(this.sections, (section: YamlSection, index: number) => {
         ListItem() {
-          Button({ type: ButtonType.Capsule, stateEffect: true }) {
+          Button({ type: ButtonType.Capsule, stateEffect: false }) {
             Text(section.key)
               .fontFamily('monospace')
               .fontSize(12)
@@ -1009,6 +1015,7 @@ export struct SourceCodeEditor {
                 this.appStyle.palette.onBrand : $r('sys.color.font_secondary'))
               .maxLines(1)
           }
+          .attributeModifier(this.appStyle.buttonLight())
           .height(30)
           .padding({ left: 11, right: 11 })
           .backgroundColor(this.activeSectionIndex === index ?
@@ -1125,6 +1132,7 @@ export struct SourceCodeEditor {
             .fontSize(15)
             .fontColor($r('sys.color.font_secondary'))
           Button($r('app.string.action_retry'))
+            .stateEffect(false).attributeModifier(this.appStyle.buttonLight('brand'))
             .fontFamily(this.appStyle.fontFamily)
             .onClick((): void => this.retryWeb())
         }

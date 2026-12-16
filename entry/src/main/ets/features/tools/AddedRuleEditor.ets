@@ -344,6 +344,7 @@ export struct AddedRuleEditor {
       .width('100%')
       .padding({ left: 16, right: 16 })
     }
+    .stateEffect(false).attributeModifier(this.appStyle.buttonLight('inline'))
     .width('100%')
     .height(SHEET_ROW_HEIGHT)
     .borderRadius(0)
@@ -378,6 +379,7 @@ export struct AddedRuleEditor {
         .width('100%')
         .padding({ left: 16, right: 16 })
       }
+      .stateEffect(false).attributeModifier(this.appStyle.buttonLight('inline'))
       .width('100%')
       .height(SHEET_ROW_HEIGHT)
       .borderRadius(0)

@@ -218,6 +218,7 @@ export struct ToolsPage {
     .width('100%')
     .constraintSize({ minHeight: 64 })
     .padding({ left: 14, right: 14, top: 10, bottom: 10 })
+    .attributeModifier(this.appStyle.buttonLight('inline'))
     .stateStyles({
       pressed: {
         .backgroundColor($r('sys.color.interactive_pressed'))

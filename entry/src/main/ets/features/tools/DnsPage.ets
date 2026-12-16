@@ -361,7 +361,8 @@ export struct DnsPage {
       } else if (this.store.error !== '' || this.store.streamState === 'failed') {
         Row({ space: 8 }) {
           Text(this.emptyTitle).fontFamily(this.appStyle.fontFamily).fontSize(13).fontColor($r('app.color.status_error')).layoutWeight(1)
-          Button($r('app.string.diagnostics_retry')).fontFamily(this.appStyle.fontFamily).buttonStyle(ButtonStyleMode.NORMAL)
+          Button($r('app.string.diagnostics_retry')).stateEffect(false).attributeModifier(this.appStyle.buttonLight())
+              .fontFamily(this.appStyle.fontFamily).buttonStyle(ButtonStyleMode.NORMAL)
             .onClick((): void => { this.store.retry(); })
         }
         .padding({ left: PAGE_GUTTER, right: PAGE_GUTTER, bottom: 6 })
@@ -380,7 +381,8 @@ export struct DnsPage {
       Row({ space: 8 }) {
         Text(recordErrorText(this.store.preferenceError)).fontFamily(this.appStyle.fontFamily).fontSize(13)
           .fontColor($r('app.color.status_error')).layoutWeight(1)
-        Button($r('app.string.diagnostics_retry_preferences')).fontFamily(this.appStyle.fontFamily).buttonStyle(ButtonStyleMode.NORMAL)
+        Button($r('app.string.diagnostics_retry_preferences')).stateEffect(false).attributeModifier(this.appStyle.buttonLight())
+            .fontFamily(this.appStyle.fontFamily).buttonStyle(ButtonStyleMode.NORMAL)
           .enabled(!this.preferencePending).onClick((): void => { this.retryPreferences(); })
       }
       .padding({ left: PAGE_GUTTER, right: PAGE_GUTTER, bottom: 6 })

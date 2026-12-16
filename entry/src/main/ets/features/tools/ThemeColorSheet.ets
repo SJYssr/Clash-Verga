@@ -213,6 +213,7 @@ export struct ThemeColorSheet {
       .margin({ top: 4 })
 
       Button($r('app.string.theme_custom_apply'))
+        .stateEffect(false).attributeModifier(this.appStyle.buttonLight('brand'))
         .fontFamily(this.appStyle.fontFamily)
         .fontSize(16)
         .fontWeight(600)

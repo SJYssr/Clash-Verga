@@ -165,6 +165,7 @@ export struct DashboardLan {
     .onClick((): void => { this.tapAddress(); })
     .alignItems(HorizontalAlign.Start)
     .attributeModifier(DASHBOARD_CARD)
+    .attributeModifier(this.appStyle.buttonLight('inline', this.interactive))
     .backgroundColor(this.appStyle.palette.cardBackground)
   }
 }

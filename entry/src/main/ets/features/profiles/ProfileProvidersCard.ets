@@ -199,6 +199,7 @@ struct ProfileProviderItemRow {
                 iconColor: this.connected ? $r('sys.color.font_secondary') : $r('sys.color.font_tertiary')
               })
             }
+            .stateEffect(false).attributeModifier(this.appStyle.buttonLight())
             .width(36)
             .height(36)
             .backgroundColor(Color.Transparent)
@@ -319,6 +320,7 @@ export struct ProfileProvidersCard {
                   iconColor: this.connected ? $r('sys.color.font_secondary') : $r('sys.color.font_tertiary')
                 })
               }
+              .stateEffect(false).attributeModifier(this.appStyle.buttonLight())
               .width(32)
               .height(32)
               .backgroundColor(Color.Transparent)
@@ -384,6 +386,7 @@ export struct ProfileProvidersCard {
               .justifyContent(FlexAlign.Center)
               .alignItems(VerticalAlign.Center)
             }
+            .stateEffect(false).attributeModifier(this.appStyle.buttonLight('inline'))
             .width('100%')
             .padding(0)
             .borderRadius(0)

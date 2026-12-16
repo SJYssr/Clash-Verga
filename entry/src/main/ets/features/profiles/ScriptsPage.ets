@@ -351,7 +351,7 @@ export struct ScriptsPage {
           SymbolIcon({ symbol: $r('sys.symbol.checkmark'), iconSize: HEADER_ICON_SIZE, iconColor: $r('sys.color.font_primary') })
         }
         .attributeModifier(HEADER_ACTION)
-        .systemMaterial(this.appStyle.headerMaterial())
+        .stateEffect(false).attributeModifier(this.appStyle.buttonLight())
         .accessibilityText($r('app.string.action_done'))
         .enabled(!this.busy)
         .onClick((): void => this.settle((): void => { this.sorting = false; }))
@@ -364,7 +364,7 @@ export struct ScriptsPage {
           }
         }
         .attributeModifier(HEADER_ACTION)
-        .systemMaterial(this.appStyle.headerMaterial())
+        .stateEffect(false).attributeModifier(this.appStyle.buttonLight())
         .accessibilityText($r('app.string.action_add'))
         .enabled(!this.busy && !this.loading && !this.loadFailed)
         .bindMenu(this.AddMenu)

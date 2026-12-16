@@ -374,6 +374,7 @@ struct RecordTableHeader {
             .width('100%')
             .padding({ left: 8, right: 8 })
           }
+          .stateEffect(false).attributeModifier(this.appStyle.buttonLight('inline'))
           .width(slot.extent)
           .height(this.layout.headerExtent)
           .padding(0)
@@ -580,6 +581,7 @@ struct ConnectionRecordLine {
     .borderRadius(22)
     .accessibilityText(uiResourceText(this.getUIContext(), this.groupText))
     .accessibilityLevel('yes')
+    .attributeModifier(this.appStyle.buttonLight('inline'))
     .onClick((): void => this.open())
   }
 
@@ -599,6 +601,7 @@ struct ConnectionRecordLine {
               .width('100%')
               .textAlign(TextAlign.Start)
           }
+          .stateEffect(false).attributeModifier(this.appStyle.buttonLight('inline'))
           .width(cell.extent)
           .height(this.layout.rowExtent)
           .padding({ left: 8, right: 8 })
@@ -622,6 +625,7 @@ struct ConnectionRecordLine {
     .width('100%')
     .height(this.layout.rowExtent)
     .backgroundColor(this.appStyle.palette.cardBackground)
+    .attributeModifier(this.appStyle.buttonLight('inline'))
     .onClick((): void => this.open())
     .gesture(LongPressGesture({ repeat: false }).onAction((): void => this.actions()))
   }
@@ -712,6 +716,7 @@ struct ConnectionRecordLine {
           .backgroundColor(this.exitSoftColor())
           .constraintSize({ maxWidth: '55%' })
           .flexShrink(0)
+          .attributeModifier(this.appStyle.buttonLight('inline', this.active && this.exitName !== ''))
           .onClick((): void => {
             if (this.active && this.exitName !== '') {
               this.onProxy(this.exitName);
@@ -792,6 +797,7 @@ struct ConnectionRecordLine {
     .overlay(this.pressLight())
     .scale(this.cardScale())
     .animation(this.reduceMotion ? { duration: 0 } : { curve: curves.springMotion(0.3, 0.8) })
+    .attributeModifier(this.appStyle.buttonLight('native'))
     .onClick((): void => this.open())
     .gesture(LongPressGesture({ repeat: false }).onAction((): void => this.pop()))
   }
@@ -963,6 +969,7 @@ struct DnsRecordLine {
     .width('100%')
     .height(this.layout.rowExtent)
     .backgroundColor(this.appStyle.palette.cardBackground)
+    .attributeModifier(this.appStyle.buttonLight('inline'))
     .onClick((): void => this.open())
     .gesture(LongPressGesture({ repeat: false }).onAction((): void => this.actions()))
   }
@@ -1046,6 +1053,7 @@ struct DnsRecordLine {
     .overlay(this.pressLight())
     .scale(this.cardScale())
     .animation(this.reduceMotion ? { duration: 0 } : { curve: curves.springMotion(0.3, 0.8) })
+    .attributeModifier(this.appStyle.buttonLight('native'))
     .onClick((): void => this.open())
     .gesture(LongPressGesture({ repeat: false }).onAction((): void => this.pop()))
   }
@@ -1284,6 +1292,7 @@ export struct ConnectionRecordList {
             }
             .padding({ left: 14, right: 14, top: 8, bottom: 8 })
           }
+          .stateEffect(false).attributeModifier(this.appStyle.buttonLight('brand'))
           .backgroundColor(this.appStyle.palette.brand)
           .shadow({ radius: 14, offsetY: 4, color: $r('app.color.dashboard_shadow') })
           .margin({ top: 10 })

@@ -165,7 +165,7 @@ export struct ProfileIconPicker {
       Button({ type: ButtonType.Circle, buttonStyle: ButtonStyleMode.TEXTUAL }) {
         SymbolIcon({ symbol: $r('sys.symbol.link'), iconSize: HEADER_ICON_SIZE, iconColor: this.urlEditing ? this.appStyle.palette.brand : $r('sys.color.font_primary') })
       }
-      .attributeModifier(HEADER_ACTION).systemMaterial(this.appStyle.headerMaterial())
+      .attributeModifier(HEADER_ACTION).stateEffect(false).attributeModifier(this.appStyle.buttonLight())
       .enabled(!this.saving).accessibilityText($r('app.string.icon_set_icon_url'))
       .onClick((): void => this.chooseUrl())
     }
@@ -181,7 +181,8 @@ export struct ProfileIconPicker {
           .onSelect((index: number): void => this.chooseGroup(index))
         if (this.hasCurrentIcon && !this.urlEditing) {
           IconSetThumbnail({ source: this.picked ?? this.currentIcon, edge: 28 })
-          Button($r('app.string.icon_set_remove_icon')).buttonStyle(ButtonStyleMode.TEXTUAL)
+          Button($r('app.string.icon_set_remove_icon')).stateEffect(false).attributeModifier(this.appStyle.buttonLight())
+              .buttonStyle(ButtonStyleMode.TEXTUAL)
             .enabled(this.picked !== '').onClick((): void => { this.picked = ''; this.issue = ''; })
         }
       }.width('100%')

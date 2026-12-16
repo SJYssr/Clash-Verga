@@ -191,6 +191,7 @@ struct DetailKvSection {
           .width('100%')
           .alignItems(VerticalAlign.Top)
           .padding({ left: 16, right: 16, top: 12, bottom: 12 })
+          .attributeModifier(this.appStyle.buttonLight('inline', ri.item.copyText !== ''))
           .onClick((): void => {
             if (ri.item.copyText !== '') {
               this.onCopy(ri.item.copyText);
@@ -279,6 +280,7 @@ struct DetailActionCard {
         .height(56)
         .padding({ left: 16, right: 16 })
         .accessibilityText(uiResourceText(this.getUIContext(), item.label))
+        .attributeModifier(this.appStyle.buttonLight('inline'))
         .onClick((): void => { this.onTrigger(item.key); })
       }, (item: DetailActionItem): string => item.key)
     }

@@ -195,6 +195,7 @@ export struct DashboardExit {
     .alignItems(HorizontalAlign.Start)
     .attributeModifier(DASHBOARD_CARD)
     .backgroundColor(this.appStyle.palette.cardBackground)
+    .attributeModifier(this.appStyle.buttonLight('inline', this.interactive))
     .onClick((): void => { if (this.interactive) {
         if (this.probe.result === undefined && !this.probe.busy) { this.refresh(); }
         this.details = true;

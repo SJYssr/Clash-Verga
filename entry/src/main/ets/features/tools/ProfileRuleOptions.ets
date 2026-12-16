@@ -166,7 +166,8 @@ export struct ProfileRuleOptions {
           SymbolIcon({ symbol: $r('sys.symbol.checkmark'), iconSize: 18, iconColor: this.appStyle.palette.brand })
         }
       }.width('100%').padding({ left: 16, right: 16 })
-    }.width('100%').height(56).accessibilitySelected(this.selectedTarget() === name)
+    }.stateEffect(false).attributeModifier(this.appStyle.buttonLight('inline'))
+        .width('100%').height(56).accessibilitySelected(this.selectedTarget() === name)
       .onClick((): void => this.saveTarget(name))
   }
 
@@ -225,14 +226,16 @@ export struct ProfileRuleOptions {
                     $r('sys.symbol.circle') : $r('sys.symbol.checkmark_circle_fill'), iconSize: 20, iconColor: this.standard.disabled.includes(rule.id) ?
                       $r('sys.color.font_secondary') : this.appStyle.palette.brand })
                 }.width('100%')
-              }.width('100%').constraintSize({ minHeight: 56 }).padding({ left: 12, right: 12 })
+              }.stateEffect(false).attributeModifier(this.appStyle.buttonLight('inline'))
+                  .width('100%').constraintSize({ minHeight: 56 }).padding({ left: 12, right: 12 })
                 .accessibilitySelected(!this.standard.disabled.includes(rule.id))
                 .onClick((): void => this.toggleGlobal(rule.id))
             }
           }, (rule: AddedRule): string => rule.id)
         }.width('100%').layoutWeight(1).scrollBar(BarState.Off).cachedCount(2)
       }
-      Button($r('app.string.script_go_to_rules')).height(42).onClick((): void => {
+      Button($r('app.string.script_go_to_rules')).stateEffect(false).attributeModifier(this.appStyle.buttonLight('brand'))
+        .height(42).onClick((): void => {
         this.openGlobalRules = true;
         this.globalsShown = false;
       })

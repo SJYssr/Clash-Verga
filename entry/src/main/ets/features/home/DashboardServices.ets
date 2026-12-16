@@ -229,7 +229,7 @@ export struct DashboardServices {
       }
       .alignItems(HorizontalAlign.Start)
       .layoutWeight(1)
-      Button({ type: ButtonType.Circle, buttonStyle: ButtonStyleMode.TEXTUAL, stateEffect: true }) {
+      Button({ type: ButtonType.Circle, buttonStyle: ButtonStyleMode.TEXTUAL, stateEffect: false }) {
         if (this.state.busy) {
           LoadingProgress().width(HEADER_ICON_SIZE).height(HEADER_ICON_SIZE).color(this.appStyle.palette.brand)
             .hitTestBehavior(HitTestMode.None)
@@ -238,7 +238,7 @@ export struct DashboardServices {
         }
       }
       .attributeModifier(HEADER_ACTION)
-      .systemMaterial(this.appStyle.headerMaterial())
+      .attributeModifier(this.appStyle.buttonLight())
       .enabled(this.enabledSlots.length > 0 && !this.conn.busy && !this.conn.modePending)
       .accessibilityText(this.state.busy ? $r('app.string.action_cancel') : $r('app.string.dash_check_all'))
       .onClick((): void => {
@@ -249,12 +249,12 @@ export struct DashboardServices {
           this.run(this.enabledIds());
         }
       })
-      Button({ type: ButtonType.Circle, buttonStyle: ButtonStyleMode.TEXTUAL, stateEffect: true }) {
+      Button({ type: ButtonType.Circle, buttonStyle: ButtonStyleMode.TEXTUAL, stateEffect: false }) {
         AppGlyph({ name: 'add', iconSize: HEADER_ICON_SIZE, iconColor: this.appStyle.palette.brand })
       }
       .id('verga-service-add')
       .attributeModifier(HEADER_ACTION)
-      .systemMaterial(this.appStyle.headerMaterial())
+      .attributeModifier(this.appStyle.buttonLight())
       .enabled(!this.settings.saving && !this.settings.hasDraft)
       .accessibilityText($r('app.string.dash_service_add'))
       .onClick((): void => this.openAdd())
@@ -370,6 +370,7 @@ export struct DashboardServices {
         }
         .width('100%')
       }
+      .stateEffect(false).attributeModifier(this.appStyle.buttonLight('inline'))
       .id('verga-services').layoutWeight(1).height(40).padding(0).borderRadius(12)
       .backgroundColor(Color.Transparent).accessibilityText($r('app.string.dash_service_details'))
       .onClick((): void => this.manage())
@@ -379,6 +380,7 @@ export struct DashboardServices {
         }
         .width(30).height(30).borderRadius(15).backgroundColor(this.appStyle.palette.brandSoft)
       }
+      .stateEffect(false).attributeModifier(this.appStyle.buttonLight())
       .id('verga-service-quick-add').width(40).height(40).padding(0).backgroundColor(Color.Transparent)
       .enabled(this.interactive && !this.settings.saving && !this.settings.hasDraft)
       .accessibilityText($r('app.string.dash_service_add')).onClick((): void => this.openAdd())
@@ -393,6 +395,7 @@ export struct DashboardServices {
         $r('app.string.dash_service_all_off'))
         .fontFamily(this.appStyle.fontFamily).fontSize(14).fontColor($r('sys.color.font_secondary'))
         .textAlign(TextAlign.Center).maxLines(2).width('100%').height(STRIP_HEIGHT)
+        .attributeModifier(this.appStyle.buttonLight('inline'))
         .onClick((): void => this.manage())
     } else {
       Swiper() {
@@ -529,6 +532,7 @@ struct DashboardServiceTile {
       }
       .width('100%').padding({ left: 3, right: 3 })
     }
+    .stateEffect(false).attributeModifier(this.ui.buttonLight('inline'))
     .height(STRIP_HEIGHT).padding(0).borderRadius(16).backgroundColor(Color.Transparent)
     .accessibilityText(uiResourceText(this.getUIContext(), this.title))
     .accessibilityDescription(uiResourceText(this.getUIContext(), this.label(true)))

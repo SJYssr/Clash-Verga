@@ -95,6 +95,13 @@ export struct WidgetButton {
     .height(36)
     .padding(this.iconOnly ? 0 : 6)
     .backgroundColor(this.iconOnly ? Color.Transparent : $r('app.color.widget_brand'))
+    .stateEffect(false)
+    .stateStyles({
+      pressed: {
+        .radialGradient({ center: ['50%', '22%'], radius: '86%',
+          colors: [['#337150E4', 0], ['#007150E4', 1]] })
+      }
+    })
     .enabled(this.active())
     .accessibilityText(actionLabel(this.action))
     .onClick((): void => { this.activate(); })
@@ -129,6 +136,13 @@ export struct WidgetHeader {
       .height(36)
       .padding(0)
       .backgroundColor(Color.Transparent)
+      .stateEffect(false)
+      .stateStyles({
+        pressed: {
+          .radialGradient({ center: ['50%', '22%'], radius: '86%',
+            colors: [['#337150E4', 0], ['#007150E4', 1]] })
+        }
+      })
       .accessibilityText($r('app.string.widget_open'))
       .onClick((): void => { postCardAction(this, { action: 'router', abilityName: 'EntryAbility' }); })
       Blank().layoutWeight(1)

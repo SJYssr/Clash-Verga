@@ -324,6 +324,7 @@ export struct HomePage {
     if (this.settings.ready) {
       if (this.settings.hasDraft && !this.settings.saving) {
         Button($r('app.string.dash_retry_save'))
+          .stateEffect(false).attributeModifier(this.appStyle.buttonLight())
           .backgroundColor(this.appStyle.palette.brandSoft)
           .fontColor(this.appStyle.palette.brand)
           .margin({ bottom: CARD_GAP })
@@ -377,6 +378,7 @@ export struct HomePage {
       .justifyContent(FlexAlign.Center)
       .attributeModifier(DASHBOARD_CARD)
       .backgroundColor(this.appStyle.palette.cardBackground)
+      .attributeModifier(this.appStyle.buttonLight('inline'))
       .onClick((): void => { this.loadSettings(); })
     }
   }
@@ -397,6 +399,7 @@ export struct HomePage {
         VergaGlyph({ source: $r('app.media.verga_activity'), edge: 21,
           ink: this.appStyle.isDark ? $r('sys.color.icon_primary') : '#191B2E' })
       }
+      .stateEffect(false).attributeModifier(this.appStyle.buttonLight())
       .attributeModifier(HEADER_ACTION).backgroundColor(this.appStyle.palette.cardBackground)
       .id('verga-activity')
       .accessibilityText($r('app.string.dash_records'))

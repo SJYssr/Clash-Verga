@@ -137,6 +137,7 @@ export struct ListRow {
     }
     .width('100%')
     .clip(true)
+    .attributeModifier(this.appStyle.buttonLight('native'))
     .onTouch((event: TouchEvent): void => { this.press.touch(event, this.getUIContext(), rippleAllowed()); })
     .onClick(() => this.onTap())
   }

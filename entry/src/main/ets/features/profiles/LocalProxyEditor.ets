@@ -367,7 +367,8 @@ export struct LocalProxyEditor {
       if (optional) {
         Button({ type: ButtonType.Circle }) {
           SymbolIcon({ symbol: $r('sys.symbol.minus_circle'), iconSize: 20, iconColor: $r('app.color.status_error') })
-        }.width(28).height(36).backgroundColor(Color.Transparent).padding(0)
+        }.stateEffect(false).attributeModifier(this.appStyle.buttonLight())
+            .width(28).height(36).backgroundColor(Color.Transparent).padding(0)
           .accessibilityText($r('app.string.local_proxy_remove_option'))
           .onClick((): void => this.update(field, undefined, true))
       }
@@ -395,7 +396,8 @@ export struct LocalProxyEditor {
             }
             SymbolIcon({ symbol: $r('sys.symbol.chevron_right'), iconSize: 16, iconColor: $r('sys.color.font_tertiary') })
           }
-        }.height(44).backgroundColor(Color.Transparent).padding(0).accessibilityText(uiResourceText(this.getUIContext(), proxyFieldTitle(field.id)))
+        }.stateEffect(false).attributeModifier(this.appStyle.buttonLight('inline'))
+            .height(44).backgroundColor(Color.Transparent).padding(0).accessibilityText(uiResourceText(this.getUIContext(), proxyFieldTitle(field.id)))
           .onClick((): void => this.editValues(field))
       } else {
         TextInput({ text: proxyText(this.definition, field.path), placeholder: this.placeholder(field) })
@@ -461,9 +463,11 @@ export struct LocalProxyEditor {
   BufferActions(discard: boolean, close: () => void, confirm: () => void) {
     Row({ space: 12 }) {
       Button(discard ? $r('app.string.added_rules_discard') : $r('app.string.action_cancel'))
+        .stateEffect(false).attributeModifier(this.appStyle.buttonLight())
         .layoutWeight(1).height(48).enabled(!this.busy).buttonStyle(ButtonStyleMode.NORMAL)
         .onClick((): void => close())
       Button(discard ? $r('app.string.added_rules_resume') : $r('app.string.action_save'))
+        .stateEffect(false).attributeModifier(this.appStyle.buttonLight())
         .layoutWeight(1).height(48).enabled(!this.busy).onClick((): void => confirm())
     }.width('100%')
   }
@@ -554,6 +558,7 @@ export struct LocalProxyEditor {
       }
       if (this.proxy !== undefined) {
         Button($r('app.string.action_delete'), { role: ButtonRole.ERROR, buttonStyle: ButtonStyleMode.NORMAL })
+          .stateEffect(false).attributeModifier(this.appStyle.buttonLight('brand'))
           .width('100%').height(48).onClick((): void => { this.decision = 'delete'; })
       }
     }.width('100%').padding({ left: PAGE_GUTTER, right: PAGE_GUTTER, top: 12, bottom: 24 }).enabled(!this.busy)
@@ -578,9 +583,10 @@ export struct LocalProxyEditor {
           if (this.checking || this.busy) { LoadingProgress().width(20).height(20).color(this.appStyle.palette.brand) }
           Button({ type: ButtonType.Circle }) {
             SymbolIcon({ symbol: $r('sys.symbol.square_and_pencil'), iconSize: HEADER_ICON_SIZE, iconColor: $r('sys.color.font_primary') })
-          }.attributeModifier(HEADER_ACTION).systemMaterial(this.appStyle.headerMaterial()).enabled(!this.busy)
+          }.attributeModifier(HEADER_ACTION).stateEffect(false).attributeModifier(this.appStyle.buttonLight()).enabled(!this.busy)
             .accessibilityText($r('app.string.local_proxy_quick_edit')).onClick((): void => { this.openLink(); })
-          Button($r('app.string.action_save')).height(40).enabled(!this.busy).onClick((): void => { this.save(); })
+          Button($r('app.string.action_save')).stateEffect(false).attributeModifier(this.appStyle.buttonLight('brand'))
+            .height(40).enabled(!this.busy).onClick((): void => { this.save(); })
         }.width('100%').height(50).padding({ left: PAGE_GUTTER, right: PAGE_GUTTER })
         Scroll() { this.Form() }.width('100%').layoutWeight(1).align(Alignment.Top)
       }.width('100%').height('100%')

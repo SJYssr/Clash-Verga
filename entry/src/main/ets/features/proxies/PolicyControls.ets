@@ -18,6 +18,7 @@ export struct PolicyTestButton {
           ink: this.ui.isDark ? $r('sys.color.icon_primary') : '#191B2E' })
       }
     }
+    .stateEffect(false).attributeModifier(this.ui.buttonLight())
     .attributeModifier(HEADER_ACTION).backgroundColor(this.ui.palette.cardBackground)
     .accessibilityText(this.singleGroup ? $r('app.string.proxy_test_current_group') : $r('app.string.dash_test_all'))
     .id(this.singleGroup ? 'policy-test-group' : 'policy-test-all')
@@ -44,6 +45,7 @@ export struct PolicySection {
           .fontFamily(this.ui.fontFamily).fontSize(13).fontWeight(FontWeight.Medium)
           .fontColor(this.ui.palette.brand).maxLines(1)
       }
+      .stateEffect(false).attributeModifier(this.ui.buttonLight('inline'))
       .id(this.sorting ? 'policy-sort' : 'policy-check-all')
       .height(34).padding({ left: 8, right: 3 }).backgroundColor(Color.Transparent)
       .enabled(!this.busy).onClick((): void => this.onPress())

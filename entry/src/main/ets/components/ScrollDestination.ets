@@ -75,7 +75,7 @@ struct DestinationToolbar {
           .attributeModifier(HEADER_ACTION)
           .backgroundColor(Color.Transparent)
           .clip(true)
-          .systemMaterial(this.appStyle.headerMaterial())
+          .stateEffect(false).attributeModifier(this.appStyle.buttonLight())
           .accessibilityText(uiResourceText(this.getUIContext(), this.search.closeLabel))
           .onClick((): void => this.search.closeAction())
         }

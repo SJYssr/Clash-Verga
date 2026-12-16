@@ -118,6 +118,7 @@ struct ReplayTimeline {
           iconColor: '#FFFFFF'
         })
       }
+      .stateEffect(false).attributeModifier(appAppearance.buttonLight())
       .width(44)
       .height(44)
       .backgroundColor('#2EFFFFFF')
@@ -799,6 +800,7 @@ export struct ContributorReplay {
     Button({ type: ButtonType.Circle, buttonStyle: ButtonStyleMode.NORMAL }) {
       SymbolIcon({ symbol: symbol, iconSize: 20, iconColor: accent ? '#0A3FB0' : '#FFFFFF' })
     }
+    .stateEffect(false).attributeModifier(this.appStyle.buttonLight())
     .width(44)
     .height(44)
     .backgroundColor(accent ? '#FFFFFF' : '#2EFFFFFF')
@@ -815,6 +817,7 @@ export struct ContributorReplay {
         iconColor: this.soundOn ? '#0A3FB0' : '#FFFFFF'
       })
     }
+    .stateEffect(false).attributeModifier(this.appStyle.buttonLight())
     .width(44)
     .height(44)
     .backgroundColor(this.soundOn ? '#FFFFFF' : '#2EFFFFFF')
@@ -849,6 +852,7 @@ export struct ContributorReplay {
               .width(56)
               .textAlign(TextAlign.Center)
           }
+          .attributeModifier(this.appStyle.buttonLight('inline'))
           .onTouch((event: TouchEvent): void => {
             if (event.type === TouchType.Down) {
               this.previewPerson(person, true);
@@ -934,6 +938,7 @@ export struct ContributorReplay {
               .fontWeight(600)
               .fontColor(this.appStyle.palette.onBrand)
           }
+          .stateEffect(false).attributeModifier(this.appStyle.buttonLight('brand'))
           .layoutWeight(1)
           .height(48)
           .backgroundColor(this.appStyle.palette.brand)
@@ -1072,6 +1077,7 @@ export struct ContributorReplay {
     Button({ type: ButtonType.Circle, buttonStyle: ButtonStyleMode.NORMAL }) {
       SymbolIcon({ symbol: symbol, iconSize: 18, iconColor: $r('sys.color.icon_primary') })
     }
+    .stateEffect(false).attributeModifier(this.appStyle.buttonLight())
     .width(48)
     .height(48)
     .backgroundColor($r('sys.color.comp_background_tertiary'))

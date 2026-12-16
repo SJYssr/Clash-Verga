@@ -108,6 +108,7 @@ export struct DashboardVpn {
     .alignItems(HorizontalAlign.Start)
     .attributeModifier(DASHBOARD_CARD)
     .backgroundColor(this.appStyle.palette.cardBackground)
+    .attributeModifier(this.appStyle.buttonLight('inline', this.interactive))
     .accessibilityText($r('app.string.dash_vpn'))
     .accessibilityDescription($r('app.string.dash_vpn_capability'))
     .onClick((): void => { if (this.interactive) { this.details = true; } })

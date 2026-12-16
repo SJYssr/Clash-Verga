@@ -277,6 +277,7 @@ struct AddedRulePresetCard {
     .backgroundColor(this.selected ? this.appStyle.palette.selectionTonal : this.appStyle.palette.cardBackground)
     .animation(this.settle())
     .opacity(this.added ? 0.6 : 1)
+    .attributeModifier(this.appStyle.buttonLight('inline', !this.added))
     .clickEffect(this.added ? null : pressEffect(this.motion))
     .accessibilityGroup(true)
     .accessibilitySelected(this.selected)

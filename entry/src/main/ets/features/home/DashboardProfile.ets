@@ -196,6 +196,7 @@ export struct DashboardProfile {
     .alignItems(HorizontalAlign.Start)
     .attributeModifier(DASHBOARD_CARD)
     .backgroundColor(this.appStyle.palette.cardBackground)
+    .attributeModifier(this.appStyle.buttonLight('inline', this.interactive && this.profileLoaded))
     .accessibilityDescription($r(this.profileReady ? 'app.string.dash_profile_hint' : 'app.string.action_add_subscription'))
     .onClick((): void => {
       if (this.interactive && this.profileLoaded) {

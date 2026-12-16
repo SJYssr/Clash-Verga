@@ -187,7 +187,7 @@ export struct DashboardLiveStatus {
     }
     .attributeModifier(HEADER_ACTION)
     .backgroundColor(Color.Transparent)
-    .systemMaterial(this.appStyle.headerMaterial())
+    .stateEffect(false).attributeModifier(this.appStyle.buttonLight())
     // 抽屉打开期间保持挂载，通知清零时抽屉不会被连带关掉。
     .visibility(this.noticeCount > 0 || this.expanded ? Visibility.Visible : Visibility.None)
     .accessibilityText(this.statusCount > 0 ? $r('app.string.live_status_count', this.statusCount) :

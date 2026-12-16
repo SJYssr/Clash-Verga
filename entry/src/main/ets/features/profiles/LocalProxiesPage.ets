@@ -54,12 +54,14 @@ struct LocalProxyRow {
           .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
         Text(localProxyType(this.proxy)).fontSize(13).fontColor($r('sys.color.font_secondary')).maxLines(1)
       }.width('100%').height(62).layoutWeight(1).alignItems(HorizontalAlign.Start).justifyContent(FlexAlign.Center)
+        .attributeModifier(this.appStyle.buttonLight('inline'))
         .accessibilityLevel('yes').accessibilityText(localProxyName(this.proxy)).onClick((): void => this.onOpen())
       if (this.issue !== '') {
         Button({ type: ButtonType.Circle }) {
           SymbolIcon({ symbol: $r('sys.symbol.exclamationmark_circle'), iconSize: 20, iconColor: this.issue === 'local_proxy_core_unavailable' ? $r('sys.color.font_secondary') :
               $r('app.color.status_error') })
-        }.width(36).height(36).backgroundColor(Color.Transparent).accessibilityText(proxyIssue(this.issue))
+        }.stateEffect(false).attributeModifier(this.appStyle.buttonLight())
+            .width(36).height(36).backgroundColor(Color.Transparent).accessibilityText(proxyIssue(this.issue))
           .onClick((): void => this.onIssue())
       }
       Checkbox({ name: this.proxy.id }).select(this.active).shape(CheckBoxShape.CIRCLE)
@@ -83,7 +85,7 @@ struct LocalProxyHeaderButton {
   build() {
     Button({ type: ButtonType.Circle }) {
       SymbolIcon({ symbol: this.icon, iconSize: HEADER_ICON_SIZE, iconColor: $r('sys.color.font_primary') })
-    }.attributeModifier(HEADER_ACTION).systemMaterial(this.appStyle.headerMaterial())
+    }.attributeModifier(HEADER_ACTION).stateEffect(false).attributeModifier(this.appStyle.buttonLight())
       .accessibilityText(this.label).enabled(this.available).onClick((): void => this.onPress())
   }
 }
@@ -379,7 +381,7 @@ export struct LocalProxiesPage {
           } else {
             SymbolIcon({ symbol: $r('sys.symbol.plus'), iconSize: HEADER_ICON_SIZE, iconColor: $r('sys.color.font_primary') })
           }
-        }.attributeModifier(HEADER_ACTION).systemMaterial(this.appStyle.headerMaterial())
+        }.attributeModifier(HEADER_ACTION).stateEffect(false).attributeModifier(this.appStyle.buttonLight())
           .enabled(!this.loading && !this.failed && !this.busy)
           .accessibilityText($r('app.string.action_add')).bindMenu(this.AddMenu)
       }
@@ -474,12 +476,14 @@ export struct LocalProxiesPage {
       if (this.linksDiscard) { Text($r('app.string.added_rules_unsaved')).width('100%') }
       Row({ space: 12 }) {
         Button(this.linksDiscard ? $r('app.string.added_rules_discard') : $r('app.string.action_cancel'))
+          .stateEffect(false).attributeModifier(this.appStyle.buttonLight())
           .layoutWeight(1).height(48).buttonStyle(ButtonStyleMode.NORMAL).enabled(!this.busy)
           .onClick((): void => {
             if (this.linksProposed !== undefined) { this.linksProposed = undefined; }
             else { this.closeLinks(); }
           })
         Button(this.linksDiscard ? $r('app.string.added_rules_resume') : $r('app.string.action_save'))
+          .stateEffect(false).attributeModifier(this.appStyle.buttonLight())
           .layoutWeight(1).height(48).enabled(!this.busy)
           .onClick((): void => {
             if (this.linksDiscard) { this.linksDiscard = false; }

@@ -504,7 +504,7 @@ export struct DnsOverridesPage {
           SymbolIcon({ symbol: $r('sys.symbol.plus'), iconSize: HEADER_ICON_SIZE, iconColor: $r('sys.color.font_primary') })
         }
         .attributeModifier(HEADER_ACTION)
-        .systemMaterial(this.appStyle.headerMaterial())
+        .stateEffect(false).attributeModifier(this.appStyle.buttonLight())
         .accessibilityText($r('app.string.dns_override_add'))
         .enabled(!this.saving && this.totalAvailable() > 0)
         .onClick((): void => { this.openPicker(); })
@@ -530,6 +530,7 @@ export struct DnsOverridesPage {
           SymbolIcon({ symbol: $r('sys.symbol.minus'), iconSize: 16, iconColor: $r('app.color.status_error') })
         }
       }
+      .stateEffect(false).attributeModifier(this.appStyle.buttonLight())
       .width(40)
       .height(40)
       .buttonStyle(ButtonStyleMode.NORMAL)
@@ -829,6 +830,7 @@ export struct DnsOverridesPage {
         Button({ type: ButtonType.Circle, buttonStyle: ButtonStyleMode.TEXTUAL }) {
           SymbolIcon({ symbol: $r('sys.symbol.minus'), iconSize: 16, iconColor: $r('sys.color.icon_secondary') })
         }
+        .stateEffect(false).attributeModifier(this.appStyle.buttonLight())
         .width(34)
         .height(34)
         .accessibilityText(uiResourceText(this.getUIContext(), $r('app.string.action_delete')))
@@ -859,6 +861,7 @@ export struct DnsOverridesPage {
       .padding({ left: 16, right: 16 })
       .alignItems(VerticalAlign.Center)
     }
+    .stateEffect(false).attributeModifier(this.appStyle.buttonLight('inline'))
     .width('100%')
     .padding(0)
     .borderRadius(0)
@@ -911,6 +914,7 @@ export struct DnsOverridesPage {
       .padding({ left: 16, right: 16 })
       .alignItems(VerticalAlign.Center)
     }
+    .stateEffect(false).attributeModifier(this.appStyle.buttonLight('inline'))
     .width('100%')
     .padding(0)
     .borderRadius(0)
@@ -946,6 +950,7 @@ export struct DnsOverridesPage {
       Flex({ wrap: FlexWrap.Wrap, space: { main: LengthMetrics.vp(8), cross: LengthMetrics.vp(8) } }) {
         ForEach(QUICK_DNS_SERVERS, (preset: string) => {
           Button(preset)
+            .stateEffect(false).attributeModifier(this.appStyle.buttonLight())
             .fontFamily('monospace')
             .fontSize(12)
             .height(30)
@@ -966,12 +971,14 @@ export struct DnsOverridesPage {
       }
       Row({ space: 10 }) {
         Button($r('app.string.theme_cancel'))
+          .stateEffect(false).attributeModifier(this.appStyle.buttonLight())
           .fontFamily(this.appStyle.fontFamily)
           .layoutWeight(1)
           .constraintSize({ minHeight: 44 })
           .buttonStyle(ButtonStyleMode.NORMAL)
           .onClick((): void => { this.serverSheetOpen = false; })
         Button($r('app.string.action_save'))
+          .stateEffect(false).attributeModifier(this.appStyle.buttonLight('brand'))
           .fontFamily(this.appStyle.fontFamily)
           .layoutWeight(1)
           .constraintSize({ minHeight: 44 })
@@ -1000,6 +1007,7 @@ export struct DnsOverridesPage {
           .fontColor($r('sys.color.font_primary'))
           .layoutWeight(1)
         Button($r('app.string.action_save'))
+          .stateEffect(false).attributeModifier(this.appStyle.buttonLight('brand'))
           .fontFamily(this.appStyle.fontFamily)
           .height(36)
           .padding({ left: 18, right: 18 })
@@ -1170,6 +1178,7 @@ struct DnsSectionChip {
       }
       .padding({ left: 12, right: 12, top: 7, bottom: 7 })
     }
+    .stateEffect(false).attributeModifier(this.appStyle.buttonLight())
     .buttonStyle(ButtonStyleMode.NORMAL)
     .backgroundColor(this.selected ? this.appStyle.palette.selectionTonal : this.appStyle.palette.surfaceBlock)
     .accessibilitySelected(this.selected)
@@ -1230,6 +1239,7 @@ struct DnsOverridePickerRow {
     .width('100%')
     .constraintSize({ minHeight: 60 })
     .padding({ left: 16, right: 14, top: 10, bottom: 10 })
+    .attributeModifier(this.appStyle.buttonLight('inline'))
     .stateStyles({
       pressed: { .backgroundColor($r('sys.color.interactive_pressed')) },
       normal: { .backgroundColor(Color.Transparent) }

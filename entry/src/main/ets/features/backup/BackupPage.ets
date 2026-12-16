@@ -363,6 +363,7 @@ export struct BackupPage {
                   this.appStyle.palette.onBrand : this.appStyle.palette.brand)
             }
           }
+          .stateEffect(false).attributeModifier(this.appStyle.buttonLight())
           .height(32)
           .padding({ left: 14, right: 14 })
           .backgroundColor(this.cloud.status === 'disabled' ?
@@ -603,6 +604,7 @@ export struct BackupPage {
               if (!this.canceled && (this.operationPhase === 'pack' || this.operationPhase === 'snapshot' ||
                 this.restoring && this.operationPhase !== 'commit' && this.operationPhase !== 'apply')) {
                 Button($r('app.string.action_cancel'), { buttonStyle: ButtonStyleMode.TEXTUAL })
+                  .stateEffect(false).attributeModifier(this.appStyle.buttonLight('brand'))
                   .onClick((): void => { this.canceled = true; })
               }
             }.padding(12).width('100%')
@@ -611,7 +613,8 @@ export struct BackupPage {
             ListRow({ title: $r('app.string.backup_retry_apply'), onTap: (): void => { this.retryApply(); } }).enabled(!this.busy)
           }
           if (!this.configReady && !this.busy) {
-            Button($r('app.string.action_retry')).onClick((): void => { this.load(); })
+            Button($r('app.string.action_retry')).stateEffect(false).attributeModifier(this.appStyle.buttonLight('brand'))
+              .onClick((): void => { this.load(); })
           }
         }.width('100%').padding({ left: PAGE_GUTTER, right: PAGE_GUTTER, top: 16, bottom: 28 })
       }

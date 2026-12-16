@@ -1,3 +1,4 @@
+import { appearanceFade } from './AppearancePalette';
 import { AppearanceState, appAppearance } from './AppearanceState';
 import { accessibility } from '@kit.AccessibilityKit';
 import { UIContext, UIUtils } from '@kit.ArkUI';
@@ -106,12 +107,11 @@ export struct PressRipple {
           .width(this.feedback.diameter)
           .height(this.feedback.diameter)
           .radialGradient({ center: ['50%', '50%'], radius: '50%',
-            colors: [[this.appStyle.palette.proxyPressFeedback, 0], [this.appStyle.palette.proxyPressFeedback, 0.7],
-              [Color.Transparent, 1]] })
+            colors: [[this.appStyle.palette.tabLight, 0], [appearanceFade(this.appStyle.palette.tabLight), 1]] })
           .position({ x: this.feedback.originX - this.feedback.diameter / 2,
             y: this.feedback.originY - this.feedback.diameter / 2 })
           .scale({ x: this.feedback.inkScale, y: this.feedback.inkScale })
-          .opacity(this.feedback.inkOpacity)
+          .opacity(this.feedback.inkOpacity * 0.18)
       }
     }
     .width(this.feedback.boxWidth)

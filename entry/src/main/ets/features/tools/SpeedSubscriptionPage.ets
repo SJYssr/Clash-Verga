@@ -299,6 +299,7 @@ export struct SpeedSubscriptionPage {
       .padding({ left: 16, right: 16, top: 8, bottom: 8 })
       .alignItems(VerticalAlign.Center)
     }
+    .stateEffect(false).attributeModifier(this.appStyle.buttonLight('inline'))
     .width('100%')
     .padding(0)
     .borderRadius(0)
@@ -357,6 +358,7 @@ export struct SpeedSubscriptionPage {
       .padding({ left: 16, right: 16 })
       .alignItems(VerticalAlign.Center)
     }
+    .stateEffect(false).attributeModifier(this.appStyle.buttonLight('inline'))
     .width('100%')
     .padding(0)
     .borderRadius(0)
@@ -398,7 +400,7 @@ export struct SpeedSubscriptionPage {
       if (this.sheetKind === 'testUrl') {
         Row({ space: 8 }) {
           ForEach(TEST_URL_PRESETS, (preset: SpeedTestUrlPreset) => {
-            Button({ type: ButtonType.Capsule, buttonStyle: ButtonStyleMode.NORMAL, stateEffect: true }) {
+            Button({ type: ButtonType.Capsule, buttonStyle: ButtonStyleMode.NORMAL, stateEffect: false }) {
               Text(preset.label)
                 .fontFamily(this.appStyle.fontFamily)
                 .fontSize(13)
@@ -407,6 +409,7 @@ export struct SpeedSubscriptionPage {
                   this.appStyle.palette.brand : $r('sys.color.font_secondary'))
                 .maxLines(1)
             }
+            .attributeModifier(this.appStyle.buttonLight())
             .layoutWeight(1)
             .height(34)
             .padding({ left: 6, right: 6 })
@@ -449,12 +452,14 @@ export struct SpeedSubscriptionPage {
       }
       Row({ space: 10 }) {
         Button($r('app.string.theme_cancel'))
+          .stateEffect(false).attributeModifier(this.appStyle.buttonLight())
           .fontFamily(this.appStyle.fontFamily)
           .layoutWeight(1)
           .constraintSize({ minHeight: 44 })
           .buttonStyle(ButtonStyleMode.NORMAL)
           .onClick((): void => { this.sheetOpen = false; })
         Button($r('app.string.action_save'))
+          .stateEffect(false).attributeModifier(this.appStyle.buttonLight('brand'))
           .fontFamily(this.appStyle.fontFamily)
           .layoutWeight(1)
           .constraintSize({ minHeight: 44 })

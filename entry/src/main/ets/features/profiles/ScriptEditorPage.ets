@@ -134,7 +134,8 @@ export struct ScriptEditorPage {
   @Builder
   HeaderMenus() {
     Row({ space: HEADER_GAP }) {
-      Button($r('app.string.action_save')).height(36).enabled(this.ready && !this.saving &&
+      Button($r('app.string.action_save')).stateEffect(false).attributeModifier(this.appStyle.buttonLight('brand'))
+        .height(36).enabled(this.ready && !this.saving &&
         (this.record === undefined || this.hasDraft())).onClick((): void => { this.save(); })
     }.height('100%').padding({ right: PAGE_GUTTER })
   }
@@ -246,7 +247,8 @@ export struct ScriptEditorPage {
           } else {
             Column({ space: 12 }) {
               Text(this.failure).fontSize(15).fontColor($r('sys.color.font_secondary'))
-              Button($r('app.string.action_retry')).onClick((): void => { this.load(); })
+              Button($r('app.string.action_retry')).stateEffect(false).attributeModifier(this.appStyle.buttonLight('brand'))
+                .onClick((): void => { this.load(); })
             }.width('100%').layoutWeight(1).justifyContent(FlexAlign.Center).padding(PAGE_GUTTER)
           }
         }.width('100%').height('100%')

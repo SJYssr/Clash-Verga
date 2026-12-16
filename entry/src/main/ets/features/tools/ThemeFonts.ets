@@ -30,6 +30,7 @@ struct ThemeFontRow {
       }
       .width('100%')
     }
+    .stateEffect(false).attributeModifier(appAppearance.buttonLight('inline'))
     .width('100%').constraintSize({ minHeight: 64 })
     .padding({ left: PAGE_GUTTER, right: PAGE_GUTTER, top: 10, bottom: 10 })
     .buttonStyle(ButtonStyleMode.NORMAL).backgroundColor(Color.Transparent)
@@ -84,7 +85,8 @@ export struct ThemeFonts {
         ListItem() { LoadingProgress().width(28).height(28).margin(16) }
       } else if (this.failed) {
         ListItem() {
-          Button($r('app.string.theme_font_retry')).margin(12).onClick(() => this.load())
+          Button($r('app.string.theme_font_retry')).stateEffect(false).attributeModifier(this.appStyle.buttonLight('brand'))
+            .margin(12).onClick(() => this.load())
         }
       } else if (this.fonts.totalCount() > 0) {
         ListItem() {

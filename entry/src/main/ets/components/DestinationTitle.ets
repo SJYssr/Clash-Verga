@@ -38,6 +38,7 @@ export struct DestinationTitle {
             AppGlyph({ name: this.actionGlyph, iconSize: 16 })
           }
         }
+        .stateEffect(false).attributeModifier(this.appStyle.buttonLight())
         .constraintSize({ maxWidth: '100%' })
         .height(HEADER_ACTION_SIZE)
         .buttonStyle(ButtonStyleMode.NORMAL)

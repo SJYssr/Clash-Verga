@@ -62,6 +62,7 @@ export struct GeoResourceRow {
     .padding({ left: 16, right: 16, top: 12, bottom: 12 })
     .accessibilityDescription(this.canSync ? $r('app.string.geo_row_actions') :
       $r('app.string.geo_connect_to_update'))
+    .attributeModifier(this.appStyle.buttonLight('inline'))
     .gesture(GestureGroup(GestureMode.Exclusive,
       LongPressGesture({ repeat: false }).onAction((): void => { this.onActions(); }),
       TapGesture().onAction((): void => { this.onEdit(); })

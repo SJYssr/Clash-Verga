@@ -60,6 +60,7 @@ export struct CapsuleSeg {
               .maxLines(1)
               .textOverflow({ overflow: TextOverflow.Ellipsis })
           }
+          .stateEffect(false).attributeModifier(this.appStyle.buttonLight('inline'))
           .layoutWeight(1)
           .height(34)
           .padding({ left: 6, right: 6 })

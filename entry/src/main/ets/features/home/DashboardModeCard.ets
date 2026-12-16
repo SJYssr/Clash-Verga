@@ -159,6 +159,7 @@ export struct DashboardModeCard {
               }
               .alignItems(VerticalAlign.Center)
             }
+            .stateEffect(false).attributeModifier(this.appStyle.buttonLight('inline'))
             .layoutWeight(1)
             .height(SEGMENT_HEIGHT)
             .padding({ left: 6, right: 6 })

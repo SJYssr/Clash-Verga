@@ -105,6 +105,7 @@ export struct AboutPage {
       }
       .width(108).height(108).borderRadius(28).clip(true)
       .shadow({ radius: 20, color: '#268051D5', offsetY: 10 })
+      .attributeModifier(this.appStyle.buttonLight('inline'))
       .onClick((): void => { this.handleHeroTap(); })
       Text($r('app.string.app_title'))
         .fontFamily(this.appStyle.fontFamily)
@@ -192,6 +193,7 @@ export struct AboutPage {
           .fontColor($r('sys.color.font_secondary'))
           .width('100%')
         Button($r('app.string.action_done'))
+          .stateEffect(false).attributeModifier(this.appStyle.buttonLight('brand'))
           .fontFamily(this.appStyle.fontFamily)
           .width('100%')
           .constraintSize({ minHeight: 44 })
@@ -225,6 +227,7 @@ export struct AboutPage {
         .backgroundColor(this.appStyle.palette.surfaceBlock)
 
         Button($r('app.string.about_dev_disable'))
+          .stateEffect(false).attributeModifier(this.appStyle.buttonLight('brand'))
           .fontFamily(this.appStyle.fontFamily)
           .width('100%')
           .constraintSize({ minHeight: 44 })

@@ -140,6 +140,7 @@ export struct RuntimeProviderRow {
                 iconColor: this.canRefresh ? $r('sys.color.font_secondary') : $r('sys.color.font_tertiary')
               })
             }
+            .stateEffect(false).attributeModifier(this.appStyle.buttonLight())
             .width(40)
             .height(40)
             .backgroundColor(Color.Transparent)
@@ -156,6 +157,7 @@ export struct RuntimeProviderRow {
     .width('100%')
     .constraintSize({ minHeight: 68 })
     .padding({ left: 16, right: 12, top: 12, bottom: 12 })
+    .attributeModifier(this.appStyle.buttonLight('inline', this.hasActions()))
     .onClick((): void => {
       if (this.hasActions()) {
         this.onActions();

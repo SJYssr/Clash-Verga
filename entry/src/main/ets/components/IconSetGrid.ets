@@ -62,9 +62,10 @@ struct IconSetCell {
   build() {
     Column({ space: 6 }) {
       if (this.selectable) {
-        Button({ type: ButtonType.Normal, buttonStyle: ButtonStyleMode.TEXTUAL, stateEffect: true }) {
+        Button({ type: ButtonType.Normal, buttonStyle: ButtonStyleMode.TEXTUAL, stateEffect: false }) {
           this.Picture()
-        }.width(56).height(56).padding(0)
+        }.attributeModifier(this.appStyle.buttonLight('inline'))
+            .width(56).height(56).padding(0)
           .accessibilityText(this.icon.name).accessibilitySelected(this.picked).onClick((): void => this.onPick())
       } else {
         this.Picture()

@@ -116,6 +116,7 @@ export struct ProfileCard {
         .width('100%').constraintSize({ minHeight: 78 })
         .padding({ left: 16, right: 16 })
       }
+      .stateEffect(false).attributeModifier(this.appStyle.buttonLight('inline'))
       .width('100%').padding(0).backgroundColor(Color.Transparent).borderRadius(0)
       .clickEffect(this.motion ? { level: ClickEffectLevel.LIGHT, scale: 0.98 } : null)
       .onClick((): void => { if (!this.contextMenuOpen) { this.onOverview(); } })

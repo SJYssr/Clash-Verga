@@ -36,6 +36,7 @@ export struct ProfileActionRow {
       }
       .width('100%').constraintSize({ minHeight: 62 }).padding({ left: 16, right: 16, top: 10, bottom: 10 })
     }
+    .stateEffect(false).attributeModifier(this.ui.buttonLight('inline'))
     .width('100%').padding(0).borderRadius(0).backgroundColor(Color.Transparent)
     .onClick((): void => this.onTap())
   }

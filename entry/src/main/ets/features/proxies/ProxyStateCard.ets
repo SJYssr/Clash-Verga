@@ -32,13 +32,14 @@ export struct ProxyStateCard {
       .layoutWeight(1)
       .alignItems(HorizontalAlign.Start)
       if (this.kind === 'direct') {
-        Button({ type: ButtonType.Capsule, stateEffect: true }) {
+        Button({ type: ButtonType.Capsule, stateEffect: false }) {
           Text($r('app.string.proxy_switch_rule'))
             .fontFamily(this.appStyle.fontFamily)
             .fontSize(13.5)
             .fontWeight(600)
             .fontColor(this.appStyle.palette.brand)
         }
+        .attributeModifier(this.appStyle.buttonLight())
         .height(34)
         .padding({ left: 14, right: 14 })
         .backgroundColor(this.appStyle.palette.brandSoft)
