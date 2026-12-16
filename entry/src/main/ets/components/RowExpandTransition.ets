@@ -28,6 +28,20 @@ export function rowCornerRadii(index: number, count: number, cardRadius: number)
   };
 }
 
+/** 将动态键（如策略组名、配置 ID）安全编码为唯一 ASCII 组件 ID，避免特殊字符与跨项冲突。 */
+export function safeTransitionRowId(prefix: string, raw: string): string {
+  let encoded = '';
+  for (let i = 0; i < raw.length; i++) {
+    const code = raw.charCodeAt(i);
+    if ((code >= 48 && code <= 57) || (code >= 65 && code <= 90) || (code >= 97 && code <= 122) || code === 45) {
+      encoded += raw.charAt(i);
+    } else {
+      encoded += `_${code.toString(16)}_`;
+    }
+  }
+  return `${prefix}_${encoded}`;
+}
+
 /** 取 rowId 相对 hostId 容器的位置和大小（vp）；双端都用 windowOffset 相减以兼容沉浸式与自由多窗。 */
 export function measureRowRect(ui: UIContext, rowId: string, hostId: string,
   corners: RowCornerRadii): RowExpandRect | undefined {
@@ -114,6 +128,41 @@ const ROW_TITLE_INSET = 16 + 24 + 14;
 const ROW_TITLE_SIZE = 16;
 const EXPANDED_TITLE_SCALE = COMPACT_TITLE_SIZE / ROW_TITLE_SIZE; // 20 / 16 = 1.25
 
+/** 转场影子动画配置：单行列表支持标题平滑滑到二级页标题栏，复杂卡片则整卡淡出淡入并做外框形态过渡。 */
+export interface RowExpandProfile {
+  titleGlide: boolean;
+  /** 标题左缘相对行左缘的内边距（vp）；<= 0 时按 ListRow 默认规则随图标集计算。 */
+  titleInset: number;
+  /** 二级页标题左缘相对屏幕左缘的位置（vp）。 */
+  titleTargetLeft: number;
+  /** 二级页标题相对行标题的放大倍率。 */
+  titleScale: number;
+  /** 行标题中线相对行顶缘的偏移（vp）；<= 0 时取行高一半。 */
+  titleCenterY: number;
+  /** 非标题滑移模式下，展开态卡片影子相对标题栏下缘的竖直落点（vp）。 */
+  contentTopOffset: number;
+}
+
+export const DEFAULT_ROW_EXPAND_PROFILE: RowExpandProfile = {
+  titleGlide: true,
+  titleInset: 0,
+  titleTargetLeft: DESTINATION_TITLE_LEFT,
+  titleScale: EXPANDED_TITLE_SCALE,
+  titleCenterY: 0,
+  contentTopOffset: 0
+};
+
+export function cardExpandProfile(contentTopOffset: number = 15): RowExpandProfile {
+  return {
+    titleGlide: false,
+    titleInset: 0,
+    titleTargetLeft: 0,
+    titleScale: 1,
+    titleCenterY: 0,
+    contentTopOffset: contentTopOffset
+  };
+}
+
 // 超时兜底略长于最慢转场，防止极端掉帧或系统取消回调丢失导致栈锁死。
 export const ROW_EXPAND_TIMEOUT_MS = 1200;
 
@@ -138,6 +187,7 @@ export class RowExpandController {
   @Trace titleShiftX: number = 0;
   mode: RowTransitionMode = 'none';
   rect: RowExpandRect | undefined = undefined;
+  profile: RowExpandProfile = DEFAULT_ROW_EXPAND_PROFILE;
   destId: string = '';
   token: number = 0;
   private proxy: NavigationTransitionProxy | undefined = undefined;
@@ -154,13 +204,15 @@ export class RowExpandController {
     }
   }
 
-  beginOpen(rect: RowExpandRect, destId: string, proxy: NavigationTransitionProxy): number {
+  beginOpen(rect: RowExpandRect, destId: string, proxy: NavigationTransitionProxy,
+    profile: RowExpandProfile = DEFAULT_ROW_EXPAND_PROFILE): number {
     const prev = this.proxy;
     // 先递增代次再结束旧 proxy：旧 proxy.finishTransition() 会同步触发旧 onTransitionEnd，
     // 若代次未更新，onSystemEnd 会误把 active 置为 false 并吞掉本次转场。
     const token = ++this.token;
     this.mode = 'open';
     this.rect = rect;
+    this.profile = profile;
     this.destId = destId;
     this.proxy = proxy;
     this.rectResolver = undefined;
@@ -179,11 +231,13 @@ export class RowExpandController {
   }
 
   beginClose(rect: RowExpandRect, destId: string, proxy: NavigationTransitionProxy,
-    resolveRect?: () => RowExpandRect | undefined): number {
+    resolveRect?: () => RowExpandRect | undefined,
+    profile: RowExpandProfile = DEFAULT_ROW_EXPAND_PROFILE): number {
     const prev = this.proxy;
     const token = ++this.token;
     this.mode = 'close';
     this.rect = rect;
+    this.profile = profile;
     this.destId = destId;
     this.proxy = proxy;
     this.rectResolver = resolveRect;
@@ -261,10 +315,10 @@ export class RowExpandController {
 }
 
 /**
- * 行展开/收回转场覆盖层：叠在 Navigation 之上，仅在工具页行进出二级页的动画期间挂载。
+ * 行与卡片展开/收回转场覆盖层：叠在 Navigation 之上，仅在一级页进出二级页的动画期间挂载。
  * 卡片底（cardAlpha）与页面底幕布（pageAlpha）分离，避免容器级 opacity 把底层卡片色乘透出来：
- * - 打开：外框从原行展开并过渡到 pageBackground；行图标/值/箭头快速淡出，行标题随外框滑到二级页标题栏位并放大到 20fp，铺满后与真实标题原位交叉淡接，同时显出返回键与正文。
- * - 返回：先用 pageBackground 幕布快速淡出返回键与正文并接力标题，再隐藏目标页并将外框与标题收回到原行，同时淡回 cardBackground 与行图标/实时值/箭头。
+ * - 打开：外框从原行或原卡片展开并过渡到 pageBackground；辅助内容快速淡出，标题滑移模式下标题随外框滑到二级页标题栏位并放大，铺满后与目标页平滑淡接。
+ * - 返回：先用 pageBackground 幕布快速淡出返回键与正文（标题滑移模式同步接力标题），再隐藏目标页并将外框收回到实时位置，同时淡回 cardBackground 与行/卡片实时内容。
  */
 @ComponentV2
 export struct RowExpandLayer {
@@ -320,13 +374,25 @@ export struct RowExpandLayer {
   @Builder
   private noGhost(): void {}
 
-  private expandedGhostY(rowHeight: number): number {
-    return this.topInset + (DESTINATION_TITLE_BAR_HEIGHT - rowHeight) / 2;
+  private expandedGhostY(rowHeight: number, profile: RowExpandProfile): number {
+    if (!profile.titleGlide) {
+      return this.topInset + DESTINATION_TITLE_BAR_HEIGHT + profile.contentTopOffset;
+    }
+    const centerY = profile.titleCenterY > 0 ? profile.titleCenterY : rowHeight / 2;
+    return this.topInset + DESTINATION_TITLE_BAR_HEIGHT / 2 - centerY;
   }
 
-  private expandedTitleShiftX(rowX: number): number {
-    const inset = this.appStyle.config.iconSet === 'verga' ? 16 + VERGA_TILE_SIZE + VERGA_TILE_GAP : ROW_TITLE_INSET;
-    return DESTINATION_TITLE_LEFT - (rowX + inset);
+  private expandedTitleScale(profile: RowExpandProfile): number {
+    return profile.titleGlide ? profile.titleScale : 1;
+  }
+
+  private expandedTitleShiftX(rowX: number, profile: RowExpandProfile): number {
+    if (!profile.titleGlide) {
+      return 0;
+    }
+    const inset = profile.titleInset > 0 ? profile.titleInset :
+      (this.appStyle.config.iconSet === 'verga' ? 16 + VERGA_TILE_SIZE + VERGA_TILE_GAP : ROW_TITLE_INSET);
+    return profile.titleTargetLeft - (rowX + inset);
   }
 
   aboutToAppear(): void {
@@ -336,6 +402,7 @@ export struct RowExpandLayer {
     if (rect === undefined) {
       return;
     }
+    const profile = this.controller.profile;
     this.ghostW = rect.width;
     this.ghostH = rect.height;
     if (this.controller.mode === 'open') {
@@ -366,11 +433,11 @@ export struct RowExpandLayer {
       this.cardAlpha = 0;
       this.pageAlpha = 0;
       this.ghostX = rect.x;
-      this.ghostY = this.expandedGhostY(rect.height);
+      this.ghostY = this.expandedGhostY(rect.height, profile);
       this.controller.accessoryAlpha = 0;
       this.controller.titleAlpha = 0;
-      this.controller.titleScale = EXPANDED_TITLE_SCALE;
-      this.controller.titleShiftX = this.expandedTitleShiftX(rect.x);
+      this.controller.titleScale = this.expandedTitleScale(profile);
+      this.controller.titleShiftX = this.expandedTitleShiftX(rect.x, profile);
       this.expandingPhase = false;
     }
   }
@@ -385,9 +452,11 @@ export struct RowExpandLayer {
     this.startedToken = token;
     this.expandingPhase = true;
     const ui = this.getUIContext();
+    const profile = this.controller.profile;
     const targetGhostX = rect.x;
-    const targetGhostY = this.expandedGhostY(rect.height);
-    const targetShiftX = this.expandedTitleShiftX(rect.x);
+    const targetGhostY = this.expandedGhostY(rect.height, profile);
+    const targetScale = this.expandedTitleScale(profile);
+    const targetShiftX = this.expandedTitleShiftX(rect.x, profile);
     if (!initialMount) {
       ui.animateTo({ duration: 0 }, (): void => {
         this.frameX = rect.x;
@@ -412,6 +481,9 @@ export struct RowExpandLayer {
 
     ui.animateTo({ duration: OPEN_GHOST_OUT_MS, curve: Curve.EaseOut }, (): void => {
       this.controller.accessoryAlpha = 0;
+      if (!profile.titleGlide) {
+        this.controller.titleAlpha = 0;
+      }
     });
     ui.animateTo({ duration: OPEN_SURFACE_MS, delay: OPEN_SURFACE_DELAY_MS, curve: Curve.EaseOut }, (): void => {
       this.pageAlpha = 1;
@@ -425,7 +497,7 @@ export struct RowExpandLayer {
         }
         this.expandingPhase = false;
         this.controller.blockTouch = false;
-        // 此时 pageAlpha 已为 1 盖住全屏且行标题正好落在二级页标题位；同步撤掉卡片底并显出目标页，
+        // 此时 pageAlpha 已为 1 盖住全屏，行标题（若有）正好落在二级页标题位；同步撤掉卡片底并显出目标页，
         // 让 pageAlpha 与 titleAlpha 同步淡出，标题保持连续无闪烁，返回键与正文平滑浮现。
         ui.animateTo({ duration: 0 }, (): void => {
           this.cardAlpha = 0;
@@ -455,7 +527,7 @@ export struct RowExpandLayer {
       this.radiusBottom = 0;
       this.ghostX = targetGhostX;
       this.ghostY = targetGhostY;
-      this.controller.titleScale = EXPANDED_TITLE_SCALE;
+      this.controller.titleScale = targetScale;
       this.controller.titleShiftX = targetShiftX;
     });
   }
@@ -464,6 +536,7 @@ export struct RowExpandLayer {
     this.startedToken = token;
     this.expandingPhase = false;
     const ui = this.getUIContext();
+    const profile = this.controller.profile;
     if (interruptExpanding) {
       // 打开阶段外框还没铺满、目标页仍是透明的，直接从当前位置原路收回，避免跳到全屏再缩。
       this.runCloseShrink(rect, destId, token, true);
@@ -480,12 +553,13 @@ export struct RowExpandLayer {
       this.ghostW = rect.width;
       this.ghostH = rect.height;
       this.ghostX = rect.x;
-      this.ghostY = this.expandedGhostY(rect.height);
+      this.ghostY = this.expandedGhostY(rect.height, profile);
       this.controller.accessoryAlpha = 0;
-      this.controller.titleScale = EXPANDED_TITLE_SCALE;
-      this.controller.titleShiftX = this.expandedTitleShiftX(rect.x);
+      this.controller.titleAlpha = 0;
+      this.controller.titleScale = this.expandedTitleScale(profile);
+      this.controller.titleShiftX = this.expandedTitleShiftX(rect.x, profile);
     });
-    // 返回键与正文随 pageAlpha 淡出；同时把影子标题接力到 1，确保标题从标题栏无缝跟回原行。
+    // 返回键与正文随 pageAlpha 淡出；标题滑移模式下同时把影子标题接力到 1，确保标题从标题栏无缝跟回原行。
     ui.animateTo({
       duration: CLOSE_CONTENT_OUT_MS,
       curve: curves.cubicBezierCurve(0.4, 0, 1, 1),
@@ -498,12 +572,15 @@ export struct RowExpandLayer {
       }
     }, (): void => {
       this.pageAlpha = 1;
-      this.controller.titleAlpha = 1;
+      if (profile.titleGlide) {
+        this.controller.titleAlpha = 1;
+      }
     });
   }
 
   private runCloseShrink(rect: RowExpandRect, destId: string, token: number, fromMidFlight: boolean): void {
     const ui = this.getUIContext();
+    const profile = this.controller.profile;
     if (!fromMidFlight) {
       ui.animateTo({ duration: 0 }, (): void => {
         this.cardAlpha = 1;
@@ -512,11 +589,11 @@ export struct RowExpandLayer {
         this.ghostH = rect.height;
         this.pageAlpha = 1;
         this.ghostX = rect.x;
-        this.ghostY = this.expandedGhostY(rect.height);
+        this.ghostY = this.expandedGhostY(rect.height, profile);
         this.controller.accessoryAlpha = 0;
-        this.controller.titleAlpha = 1;
-        this.controller.titleScale = EXPANDED_TITLE_SCALE;
-        this.controller.titleShiftX = this.expandedTitleShiftX(rect.x);
+        this.controller.titleAlpha = profile.titleGlide ? 1 : 0;
+        this.controller.titleScale = this.expandedTitleScale(profile);
+        this.controller.titleShiftX = this.expandedTitleShiftX(rect.x, profile);
       });
     } else {
       this.cardAlpha = 1;
@@ -533,6 +610,9 @@ export struct RowExpandLayer {
       curve: Curve.EaseOut
     }, (): void => {
       this.controller.accessoryAlpha = 1;
+      if (!profile.titleGlide) {
+        this.controller.titleAlpha = 1;
+      }
     });
     ui.animateTo({
       duration: CLOSE_SHRINK_MS,
@@ -552,7 +632,9 @@ export struct RowExpandLayer {
       this.radiusBottom = rect.bottomRadius;
       this.ghostX = 0;
       this.ghostY = 0;
-      this.controller.titleAlpha = 1;
+      if (profile.titleGlide) {
+        this.controller.titleAlpha = 1;
+      }
       this.controller.titleScale = 1;
       this.controller.titleShiftX = 0;
     });

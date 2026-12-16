@@ -22,8 +22,8 @@ import { accountLoginErrorLabel } from '../components/AccountLabels';
 import { AppearanceState, appAppearance } from '../components/AppearanceState';
 import { OfficialLoginPanel } from '../components/OfficialLoginPanel';
 import {
-  ROW_EXPAND_TIMEOUT_MS, RowExpandController, RowExpandLayer, RowExpandRect, destinationMask,
-  isRectVisibleInHost, measureRowRect
+  DEFAULT_ROW_EXPAND_PROFILE, ROW_EXPAND_TIMEOUT_MS, RowCornerRadii, RowExpandController, RowExpandLayer,
+  RowExpandProfile, RowExpandRect, destinationMask, isRectVisibleInHost, measureRowRect
 } from '../components/RowExpandTransition';
 import {
   DOCKED_BAR_HEIGHT, FLOATING_BAR_HEIGHT, FLOATING_BAR_MARGIN, TAB_BAR_MATERIAL, TAB_LABEL_SIZE
@@ -31,9 +31,17 @@ import {
 import { ConnectionBar } from '../features/home/ConnectionBar';
 import { ProfileItem, ProfileStore } from '../features/profiles/Profiles';
 import { ProfilesPage } from '../features/profiles/ProfilesPage';
+import {
+  PROFILE_CARD_EXPAND_PROFILE, PROFILE_IMPORT_CORNERS, PROFILE_IMPORT_EXPAND_PROFILE,
+  PROFILE_OVERVIEW_EXPAND_PROFILE, ProfileRowGhost, ProfileRowOrigin, profileCardCorners
+} from '../features/profiles/ProfileRowMeta';
 import { ProfileImportSheet } from '../features/profiles/ProfileImportSheet';
 import { ProfileInstallInbox } from './ProfileInstallInbox';
 import { ProxiesPage, PolicyTarget } from '../features/proxies/ProxiesPage';
+import {
+  POLICY_CURRENT_CORNERS, POLICY_CURRENT_EXPAND_PROFILE, POLICY_GROUP_EXPAND_PROFILE, PolicyRowGhost,
+  PolicyRowOrigin, findPolicyGroup, policyGroupCorners, policyPrimaryGroup
+} from '../features/proxies/PolicyRowMeta';
 import { PolicyNodesPage } from '../features/proxies/PolicyNodesPage';
 import { ProxyBrowser } from '../features/proxies/Proxies';
 import { AboutPage } from '../features/tools/AboutPage';
@@ -41,7 +49,7 @@ import { ExtensionsPage } from '../features/tools/ExtensionsPage';
 import { NetworkPage } from '../features/tools/NetworkPage';
 import { RunPage } from '../features/tools/RunPage';
 import { SpeedSubscriptionPage } from '../features/tools/SpeedSubscriptionPage';
-import { ToolRowGhost, ToolRowOrigin, ToolsEntry, toolRowCorners } from '../features/tools/ToolRowMeta';
+import { ToolRowGhost, ToolRowOrigin, toolRowCorners } from '../features/tools/ToolRowMeta';
 import { ToolRoute } from '../features/tools/ToolRoutes';
 import { ToolsPage } from '../features/tools/ToolsPage';
 import { toolsSummary } from '../features/tools/ToolsSummary';
@@ -105,9 +113,23 @@ interface RuleTestRouteArgument {
   target?: string;
 }
 
-interface ActiveToolOrigin {
+type RootOriginKind = 'tool' | 'policy' | 'profile';
+
+interface RootExpandOrigin {
+  kind: RootOriginKind;
+  tab: Tab;
+  route: ToolRoute;
+  rowId: string;
+  rect: RowExpandRect;
+  profile: RowExpandProfile;
+  tool?: ToolRowOrigin;
+  policy?: PolicyRowOrigin;
+  profileOrigin?: ProfileRowOrigin;
+}
+
+interface ActiveRootOrigin {
   destId: string;
-  origin: ToolRowOrigin;
+  origin: RootExpandOrigin;
 }
 
 const TRANSITION_HOST_ID = 'main_transition_host';
@@ -142,14 +164,14 @@ struct Index {
   @Local miniBarExpanded: boolean = false;
   @Local reduceMotion: boolean = true;
   @Local private rowTransition: RowExpandController = new RowExpandController();
-  @Local private ghostEntry: ToolsEntry | undefined = undefined;
+  @Local private ghostOrigin: RootExpandOrigin | undefined = undefined;
   @Local private account: HuaweiAccountState = appAccount;
   @Local private cloud: CloudBackupState = cloudBackupState;
   @Local private loginPanelOpen: boolean = false;
   private firstLaunchHandled: boolean = false;
   private firstLaunchPermTimer: number = -1;
-  private pendingToolOrigin: ToolRowOrigin | undefined = undefined;
-  private activeRootOrigin: ActiveToolOrigin | undefined = undefined;
+  private pendingOrigin: RootExpandOrigin | undefined = undefined;
+  private activeRootOrigin: ActiveRootOrigin | undefined = undefined;
   private reductionListener: (enabled: boolean) => void = (enabled: boolean): void => {
     this.reduceMotion = enabled;
     this.appStyle.reduceButtonMotion = enabled;
@@ -157,9 +179,9 @@ struct Index {
       if (this.tabAlpha !== 1) {
         this.getUIContext().animateTo({ duration: 0 }, () => { this.tabAlpha = 1; });
       }
-      this.pendingToolOrigin = undefined;
+      this.pendingOrigin = undefined;
       this.rowTransition.cancelImmediately();
-      this.ghostEntry = undefined;
+      this.ghostOrigin = undefined;
     }
   };
   private tabs: HdsTabsController = new HdsTabsController();
@@ -195,9 +217,9 @@ struct Index {
     this.cancelProxiesPreload();
     this.cancelFirstLaunchPermTimer();
     this.rowTransition.cancelImmediately();
-    this.pendingToolOrigin = undefined;
+    this.pendingOrigin = undefined;
     this.activeRootOrigin = undefined;
-    this.ghostEntry = undefined;
+    this.ghostOrigin = undefined;
     this.conn.setDiagnosticsReceiverMounted(false);
     this.foreground = false;
     accessibility.offAnimationReduceStateChange(this.reductionListener);
@@ -475,12 +497,102 @@ struct Index {
     this.miniBarExpanded = false;
   }
 
-  private openProfileExtension(profile: string): void {
+  private armRootTransition(origin: RootExpandOrigin | undefined): void {
+    if (origin !== undefined && !this.reduceMotion && this.tab === origin.tab && this.stack.size() === 0) {
+      this.pendingOrigin = origin;
+      destinationMask.pendingHiddenRoute = origin.route;
+    } else {
+      this.pendingOrigin = undefined;
+      destinationMask.pendingHiddenRoute = '';
+    }
+  }
+
+  private openPolicyRoute(target: PolicyTarget, origin?: PolicyRowOrigin): void {
+    if (!this.mainVisible || this.stack.size() !== 0) {
+      return;
+    }
+    if (origin !== undefined && this.rowTransition.active) {
+      return;
+    }
+    const rootOrigin: RootExpandOrigin | undefined = origin === undefined ? undefined : {
+      kind: 'policy',
+      tab: Tab.Proxies,
+      route: ToolRoute.PolicyNodes,
+      rowId: origin.rowId,
+      rect: origin.rect,
+      profile: origin.kind === 'group' ? POLICY_GROUP_EXPAND_PROFILE : POLICY_CURRENT_EXPAND_PROFILE,
+      policy: origin
+    };
+    this.armRootTransition(rootOrigin);
+    this.stack.pushPath({ name: ToolRoute.PolicyNodes, param: target });
+  }
+
+  private openProfileImport(source: string, origin?: ProfileRowOrigin): void {
+    if (origin !== undefined && this.rowTransition.active) {
+      return;
+    }
+    const rootOrigin: RootExpandOrigin | undefined = origin === undefined ? undefined : {
+      kind: 'profile',
+      tab: Tab.Profiles,
+      route: ToolRoute.ProfileImport,
+      rowId: origin.rowId,
+      rect: origin.rect,
+      profile: PROFILE_IMPORT_EXPAND_PROFILE,
+      profileOrigin: origin
+    };
+    this.armRootTransition(rootOrigin);
+    this.stack.pushPath({ name: ToolRoute.ProfileImport, param: source });
+  }
+
+  private openProfileOverview(id: string, origin?: ProfileRowOrigin): void {
+    if (origin !== undefined && this.rowTransition.active) {
+      return;
+    }
+    const rootOrigin: RootExpandOrigin | undefined = origin === undefined ? undefined : {
+      kind: 'profile',
+      tab: Tab.Profiles,
+      route: ToolRoute.ProfileOverview,
+      rowId: origin.rowId,
+      rect: origin.rect,
+      profile: PROFILE_OVERVIEW_EXPAND_PROFILE,
+      profileOrigin: origin
+    };
+    this.armRootTransition(rootOrigin);
+    this.stack.pushPath({ name: ToolRoute.ProfileOverview, param: id });
+  }
+
+  private openProfileExtension(profile: string, origin?: ProfileRowOrigin): void {
+    if (origin !== undefined && this.rowTransition.active) {
+      return;
+    }
+    const rootOrigin: RootExpandOrigin | undefined = origin === undefined ? undefined : {
+      kind: 'profile',
+      tab: Tab.Profiles,
+      route: ToolRoute.ProfileExtension,
+      rowId: origin.rowId,
+      rect: origin.rect,
+      profile: PROFILE_CARD_EXPAND_PROFILE,
+      profileOrigin: origin
+    };
+    this.armRootTransition(rootOrigin);
     const argumentsForPage: ScriptRouteArgument = { id: profile };
     this.stack.pushPath({ name: ToolRoute.ProfileExtension, param: argumentsForPage });
   }
 
-  private openProfileRuntimePreview(profile: string, name: string): void {
+  private openProfileRuntimePreview(profile: string, name: string, origin?: ProfileRowOrigin): void {
+    if (origin !== undefined && this.rowTransition.active) {
+      return;
+    }
+    const rootOrigin: RootExpandOrigin | undefined = origin === undefined ? undefined : {
+      kind: 'profile',
+      tab: Tab.Profiles,
+      route: ToolRoute.ProfileRuntimePreview,
+      rowId: origin.rowId,
+      rect: origin.rect,
+      profile: PROFILE_CARD_EXPAND_PROFILE,
+      profileOrigin: origin
+    };
+    this.armRootTransition(rootOrigin);
     const argumentsForPage: ProfilePreviewRouteArgument = { id: profile, name: name };
     this.stack.pushPath({ name: ToolRoute.ProfileRuntimePreview, param: argumentsForPage });
   }
@@ -537,13 +649,16 @@ struct Index {
     if (origin !== undefined && this.rowTransition.active) {
       return;
     }
-    if (origin !== undefined && !this.reduceMotion && this.tab === Tab.Tools && this.stack.size() === 0) {
-      this.pendingToolOrigin = origin;
-      destinationMask.pendingHiddenRoute = route;
-    } else {
-      this.pendingToolOrigin = undefined;
-      destinationMask.pendingHiddenRoute = '';
-    }
+    const rootOrigin: RootExpandOrigin | undefined = origin === undefined ? undefined : {
+      kind: 'tool',
+      tab: Tab.Tools,
+      route: route,
+      rowId: origin.rowId,
+      rect: origin.rect,
+      profile: DEFAULT_ROW_EXPAND_PROFILE,
+      tool: origin
+    };
+    this.armRootTransition(rootOrigin);
     if (route === ToolRoute.Connections) {
       this.openDiagnostic('live');
       return;
@@ -555,49 +670,98 @@ struct Index {
     this.stack.pushPath({ name: route });
   }
 
-  private resolveCurrentToolRect(origin: ToolRowOrigin): RowExpandRect | undefined {
-    const corners = toolRowCorners(origin.entry.route, generalSettingsState.saved.captureLogs);
-    if (corners === undefined) {
-      return undefined;
-    }
+  private resolveLiveOrFallbackRect(rowId: string, savedRect: RowExpandRect, corners: RowCornerRadii,
+    allowFallback: boolean): RowExpandRect | undefined {
     const ui = this.getUIContext();
-    const fresh = measureRowRect(ui, origin.rowId, TRANSITION_HOST_ID, corners);
+    const fresh = measureRowRect(ui, rowId, TRANSITION_HOST_ID, corners);
     if (fresh !== undefined) {
       return isRectVisibleInHost(fresh) ? fresh : undefined;
+    }
+    if (!allowFallback) {
+      return undefined;
     }
     // 返回首帧 NavBar 尚未完成布局时沿用进入时记录的位置；若窗口尺寸已变（如旋转或分屏）则退回系统默认转场。
     try {
       const host = ui.getComponentUtils().getRectangleById(TRANSITION_HOST_ID);
-      if (host !== undefined && origin.rect.hostWidth > 0 && origin.rect.hostHeight > 0) {
+      if (host !== undefined && savedRect.hostWidth > 0 && savedRect.hostHeight > 0) {
         const curW = ui.px2vp(host.size.width);
         const curH = ui.px2vp(host.size.height);
-        if (Math.abs(curW - origin.rect.hostWidth) > 1 || Math.abs(curH - origin.rect.hostHeight) > 1) {
+        if (Math.abs(curW - savedRect.hostWidth) > 1 || Math.abs(curH - savedRect.hostHeight) > 1) {
           return undefined;
         }
       }
-    } catch (e) {
+    } catch (_e) {
       return undefined;
     }
     const fallback: RowExpandRect = {
-      x: origin.rect.x,
-      y: origin.rect.y,
-      width: origin.rect.width,
-      height: origin.rect.height,
+      x: savedRect.x,
+      y: savedRect.y,
+      width: savedRect.width,
+      height: savedRect.height,
       topRadius: corners.top,
       bottomRadius: corners.bottom,
-      hostWidth: origin.rect.hostWidth,
-      hostHeight: origin.rect.hostHeight
+      hostWidth: savedRect.hostWidth,
+      hostHeight: savedRect.hostHeight
     };
     return isRectVisibleInHost(fallback) ? fallback : undefined;
+  }
+
+  private resolveCurrentOriginRect(origin: RootExpandOrigin): RowExpandRect | undefined {
+    if (origin.kind === 'tool' && origin.tool !== undefined) {
+      const corners = toolRowCorners(origin.tool.entry.route, generalSettingsState.saved.captureLogs);
+      if (corners === undefined) {
+        return undefined;
+      }
+      return this.resolveLiveOrFallbackRect(origin.rowId, origin.rect, corners, true);
+    }
+    if (origin.kind === 'policy' && origin.policy !== undefined) {
+      const policy = origin.policy;
+      if (this.proxySearching || (this.activeProfile()?.id ?? '') !== policy.profile) {
+        return undefined;
+      }
+      if (policy.kind === 'current') {
+        const livePrimary = policyPrimaryGroup(this.proxyBrowser.groups, this.conn.mode);
+        if (livePrimary === undefined) {
+          return undefined;
+        }
+        return this.resolveLiveOrFallbackRect(origin.rowId, origin.rect, POLICY_CURRENT_CORNERS, true);
+      }
+      const liveGroup = findPolicyGroup(this.proxyBrowser.groups, policy.profile, policy.groupName);
+      if (liveGroup === undefined) {
+        return undefined;
+      }
+      return this.resolveLiveOrFallbackRect(origin.rowId, origin.rect,
+        policyGroupCorners(liveGroup.first, liveGroup.last), true);
+    }
+    if (origin.kind === 'profile' && origin.profileOrigin !== undefined) {
+      const profileOrigin = origin.profileOrigin;
+      if (profileOrigin.kind === 'importLink') {
+        if (!this.profiles.loaded || this.profiles.loadError !== '' || this.profiles.items.length === 0) {
+          return undefined;
+        }
+        return this.resolveLiveOrFallbackRect(origin.rowId, origin.rect, PROFILE_IMPORT_CORNERS,
+          this.profiles.items.length === profileOrigin.itemCount);
+      }
+      const corners = profileCardCorners(this.profiles, profileOrigin.profileId);
+      if (corners === undefined) {
+        return undefined;
+      }
+      // 详情页里把备用订阅切换为当前订阅后卡片形态与分区都会变化，此时退回系统默认返回转场避免错位。
+      if ((this.profiles.selectedId() === profileOrigin.profileId) !== profileOrigin.wasSelected) {
+        return undefined;
+      }
+      return this.resolveLiveOrFallbackRect(origin.rowId, origin.rect, corners, true);
+    }
+    return undefined;
   }
 
   private customRouteTransition(from: NavContentInfo, to: NavContentInfo,
     operation: NavigationOperation): NavigationAnimatedTransition | undefined {
     if (operation === NavigationOperation.PUSH && from.index === -1) {
-      const pending = this.pendingToolOrigin;
-      this.pendingToolOrigin = undefined;
-      if (pending === undefined || this.reduceMotion || this.tab !== Tab.Tools ||
-        to.name !== pending.entry.route || to.navDestinationId === undefined || to.navDestinationId === '') {
+      const pending = this.pendingOrigin;
+      this.pendingOrigin = undefined;
+      if (pending === undefined || this.reduceMotion || this.tab !== pending.tab ||
+        to.name !== pending.route || to.navDestinationId === undefined || to.navDestinationId === '') {
         destinationMask.pendingHiddenRoute = '';
         this.activeRootOrigin = undefined;
         return undefined;
@@ -608,8 +772,8 @@ struct Index {
       const animation: NavigationAnimatedTransition = {
         timeout: ROW_EXPAND_TIMEOUT_MS,
         transition: (proxy: NavigationTransitionProxy): void => {
-          this.ghostEntry = pending.entry;
-          token = this.rowTransition.beginOpen(pending.rect, destId, proxy);
+          this.ghostOrigin = pending;
+          token = this.rowTransition.beginOpen(pending.rect, destId, proxy, pending.profile);
         },
         onTransitionEnd: (_success: boolean): void => {
           this.rowTransition.onSystemEnd(token);
@@ -618,15 +782,15 @@ struct Index {
       return animation;
     }
     if (operation === NavigationOperation.POP && to.index === -1) {
-      this.pendingToolOrigin = undefined;
+      this.pendingOrigin = undefined;
       const tracked = this.activeRootOrigin;
       this.activeRootOrigin = undefined;
-      if (tracked === undefined || this.reduceMotion || this.tab !== Tab.Tools ||
+      if (tracked === undefined || this.reduceMotion || this.tab !== tracked.origin.tab ||
         from.navDestinationId !== tracked.destId) {
         destinationMask.clear();
         return undefined;
       }
-      const initialRect = this.resolveCurrentToolRect(tracked.origin);
+      const initialRect = this.resolveCurrentOriginRect(tracked.origin);
       if (initialRect === undefined) {
         destinationMask.clear();
         return undefined;
@@ -637,10 +801,10 @@ struct Index {
       const animation: NavigationAnimatedTransition = {
         timeout: ROW_EXPAND_TIMEOUT_MS,
         transition: (proxy: NavigationTransitionProxy): void => {
-          this.ghostEntry = origin.entry;
-          const live = this.resolveCurrentToolRect(origin) ?? initialRect;
+          this.ghostOrigin = origin;
+          const live = this.resolveCurrentOriginRect(origin) ?? initialRect;
           token = this.rowTransition.beginClose(live, destId, proxy,
-            (): RowExpandRect | undefined => this.resolveCurrentToolRect(origin));
+            (): RowExpandRect | undefined => this.resolveCurrentOriginRect(origin), origin.profile);
         },
         onTransitionEnd: (_success: boolean): void => {
           this.rowTransition.onSystemEnd(token);
@@ -649,7 +813,7 @@ struct Index {
       return animation;
     }
     if (operation === NavigationOperation.REPLACE && (from.index <= 0 || to.index <= 0)) {
-      this.pendingToolOrigin = undefined;
+      this.pendingOrigin = undefined;
       this.activeRootOrigin = undefined;
       destinationMask.clear();
     }
@@ -658,8 +822,22 @@ struct Index {
 
   @Builder
   TransitionRowGhost() {
-    if (this.ghostEntry !== undefined) {
-      ToolRowGhost({ entry: this.ghostEntry, controller: this.rowTransition })
+    if (this.ghostOrigin !== undefined) {
+      if (this.ghostOrigin.kind === 'tool' && this.ghostOrigin.tool !== undefined) {
+        ToolRowGhost({ entry: this.ghostOrigin.tool.entry, controller: this.rowTransition })
+      } else if (this.ghostOrigin.kind === 'policy' && this.ghostOrigin.policy !== undefined) {
+        PolicyRowGhost({
+          origin: this.ghostOrigin.policy,
+          browser: this.proxyBrowser,
+          controller: this.rowTransition
+        })
+      } else if (this.ghostOrigin.kind === 'profile' && this.ghostOrigin.profileOrigin !== undefined) {
+        ProfileRowGhost({
+          origin: this.ghostOrigin.profileOrigin,
+          store: this.profiles,
+          controller: this.rowTransition
+        })
+      }
     }
   }
 
@@ -872,14 +1050,11 @@ struct Index {
           TabContent() {
             ProxiesPage({
               browser: this.proxyBrowser,
-              onBrowse: (target: PolicyTarget): void => {
-                if (this.mainVisible && this.stack.size() === 0) {
-                  this.stack.pushPath({ name: ToolRoute.PolicyNodes, param: target });
-                }
-              },
+              onBrowse: (target: PolicyTarget, origin?: PolicyRowOrigin): void => this.openPolicyRoute(target, origin),
               scroller: this.scrollers[Tab.Proxies],
               topInset: this.topInset(),
               visible: this.foreground && (this.tab === Tab.Proxies || this.enteringTab === Tab.Proxies),
+              transitionHostId: TRANSITION_HOST_ID,
               profileId: this.activeProfile()?.id ?? '',
               profileReady: this.profiles.ready && (this.conn.coreReady || !this.profiles.summaryPending),
               profileResolving: this.proxyProfileResolving(),
@@ -903,14 +1078,13 @@ struct Index {
               topInset: this.topInset(),
               visible: this.foreground && this.tab === Tab.Profiles,
               reduceMotion: this.reduceMotion,
-              onImport: (source: string): void => {
-                this.stack.pushPath({ name: ToolRoute.ProfileImport, param: source });
-              },
-              onOverview: (id: string): void => {
-                this.stack.pushPath({ name: ToolRoute.ProfileOverview, param: id });
-              },
-              onExtension: (profile: string): void => this.openProfileExtension(profile),
-              onRuntimePreview: (profile: string, name: string): void => this.openProfileRuntimePreview(profile, name),
+              transitionHostId: TRANSITION_HOST_ID,
+              onImport: (source: string, origin?: ProfileRowOrigin): void => this.openProfileImport(source, origin),
+              onOverview: (id: string, origin?: ProfileRowOrigin): void => this.openProfileOverview(id, origin),
+              onExtension: (profile: string, origin?: ProfileRowOrigin): void =>
+                this.openProfileExtension(profile, origin),
+              onRuntimePreview: (profile: string, name: string, origin?: ProfileRowOrigin): void =>
+                this.openProfileRuntimePreview(profile, name, origin),
             })
           }
           .tabBar(this.TabItem('profiles', $r('app.string.tab_profiles'), Tab.Profiles))
@@ -969,9 +1143,9 @@ struct Index {
         this.mainVisible = visible;
         if (visible && !this.rowTransition.active && this.stack.size() === 0) {
           this.activeRootOrigin = undefined;
-          this.pendingToolOrigin = undefined;
+          this.pendingOrigin = undefined;
           destinationMask.clear();
-        } else if (!visible && !this.rowTransition.active && this.pendingToolOrigin === undefined &&
+        } else if (!visible && !this.rowTransition.active && this.pendingOrigin === undefined &&
           destinationMask.pendingHiddenRoute !== '') {
           destinationMask.pendingHiddenRoute = '';
         }

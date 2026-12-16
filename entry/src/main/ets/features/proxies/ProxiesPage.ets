@@ -18,7 +18,12 @@ import { ProxyToolbar } from './ProxyToolbar';
 import { ProxyGroupView } from './ProxyView';
 import { ProxyActionHost, ProxyActionRequest } from './ProxyActionHost';
 import { PolicyCurrent, PolicyGroupRow } from './PolicyRows';
+import {
+  POLICY_CURRENT_CORNERS, POLICY_CURRENT_ROW_ID, PolicyOriginKind, PolicyRowOrigin, policyGroupCorners,
+  policyGroupRowId, policyPrimaryGroup
+} from './PolicyRowMeta';
 import { PolicySection, PolicyTestButton } from './PolicyControls';
+import { measureRowRect } from '../../components/RowExpandTransition';
 import { VergaGlyph } from '../../components/VergaGlyph';
 
 export interface PolicyTarget {
@@ -43,8 +48,10 @@ export struct ProxiesPage {
   @Event onOpenProfiles: () => void = () => {};
   /** 系统返回时由宿主递增，搜索开着就先收起搜索。 */
   @Param closeSearchSignal: number = 0;
+  @Param transitionHostId: string = '';
   @Event onSearchingChanged: (searching: boolean) => void = (_searching: boolean): void => {};
-  @Event onBrowse: (target: PolicyTarget) => void = (_target: PolicyTarget): void => {};
+  @Event onBrowse: (target: PolicyTarget, origin?: PolicyRowOrigin) => void =
+    (_target: PolicyTarget, _origin?: PolicyRowOrigin): void => {};
   @Param @Require browser: ProxyBrowser;
   @Local private actions: ProxyActionRequest = new ProxyActionRequest();
   @Local link: Connection = connection;
@@ -195,11 +202,7 @@ export struct ProxiesPage {
 
   @Computed
   get primary(): ProxyGroupView | undefined {
-    const groups = this.browser.groups;
-    if (this.link.mode === 'global') {
-      return groups.find((group: ProxyGroupView): boolean => group.name === 'GLOBAL') ?? groups[0];
-    }
-    return groups[0];
+    return policyPrimaryGroup(this.browser.groups, this.link.mode);
   }
 
   @Computed
@@ -211,6 +214,33 @@ export struct ProxiesPage {
     if (group !== undefined && group.profile === this.profileId && this.visible) {
       this.onBrowse({ profile: group.profile, group: group.name, search: search });
     }
+  }
+
+  private browseFromOrigin(group: ProxyGroupView | undefined, kind: PolicyOriginKind, search: boolean = false): void {
+    if (group === undefined || group.profile !== this.profileId || !this.visible) {
+      return;
+    }
+    const target: PolicyTarget = { profile: group.profile, group: group.name, search: search };
+    if (this.reduceMotion || this.transitionHostId === '') {
+      this.onBrowse(target);
+      return;
+    }
+    const rowId = kind === 'current' ? POLICY_CURRENT_ROW_ID : policyGroupRowId(group.name);
+    const corners = kind === 'current' ? POLICY_CURRENT_CORNERS : policyGroupCorners(group.first, group.last);
+    const rect = measureRowRect(this.getUIContext(), rowId, this.transitionHostId, corners);
+    if (rect === undefined) {
+      this.onBrowse(target);
+      return;
+    }
+    const origin: PolicyRowOrigin = {
+      kind: kind,
+      profile: group.profile,
+      groupName: group.name,
+      rowId: rowId,
+      rect: rect,
+      snapshot: group
+    };
+    this.onBrowse(target, origin);
   }
 
   @Builder
@@ -257,9 +287,13 @@ export struct ProxiesPage {
       }
       if (this.primary !== undefined) {
         ListItem() {
-          PolicyCurrent({ group: this.primary, motion: this.motionEnabled(),
-            onOpen: (): void => this.browse(this.primary),
-            onSearch: (): void => this.browse(this.primary, true) })
+          Column() {
+            PolicyCurrent({ group: this.primary, motion: this.motionEnabled(),
+              onOpen: (): void => this.browseFromOrigin(this.primary, 'current'),
+              onSearch: (): void => this.browseFromOrigin(this.primary, 'current', true) })
+          }
+          .width('100%')
+          .id(POLICY_CURRENT_ROW_ID)
         }
       }
       ListItem() {
@@ -268,9 +302,13 @@ export struct ProxiesPage {
       }
       LazyForEach(this.browser.source, (group: ProxyGroupView): void => {
         ListItem() {
-          PolicyGroupRow({ group: group, motion: this.motionEnabled(),
-            first: group.first, last: group.last, primary: this.primary === group,
-            onOpen: (): void => this.browse(group) })
+          Column() {
+            PolicyGroupRow({ group: group, motion: this.motionEnabled(),
+              first: group.first, last: group.last, primary: this.primary === group,
+              onOpen: (): void => this.browseFromOrigin(group, 'group') })
+          }
+          .width('100%')
+          .id(policyGroupRowId(group.name))
         }
       }, (group: ProxyGroupView): string => group.key)
     }

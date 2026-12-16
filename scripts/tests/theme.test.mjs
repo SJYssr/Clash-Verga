@@ -574,3 +574,136 @@ test('menu icons follow all icon sets including sticker and adapt danger/ink col
   assert.ok(editFlow.includes('#18C8F0'));
   assert.ok(editFlow.includes('stroke="url(#g)"'));
 });
+
+function loadBeforeComponent(relativePath, imports = {}) {
+  const full = readFileSync(new URL(relativePath, import.meta.url), 'utf8');
+  const cut = full.indexOf('@ComponentV2');
+  assert.ok(cut > 0, `expected @ComponentV2 in ${relativePath}`);
+  const code = ts.transpileModule(full.slice(0, cut), {
+    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, experimentalDecorators: true }
+  }).outputText;
+  const exports = {};
+  new Function('exports', 'require', 'ObservedV2', 'Trace', '$r', code)(exports, name => {
+    assert.ok(name in imports, `unexpected import ${name} from ${relativePath}`);
+    return imports[name];
+  }, type => type, () => {}, name => ({ name }));
+  return exports;
+}
+
+test('RowExpandTransition 支持多页签展开配置、安全行 ID 编码与代次隔离', () => {
+  const rowExpand = loadBeforeComponent('../../entry/src/main/ets/components/RowExpandTransition.ets', {
+    './VergaTile': { VERGA_TILE_GAP: 12, VERGA_TILE_SIZE: 34 },
+    '@kit.ArkUI': { UIContext: class {}, curves: {} },
+    './AppearanceState': { AppearanceState: class {}, appAppearance: {} },
+    './Theme': { COMPACT_TITLE_SIZE: 20, HEADER_ACTION_SIZE: 40, PAGE_GUTTER: 16 }
+  });
+  const {
+    safeTransitionRowId, rowCornerRadii, isRectVisibleInHost, cardExpandProfile,
+    DEFAULT_ROW_EXPAND_PROFILE, RowExpandController, destinationMask
+  } = rowExpand;
+
+  // 安全 ID 编码对中文、Emoji、空格与下划线无碰撞，且输出纯 ASCII。
+  const ids = [
+    safeTransitionRowId('policy_group_row', '🚀 节点选择'),
+    safeTransitionRowId('policy_group_row', '🇭🇰 香港'),
+    safeTransitionRowId('policy_group_row', 'a_'),
+    safeTransitionRowId('policy_group_row', 'a_5f_'),
+    safeTransitionRowId('policy_group_row', 'Proxy-1')
+  ];
+  assert.equal(new Set(ids).size, ids.length);
+  for (const id of ids) {
+    assert.match(id, /^[A-Za-z0-9_-]+$/);
+  }
+
+  // 分组行圆角与可见性判断。
+  assert.deepEqual(rowCornerRadii(0, 1, 24), { top: 24, bottom: 24 });
+  assert.deepEqual(rowCornerRadii(0, 3, 24), { top: 24, bottom: 0 });
+  assert.deepEqual(rowCornerRadii(1, 3, 24), { top: 0, bottom: 0 });
+  assert.deepEqual(rowCornerRadii(2, 3, 24), { top: 0, bottom: 24 });
+  assert.equal(isRectVisibleInHost({ x: 20, y: 120, width: 350, height: 72, topRadius: 24, bottomRadius: 0, hostWidth: 390, hostHeight: 844 }), true);
+  assert.equal(isRectVisibleInHost({ x: 20, y: -80, width: 350, height: 72, topRadius: 24, bottomRadius: 0, hostWidth: 390, hostHeight: 844 }), false);
+  assert.equal(isRectVisibleInHost({ x: 20, y: 844, width: 350, height: 72, topRadius: 24, bottomRadius: 0, hostWidth: 390, hostHeight: 844 }), false);
+
+  // 控制器按转场配置传递 titleGlide / cardExpandProfile，并隔离旧代次回调。
+  const controller = new RowExpandController();
+  const rectA = { x: 20, y: 100, width: 350, height: 102, topRadius: 26, bottomRadius: 26, hostWidth: 390, hostHeight: 844 };
+  const rectB = { x: 20, y: 180, width: 350, height: 102, topRadius: 26, bottomRadius: 26, hostWidth: 390, hostHeight: 844 };
+  let finished1 = 0;
+  let finished2 = 0;
+  const cardProfile = cardExpandProfile(15);
+  assert.equal(cardProfile.titleGlide, false);
+  assert.equal(cardProfile.contentTopOffset, 15);
+  assert.equal(DEFAULT_ROW_EXPAND_PROFILE.titleGlide, true);
+
+  const token1 = controller.beginOpen(rectA, 'dest-1', { finishTransition: () => { finished1++; } }, cardProfile);
+  assert.equal(controller.active, true);
+  assert.equal(controller.profile, cardProfile);
+  assert.equal(destinationMask.hiddenRouteId, 'dest-1');
+
+  const token2 = controller.beginClose(rectA, 'dest-1', { finishTransition: () => { finished2++; } }, () => rectB, cardProfile);
+  assert.equal(finished1, 1);
+  assert.equal(controller.refreshRect(), rectB);
+  controller.complete(token1);
+  assert.equal(controller.active, true, '过期代次不得误结束当前转场');
+  controller.complete(token2);
+  assert.equal(finished2, 1);
+  assert.equal(controller.active, false);
+  assert.equal(destinationMask.hiddenRouteId, '');
+});
+
+test('PolicyRowMeta 与 ProfileRowMeta 实时计算代理策略组与订阅卡片圆角与转场配置', () => {
+  const rowExpand = loadBeforeComponent('../../entry/src/main/ets/components/RowExpandTransition.ets', {
+    './VergaTile': { VERGA_TILE_GAP: 12, VERGA_TILE_SIZE: 34 },
+    '@kit.ArkUI': { UIContext: class {}, curves: {} },
+    './AppearanceState': { AppearanceState: class {}, appAppearance: {} },
+    './Theme': { COMPACT_TITLE_SIZE: 20, HEADER_ACTION_SIZE: 40, PAGE_GUTTER: 16 }
+  });
+  const policyMeta = loadBeforeComponent('../../entry/src/main/ets/features/proxies/PolicyRowMeta.ets', {
+    '../../client/Connection': { Connection: class {}, connection: {} },
+    '../../components/LeafBadge': { REGION_BADGE_SIZE: 42 },
+    '../../components/RowExpandTransition': rowExpand,
+    '../../components/Theme': { HEADER_ACTION_SIZE: 40 },
+    './PolicyRows': { PolicyCurrent: {}, PolicyGroupRow: {} },
+    './Proxies': { ProxyBrowser: class {} },
+    './ProxyView': {}
+  });
+  const profileMeta = loadBeforeComponent('../../entry/src/main/ets/features/profiles/ProfileRowMeta.ets', {
+    '../../components/AppearanceState': { AppearanceState: class {}, appAppearance: {} },
+    '../../components/RowExpandTransition': rowExpand,
+    '../../components/VergaGlyph': { VergaGlyph: {} },
+    './ProfileCard': { ProfileCard: {} },
+    './Profiles': {}
+  });
+
+  // 代理：当前节点卡用卡片展开，策略组行用标题滑移并精确对齐 PolicyNodesPage 标题栏。
+  assert.equal(policyMeta.POLICY_CURRENT_EXPAND_PROFILE.titleGlide, false);
+  assert.equal(policyMeta.POLICY_GROUP_EXPAND_PROFILE.titleGlide, true);
+  assert.equal(policyMeta.POLICY_GROUP_EXPAND_PROFILE.titleInset, 71);
+  assert.equal(policyMeta.POLICY_GROUP_EXPAND_PROFILE.titleTargetLeft, 70);
+  assert.equal(policyMeta.POLICY_GROUP_EXPAND_PROFILE.titleScale, 22 / 16);
+  assert.deepEqual(policyMeta.policyGroupCorners(true, false), { top: 24, bottom: 0 });
+  assert.deepEqual(policyMeta.policyGroupCorners(false, true), { top: 0, bottom: 24 });
+
+  const groups = [
+    { name: 'Proxy', profile: 'p1', first: true, last: false },
+    { name: 'GLOBAL', profile: 'p1', first: false, last: true }
+  ];
+  assert.equal(policyMeta.policyPrimaryGroup(groups, 'rule')?.name, 'Proxy');
+  assert.equal(policyMeta.policyPrimaryGroup(groups, 'global')?.name, 'GLOBAL');
+  assert.equal(policyMeta.findPolicyGroup(groups, 'p1', 'GLOBAL')?.name, 'GLOBAL');
+  assert.equal(policyMeta.findPolicyGroup(groups, 'p2', 'GLOBAL'), undefined);
+
+  // 订阅：当前订阅卡四角 26vp，其他订阅按分组位置计算 24vp，已删除返回 undefined。
+  const items = [{ id: 'p-cur' }, { id: 'p-a' }, { id: 'p-b' }, { id: 'p-c' }];
+  const store = {
+    items,
+    selectedId: () => 'p-cur',
+    find: id => items.find(item => item.id === id)
+  };
+  assert.deepEqual(profileMeta.profileCardCorners(store, 'p-cur'), { top: 26, bottom: 26 });
+  assert.deepEqual(profileMeta.profileCardCorners(store, 'p-a'), { top: 24, bottom: 0 });
+  assert.deepEqual(profileMeta.profileCardCorners(store, 'p-b'), { top: 0, bottom: 0 });
+  assert.deepEqual(profileMeta.profileCardCorners(store, 'p-c'), { top: 0, bottom: 24 });
+  assert.equal(profileMeta.profileCardCorners(store, 'missing'), undefined);
+  assert.notEqual(profileMeta.profileCardRowId('sub_1'), profileMeta.profileCardRowId('sub_5f_1'));
+});

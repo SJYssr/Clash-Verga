@@ -4,6 +4,7 @@ import { pasteboard } from '@kit.BasicServicesKit';
 import { VergaGlyph } from '../../components/VergaGlyph';
 import { qrScanSupported, readProfileQrPhoto, scanProfileQr } from '../../client/ProfileQrScanner';
 import { ListSource } from '../../components/ListSource';
+import { measureRowRect, rowCornerRadii } from '../../components/RowExpandTransition';
 import {
   PrimaryButton, SecondaryButton, SETTLE_SPRING, SheetOptionCard, SheetOptionItem, SheetTitleBar
 } from '../../components/SheetParts';
@@ -13,6 +14,10 @@ import { errorString } from '../../shared/profiles/Errors';
 import { confirmCustomDismiss, CustomProfileDraft } from './CustomProfileDraft';
 import { CustomProfileEditor } from './CustomProfileEditor';
 import { ProfileCard } from './ProfileCard';
+import {
+  PROFILE_ALTERNATIVE_RADIUS, PROFILE_IMPORT_CORNERS, PROFILE_IMPORT_LINK_ID, PROFILE_SUMMARY_CORNERS,
+  ProfileRowOrigin, profileCardRowId
+} from './ProfileRowMeta';
 import { ProfileDetails } from './ProfileDetails';
 import { ProfileDraft } from './ProfileDraft';
 import { confirmProfileEditorDismiss, ProfileEditor } from './ProfileEditor';
@@ -29,10 +34,15 @@ export struct ProfilesPage {
   @Local private appStyle: AppearanceState = appAppearance;
   @Param @Require store: ProfileStore;
   @Param @Require scroller: Scroller;
-  @Event onImport: (source: string) => void = (_source: string): void => {};
-  @Event onOverview: (id: string) => void = (_id: string): void => {};
-  @Event onExtension: (profile: string) => void = (_profile: string): void => {};
-  @Event onRuntimePreview: (profile: string, name: string) => void = (_profile: string, _name: string): void => {};
+  @Param transitionHostId: string = '';
+  @Event onImport: (source: string, origin?: ProfileRowOrigin) => void =
+    (_source: string, _origin?: ProfileRowOrigin): void => {};
+  @Event onOverview: (id: string, origin?: ProfileRowOrigin) => void =
+    (_id: string, _origin?: ProfileRowOrigin): void => {};
+  @Event onExtension: (profile: string, origin?: ProfileRowOrigin) => void =
+    (_profile: string, _origin?: ProfileRowOrigin): void => {};
+  @Event onRuntimePreview: (profile: string, name: string, origin?: ProfileRowOrigin) => void =
+    (_profile: string, _name: string, _origin?: ProfileRowOrigin): void => {};
   @Event onScrollDirection: (down: boolean) => void = (): void => {};
   @Param topInset: number = 0;
   @Param visible: boolean = true;
@@ -146,8 +156,49 @@ export struct ProfilesPage {
   private toast(message: ResourceStr): void {
     if (this.visible && this.clockInView) { this.getUIContext().getPromptAction().showToast({ message: message }); }
   }
-  private openAdd(source: string = ''): void {
-    if (!this.scanningQr) { this.onImport(source); }
+  private openAdd(source: string = '', origin?: ProfileRowOrigin): void {
+    if (!this.scanningQr) { this.onImport(source, origin); }
+  }
+
+  private measureCardOrigin(item: ProfileItem, selected: boolean, index: number): ProfileRowOrigin | undefined {
+    if (this.reduceMotion || this.transitionHostId === '') {
+      return undefined;
+    }
+    const rowId = profileCardRowId(item.id);
+    const corners = selected ? PROFILE_SUMMARY_CORNERS :
+      rowCornerRadii(index, this.rows.totalCount(), PROFILE_ALTERNATIVE_RADIUS);
+    const rect = measureRowRect(this.getUIContext(), rowId, this.transitionHostId, corners);
+    if (rect === undefined) {
+      return undefined;
+    }
+    return {
+      kind: 'card',
+      profileId: item.id,
+      wasSelected: selected,
+      itemCount: this.store.items.length,
+      rowId: rowId,
+      rect: rect,
+      snapshot: item
+    };
+  }
+
+  private measureImportLinkOrigin(): ProfileRowOrigin | undefined {
+    if (this.reduceMotion || this.transitionHostId === '') {
+      return undefined;
+    }
+    const rect = measureRowRect(this.getUIContext(), PROFILE_IMPORT_LINK_ID, this.transitionHostId,
+      PROFILE_IMPORT_CORNERS);
+    if (rect === undefined) {
+      return undefined;
+    }
+    return {
+      kind: 'importLink',
+      profileId: '',
+      wasSelected: false,
+      itemCount: this.store.items.length,
+      rowId: PROFILE_IMPORT_LINK_ID,
+      rect: rect
+    };
   }
   private openEdit(item: ProfileItem): void {
     if (item.type === 'custom') { this.customDraft = new CustomProfileDraft(item); }
@@ -370,7 +421,7 @@ export struct ProfilesPage {
     .onClick((): void => {
       if (method === 'file') { this.importLocal(); }
       else if (method === 'camera') { this.importQr(true); }
-      else { this.openAdd(); }
+      else { this.openAdd('', this.measureImportLinkOrigin()); }
     })
   }
 
@@ -392,20 +443,27 @@ export struct ProfilesPage {
 
   @Builder
   Card(item: ProfileItem, selected: boolean, index: number) {
-    ProfileCard({ item: item, store: this.store, motion: !this.reduceMotion, selected: selected, currentTime: this.currentTime,
-      first: index === 0, last: index === this.rows.totalCount() - 1,
-      onOverview: (): void => this.onOverview(item.id), onSort: (): void => this.openSort(),
-      applying: this.store.pending === item.id, running: this.store.coreReady && this.store.running === item.id,
-      removable: this.store.canRemove(item.id), onSelect: (): void => { this.select(item); },
-      onEdit: (): void => this.openEdit(item), onRemove: (): void => this.confirmRemove(item),
-      onCopy: (): void => { this.copyLink(item.url); }, onExport: (): void => { this.export(item); },
-      onShare: (): void => { this.qrShareSource = item.url; this.qrShareShown = true; },
-      onUpdate: (): void => { this.update(item); },
-      extensionAvailable: item.type !== 'custom',
-      onExtension: (): void => this.onExtension(item.id),
-      runtimePreviewAvailable: true,
-      onRuntimePreview: (): void => this.onRuntimePreview(item.id, item.name),
-      onDetails: (): void => { this.detailItem = item; this.detailShown = true; } })
+    Column() {
+      ProfileCard({ item: item, store: this.store, motion: !this.reduceMotion, selected: selected,
+        currentTime: this.currentTime,
+        first: index === 0, last: index === this.rows.totalCount() - 1,
+        onOverview: (): void => this.onOverview(item.id, this.measureCardOrigin(item, selected, index)),
+        onSort: (): void => this.openSort(),
+        applying: this.store.pending === item.id, running: this.store.coreReady && this.store.running === item.id,
+        removable: this.store.canRemove(item.id), onSelect: (): void => { this.select(item); },
+        onEdit: (): void => this.openEdit(item), onRemove: (): void => this.confirmRemove(item),
+        onCopy: (): void => { this.copyLink(item.url); }, onExport: (): void => { this.export(item); },
+        onShare: (): void => { this.qrShareSource = item.url; this.qrShareShown = true; },
+        onUpdate: (): void => { this.update(item); },
+        extensionAvailable: item.type !== 'custom',
+        onExtension: (): void => this.onExtension(item.id, this.measureCardOrigin(item, selected, index)),
+        runtimePreviewAvailable: true,
+        onRuntimePreview: (): void =>
+          this.onRuntimePreview(item.id, item.name, this.measureCardOrigin(item, selected, index)),
+        onDetails: (): void => { this.detailItem = item; this.detailShown = true; } })
+    }
+    .width('100%')
+    .id(profileCardRowId(item.id))
   }
 
   @Builder

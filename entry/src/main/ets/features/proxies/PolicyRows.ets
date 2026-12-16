@@ -21,6 +21,10 @@ struct PolicyTitle {
   @Param @Require caption: ResourceStr;
   @Param large: boolean = false;
   @Param match: string = '';
+  @Param titleOpacity: number = 1;
+  @Param titleScale: number = 1;
+  @Param titleShiftX: number = 0;
+  @Param captionOpacity: number = 1;
 
   @Computed
   get hit(): number {
@@ -42,10 +46,14 @@ struct PolicyTitle {
       .fontWeight(FontWeight.Medium).lineHeight(this.large ? 26 : 24).maxFontScale(1.3)
       .fontColor(this.ui.isDark ? $r('sys.color.font_primary') : '#191B2E')
       .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
+      .translate({ x: this.titleShiftX })
+      .scale({ x: this.titleScale, y: this.titleScale, centerX: 0, centerY: '50%' })
+      .opacity(this.titleOpacity)
       Text(this.caption)
         .width('100%').fontFamily(this.ui.fontFamily).fontSize(13).lineHeight(19).maxFontScale(1.3)
         .fontColor(this.ui.isDark ? $r('sys.color.font_secondary') : '#656A81')
         .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
+        .opacity(this.captionOpacity)
     }
     .alignItems(HorizontalAlign.Start)
   }
@@ -103,35 +111,49 @@ struct PolicyReading {
 export struct PolicyCurrent {
   @Event onSearch: () => void = (): void => {};
   @Param motion: boolean = false;
+  @Param ghost: boolean = false;
   @Local private ui: AppearanceState = appAppearance;
   @Param @Require group: ProxyGroupView;
   @Event onOpen: () => void = (): void => {};
 
+  @Builder
+  private CardBody() {
+    Stack() {
+      VergaSurface({ heightVp: 102 })
+      Row({ space: 13 }) {
+        LeafBadge({ code: policyCode(this.group.currentName),
+          glyph: this.group.currentNested || this.group.currentName === '' ? 'bolt' : '' })
+        PolicyTitle({
+          heading: policyName(this.group.currentName || this.group.name),
+          caption: this.group.currentName !== '' ? $r('app.string.policy_current_group', policyName(this.group.name)) :
+            proxyTypeLabel(this.group.type),
+          large: true
+        }).layoutWeight(1)
+        PolicyReading({ delayValue: this.group.delay, testing: this.group.phase !== 'idle',
+          motion: this.motion && this.group.phase === 'running', chip: true })
+      }
+      .width('100%').padding({ left: 18, right: 18 })
+    }.width('100%').height(102)
+  }
+
   build() {
-    Button({ type: ButtonType.Normal }) {
-      Stack() {
-        VergaSurface({ heightVp: 102 })
-        Row({ space: 13 }) {
-          LeafBadge({ code: policyCode(this.group.currentName),
-            glyph: this.group.currentNested || this.group.currentName === '' ? 'bolt' : '' })
-          PolicyTitle({
-            heading: policyName(this.group.currentName || this.group.name),
-            caption: this.group.currentName !== '' ? $r('app.string.policy_current_group', policyName(this.group.name)) :
-              proxyTypeLabel(this.group.type),
-            large: true
-          }).layoutWeight(1)
-          PolicyReading({ delayValue: this.group.delay, testing: this.group.phase !== 'idle',
-            motion: this.motion && this.group.phase === 'running', chip: true })
-        }
-        .width('100%').padding({ left: 18, right: 18 })
-      }.width('100%').height(102)
+    if (this.ghost) {
+      Column() {
+        this.CardBody()
+      }
+      .width('100%').height(102).backgroundColor(Color.Transparent)
+      .hitTestBehavior(HitTestMode.None)
+    } else {
+      Button({ type: ButtonType.Normal }) {
+        this.CardBody()
+      }
+      .stateEffect(false).attributeModifier(this.ui.buttonLight('inline'))
+      .id('policy-current').width('100%').height(102).padding(0).borderRadius(26).clip(true)
+      .backgroundColor(this.ui.palette.cardBackground)
+      .clickEffect(this.motion ? { level: ClickEffectLevel.LIGHT, scale: 0.98 } : null)
+      .onClick((): void => this.onOpen())
+      .gesture(LongPressGesture().onAction((): void => this.onSearch()))
     }
-    .stateEffect(false).attributeModifier(this.ui.buttonLight('inline'))
-    .id('policy-current').width('100%').height(102).padding(0).borderRadius(26).clip(true)
-    .backgroundColor(this.ui.palette.cardBackground)
-    .clickEffect(this.motion ? { level: ClickEffectLevel.LIGHT, scale: 0.98 } : null)
-    .onClick((): void => this.onOpen())
-    .gesture(LongPressGesture().onAction((): void => this.onSearch()))
   }
 }
 
@@ -144,6 +166,12 @@ export struct PolicyGroupRow {
   @Param primary: boolean = false;
   @Param first: boolean = false;
   @Param last: boolean = false;
+  // 转场影子专用参数：默认保持完整可见，确保与真实行共用同一份排版。
+  @Param ghost: boolean = false;
+  @Param accessoryOpacity: number = 1;
+  @Param titleOpacity: number = 1;
+  @Param titleScale: number = 1;
+  @Param titleShiftX: number = 0;
   @Event onOpen: () => void = (): void => {};
 
   private summary(): ResourceStr {
@@ -157,39 +185,70 @@ export struct PolicyGroupRow {
     return this.group.type === 'URLTest' ? $r('app.string.policy_fastest') : proxyTypeLabel(this.group.type);
   }
 
-  build() {
-    Column() {
-      Button({ type: ButtonType.Normal }) {
-        Row({ space: 13 }) {
-          LeafBadge({ code: policyCode(this.group.currentName),
-            glyph: this.primary || this.group.follows || this.group.currentName === '' ? 'bolt' : '' })
-          PolicyTitle({ heading: policyName(this.group.name), caption: this.summary() }).layoutWeight(1)
-          Text(this.mode()).fontFamily(this.ui.fontFamily).fontSize(13).lineHeight(19)
-            .fontColor(this.ui.isDark ? $r('sys.color.font_secondary') : '#656A81')
-            .maxFontScale(1.2).constraintSize({ maxWidth: '34%' }).maxLines(1)
-            .textOverflow({ overflow: TextOverflow.Ellipsis })
-          if (this.group.testing) {
-            LoadingProgress().width(16).height(16).color(this.ui.palette.brand)
-          } else {
-            VergaGlyph({ source: $r('app.media.sub_forward'), edge: 16,
-              ink: this.ui.isDark ? $r('sys.color.icon_secondary') : '#82869B' })
-          }
-        }
-        .width('100%').padding({ left: 16, right: 16 })
-      }
-      .stateEffect(false).attributeModifier(this.ui.buttonLight('inline'))
-      .id('policy-group').width('100%').height(ROW_HEIGHT).padding(0)
-      .backgroundColor(Color.Transparent).borderRadius(0)
-      .clickEffect(this.motion ? { level: ClickEffectLevel.LIGHT, scale: 0.98 } : null)
-      .onClick((): void => this.onOpen())
-      if (!this.last) {
-        Divider().strokeWidth(1).margin({ left: 19, right: 19 })
-          .color(this.ui.isDark ? this.ui.palette.divider : '#ECEEF5')
+  @Builder
+  private RowBody() {
+    Row({ space: 13 }) {
+      LeafBadge({ code: policyCode(this.group.currentName),
+        glyph: this.primary || this.group.follows || this.group.currentName === '' ? 'bolt' : '' })
+        .opacity(this.accessoryOpacity)
+      PolicyTitle({
+        heading: policyName(this.group.name),
+        caption: this.summary(),
+        titleOpacity: this.titleOpacity,
+        titleScale: this.titleScale,
+        titleShiftX: this.titleShiftX,
+        captionOpacity: this.accessoryOpacity
+      }).layoutWeight(1)
+      Text(this.mode()).fontFamily(this.ui.fontFamily).fontSize(13).lineHeight(19)
+        .fontColor(this.ui.isDark ? $r('sys.color.font_secondary') : '#656A81')
+        .maxFontScale(1.2).constraintSize({ maxWidth: '34%' }).maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+        .opacity(this.accessoryOpacity)
+      if (this.group.testing) {
+        LoadingProgress().width(16).height(16).color(this.ui.palette.brand).opacity(this.accessoryOpacity)
+      } else {
+        VergaGlyph({ source: $r('app.media.sub_forward'), edge: 16,
+          ink: this.ui.isDark ? $r('sys.color.icon_secondary') : '#82869B' })
+          .opacity(this.accessoryOpacity)
       }
     }
-    .width('100%').backgroundColor(this.ui.palette.cardBackground)
-    .borderRadius({ topLeft: this.first ? 24 : 0, topRight: this.first ? 24 : 0,
-      bottomLeft: this.last ? 24 : 0, bottomRight: this.last ? 24 : 0 }).clip(true)
+    .width('100%').padding({ left: 16, right: 16 })
+  }
+
+  build() {
+    if (this.ghost) {
+      Column() {
+        Row() {
+          this.RowBody()
+        }
+        .width('100%').height(ROW_HEIGHT)
+        if (!this.last) {
+          Divider().strokeWidth(1).margin({ left: 19, right: 19 })
+            .color(this.ui.isDark ? this.ui.palette.divider : '#ECEEF5')
+            .opacity(this.accessoryOpacity)
+        }
+      }
+      .width('100%').backgroundColor(Color.Transparent)
+      .hitTestBehavior(HitTestMode.None)
+    } else {
+      Column() {
+        Button({ type: ButtonType.Normal }) {
+          this.RowBody()
+        }
+        .stateEffect(false).attributeModifier(this.ui.buttonLight('inline'))
+        .id('policy-group').width('100%').height(ROW_HEIGHT).padding(0)
+        .backgroundColor(Color.Transparent).borderRadius(0)
+        .clickEffect(this.motion ? { level: ClickEffectLevel.LIGHT, scale: 0.98 } : null)
+        .onClick((): void => this.onOpen())
+        if (!this.last) {
+          Divider().strokeWidth(1).margin({ left: 19, right: 19 })
+            .color(this.ui.isDark ? this.ui.palette.divider : '#ECEEF5')
+        }
+      }
+      .width('100%').backgroundColor(this.ui.palette.cardBackground)
+      .borderRadius({ topLeft: this.first ? 24 : 0, topRight: this.first ? 24 : 0,
+        bottomLeft: this.last ? 24 : 0, bottomRight: this.last ? 24 : 0 }).clip(true)
+    }
   }
 }
 

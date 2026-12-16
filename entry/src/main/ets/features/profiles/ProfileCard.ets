@@ -21,6 +21,7 @@ export struct ProfileCard {
   @Param @Require store: ProfileStore;
   @Param first: boolean = false;
   @Param last: boolean = false;
+  @Param ghost: boolean = false;
   @Event onOverview: () => void = (): void => {};
   @Event onSort: () => void = (): void => {};
   @Event onSelect: () => void = (): void => {};
@@ -96,54 +97,77 @@ export struct ProfileCard {
   }
 
   @Builder
+  AlternativeBody() {
+    Row({ space: 12 }) {
+      VergaTile({ name: this.item.isSubscription ? 'subscription' : 'profiles',
+        source: this.item.isSubscription ? $r('app.media.sub_remote') : $r('app.media.sub_local') })
+      ProfileCaption({ store: this.store, item: this.item, small: true }).layoutWeight(1)
+      if (this.applying || this.item.updating) {
+        LoadingProgress().width(20).height(20).color(this.appStyle.palette.brand)
+      } else {
+        if (this.running) {
+          Text($r('app.string.profile_running')).fontColor(this.appStyle.palette.brand).fontSize(12)
+        }
+        VergaGlyph({ source: $r('app.media.sub_forward'), edge: 16,
+          ink: this.appStyle.isDark ? $r('sys.color.icon_secondary') : '#8B90A5' })
+      }
+    }
+    .width('100%').constraintSize({ minHeight: 78 })
+    .padding({ left: 16, right: 16 })
+  }
+
+  @Builder
   Alternative() {
     Column() {
-      Button({ type: ButtonType.Normal }) {
-        Row({ space: 12 }) {
-          VergaTile({ name: this.item.isSubscription ? 'subscription' : 'profiles',
-            source: this.item.isSubscription ? $r('app.media.sub_remote') : $r('app.media.sub_local') })
-          ProfileCaption({ store: this.store, item: this.item, small: true }).layoutWeight(1)
-          if (this.applying || this.item.updating) {
-            LoadingProgress().width(20).height(20).color(this.appStyle.palette.brand)
-          } else {
-            if (this.running) {
-              Text($r('app.string.profile_running')).fontColor(this.appStyle.palette.brand).fontSize(12)
-            }
-            VergaGlyph({ source: $r('app.media.sub_forward'), edge: 16,
-              ink: this.appStyle.isDark ? $r('sys.color.icon_secondary') : '#8B90A5' })
-          }
+      if (this.ghost) {
+        this.AlternativeBody()
+      } else {
+        Button({ type: ButtonType.Normal }) {
+          this.AlternativeBody()
         }
-        .width('100%').constraintSize({ minHeight: 78 })
-        .padding({ left: 16, right: 16 })
+        .stateEffect(false).attributeModifier(this.appStyle.buttonLight('inline'))
+        .width('100%').padding(0).backgroundColor(Color.Transparent).borderRadius(0)
+        .clickEffect(this.motion ? { level: ClickEffectLevel.LIGHT, scale: 0.98 } : null)
+        .onClick((): void => { if (!this.contextMenuOpen) { this.onOverview(); } })
       }
-      .stateEffect(false).attributeModifier(this.appStyle.buttonLight('inline'))
-      .width('100%').padding(0).backgroundColor(Color.Transparent).borderRadius(0)
-      .clickEffect(this.motion ? { level: ClickEffectLevel.LIGHT, scale: 0.98 } : null)
-      .onClick((): void => { if (!this.contextMenuOpen) { this.onOverview(); } })
       if (!this.last) {
         Divider().color(this.appStyle.isDark ? this.appStyle.palette.divider : '#ECEEF5')
           .margin({ left: 19, right: 19 }).strokeWidth(1)
       }
     }
-    .width('100%').backgroundColor(this.appStyle.palette.cardBackground)
-    .borderRadius({ topLeft: this.first ? 24 : 0, topRight: this.first ? 24 : 0,
-      bottomLeft: this.last ? 24 : 0, bottomRight: this.last ? 24 : 0 }).clip(true)
+    .width('100%')
+    .backgroundColor(this.ghost ? Color.Transparent : this.appStyle.palette.cardBackground)
+    .borderRadius(this.ghost ? 0 : { topLeft: this.first ? 24 : 0, topRight: this.first ? 24 : 0,
+      bottomLeft: this.last ? 24 : 0, bottomRight: this.last ? 24 : 0 })
+    .clip(!this.ghost)
   }
 
   build() {
-    Column() {
-      if (this.selected) {
-        ProfileSummaryCard({ store: this.store, item: this.item, motion: this.motion, currentTime: this.currentTime,
-          onOverview: (): void => { if (!this.contextMenuOpen) { this.onOverview(); } },
-          onUpdate: (): void => this.onUpdate(), onEdit: (): void => this.onEdit() })
-      } else {
-        this.Alternative()
+    if (this.ghost) {
+      Column() {
+        if (this.selected) {
+          ProfileSummaryCard({ store: this.store, item: this.item, currentTime: this.currentTime, ghost: true })
+        } else {
+          this.Alternative()
+        }
       }
+      .width('100%')
+      .hitTestBehavior(HitTestMode.None)
+    } else {
+      Column() {
+        if (this.selected) {
+          ProfileSummaryCard({ store: this.store, item: this.item, motion: this.motion, currentTime: this.currentTime,
+            onOverview: (): void => { if (!this.contextMenuOpen) { this.onOverview(); } },
+            onUpdate: (): void => this.onUpdate(), onEdit: (): void => this.onEdit() })
+        } else {
+          this.Alternative()
+        }
+      }
+      .width('100%')
+      .bindContextMenu(this.MoreMenu(), ResponseType.LongPress, {
+        onWillAppear: (): void => { this.contextMenuOpen = true; },
+        onDidDisappear: (): void => { this.contextMenuOpen = false; }
+      })
     }
-    .width('100%')
-    .bindContextMenu(this.MoreMenu(), ResponseType.LongPress, {
-      onWillAppear: (): void => { this.contextMenuOpen = true; },
-      onDidDisappear: (): void => { this.contextMenuOpen = false; }
-    })
   }
 }

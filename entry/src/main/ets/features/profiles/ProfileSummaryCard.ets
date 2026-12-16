@@ -93,6 +93,7 @@ export struct ProfileSummaryCard {
   @Param @Require store: ProfileStore;
   @Param motion: boolean = false;
   @Param compact: boolean = false;
+  @Param ghost: boolean = false;
   @Param currentTime: number = 0;
   @Local private ui: AppearanceState = appAppearance;
   @Event onOverview: () => void = (): void => {};
@@ -182,25 +183,37 @@ export struct ProfileSummaryCard {
   }
 
   @Builder
-  Action(label: Resource, icon: Resource, update: boolean) {
-    Button({ type: ButtonType.Capsule }) {
-      Row({ space: 7 }) {
-        if (update && this.item.updating) {
-          LoadingProgress().height(17).width(17).color(this.ui.palette.brand)
-        } else {
-          VergaGlyph({ source: icon, edge: 17, ink: this.ui.palette.brand })
-        }
-        Text(update && this.item.updating ? $r('app.string.profile_detail_updating') : label)
-          .fontFamily(this.ui.fontFamily).fontSize(14).fontWeight(FontWeight.Medium)
-          .fontColor(this.ui.palette.brand).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
+  ActionContent(label: Resource, icon: Resource, update: boolean) {
+    Row({ space: 7 }) {
+      if (update && this.item.updating) {
+        LoadingProgress().height(17).width(17).color(this.ui.palette.brand)
+      } else {
+        VergaGlyph({ source: icon, edge: 17, ink: this.ui.palette.brand })
       }
+      Text(update && this.item.updating ? $r('app.string.profile_detail_updating') : label)
+        .fontFamily(this.ui.fontFamily).fontSize(14).fontWeight(FontWeight.Medium)
+        .fontColor(this.ui.palette.brand).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
     }
-    .stateEffect(false).attributeModifier(this.ui.buttonLight('inline'))
-    .padding(0).height(40).layoutWeight(1).backgroundColor(Color.Transparent)
-    .enabled(!this.item.updating && this.store.pending === '')
-    .clickEffect(this.motion ? { level: ClickEffectLevel.LIGHT, scale: 0.98 } : null)
-    .id(update ? 'subscription-update' : 'subscription-edit')
-    .onClick((): void => { if (update) { this.onUpdate(); } else { this.onEdit(); } })
+  }
+
+  @Builder
+  Action(label: Resource, icon: Resource, update: boolean) {
+    if (this.ghost) {
+      Row() {
+        this.ActionContent(label, icon, update)
+      }
+      .height(40).layoutWeight(1).justifyContent(FlexAlign.Center)
+    } else {
+      Button({ type: ButtonType.Capsule }) {
+        this.ActionContent(label, icon, update)
+      }
+      .stateEffect(false).attributeModifier(this.ui.buttonLight('inline'))
+      .padding(0).height(40).layoutWeight(1).backgroundColor(Color.Transparent)
+      .enabled(!this.item.updating && this.store.pending === '')
+      .clickEffect(this.motion ? { level: ClickEffectLevel.LIGHT, scale: 0.98 } : null)
+      .id(update ? 'subscription-update' : 'subscription-edit')
+      .onClick((): void => { if (update) { this.onUpdate(); } else { this.onEdit(); } })
+    }
   }
 
   build() {
@@ -208,7 +221,7 @@ export struct ProfileSummaryCard {
       VergaSurface({ heightVp: 104, fadeBottom: true }).position({ x: 0, y: 0 })
       Column() {
         Column({ space: this.compact ? 10 : 12 }) {
-          if (this.compact) {
+          if (this.compact || this.ghost) {
             this.Identity()
           } else {
             Button({ type: ButtonType.Normal }) {
@@ -242,6 +255,10 @@ export struct ProfileSummaryCard {
       .width('100%')
       .padding({ left: 21, right: 21, top: this.compact ? 15 : 7.5, bottom: this.compact ? 15 : 2.5 })
     }
-    .width('100%').borderRadius(26).clip(true).backgroundColor(this.ui.palette.cardBackground)
+    .width('100%')
+    .borderRadius(this.ghost ? 0 : 26)
+    .clip(!this.ghost)
+    .backgroundColor(this.ghost ? Color.Transparent : this.ui.palette.cardBackground)
+    .hitTestBehavior(this.ghost ? HitTestMode.None : HitTestMode.Default)
   }
 }
