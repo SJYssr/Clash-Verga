@@ -1,48 +1,13 @@
 import { MaskPower } from './DashboardHeroColors';
+import { OrbitClock, OrbitTrack, ORBIT_CAMERA, VIOLET_ORBIT, ROSE_ORBIT, orbitAngle } from './DashboardOrbit';
 
 export const DASHBOARD_ORBIT_SIZE = 222;
-const ORBIT_PERIOD_MS = 7200;
 const ORBIT_FRAME_RATE: ExpectedFrameRateRange = { min: 0, max: 30, expected: 30 };
-
-interface OrbitFrame {
-  halo: Resource;
-  ring: Resource;
-  disc: Resource;
-  core: Resource;
-  bead: Resource;
-  beadX: number;
-  beadY: number;
-  dot: Resource;
-  dotX: number;
-  dotY: number;
-}
-
-// 两颗光珠取设计稿可见圆的左上角，导出的阴影余量在布局时统一补偿。
-const ORBIT_FRAMES: Record<string, OrbitFrame> = {
-  'off': {
-    halo: $r('app.media.verga_orbit_off_halo'), ring: $r('app.media.verga_orbit_off_ring'),
-    disc: $r('app.media.verga_orbit_off_disc'), core: $r('app.media.verga_orbit_off_core'),
-    bead: $r('app.media.verga_orbit_off_bead'), beadX: 36.62, beadY: 25.32,
-    dot: $r('app.media.verga_orbit_off_dot'), dotX: 166.61, dotY: 176.3
-  },
-  'busy': {
-    halo: $r('app.media.verga_orbit_busy_halo'), ring: $r('app.media.verga_orbit_busy_ring'),
-    disc: $r('app.media.verga_orbit_busy_disc'), core: $r('app.media.verga_orbit_busy_core'),
-    bead: $r('app.media.verga_orbit_busy_bead'), beadX: 207.23, beadY: 128.94,
-    dot: $r('app.media.verga_orbit_busy_dot'), dotX: 20.37, dotY: 87.48
-  },
-  'on': {
-    halo: $r('app.media.verga_orbit_on_halo'), ring: $r('app.media.verga_orbit_on_ring'),
-    disc: $r('app.media.verga_orbit_on_disc'), core: $r('app.media.verga_orbit_on_core'),
-    bead: $r('app.media.verga_orbit_on_bead'), beadX: 187.3, beadY: 39.8,
-    dot: $r('app.media.verga_orbit_on_dot'), dotX: 37.46, dotY: 163.89
-  }
+const CORE_IMAGES: Record<string, Resource> = {
+  'off': $r('app.media.verga_orbit_off_core'),
+  'busy': $r('app.media.verga_orbit_busy_core'),
+  'on': $r('app.media.verga_orbit_on_core')
 };
-
-// 每个关键帧的光珠起点不同。切换配色时抵消角度差，让两颗光珠沿同一条轨道继续走。
-function beadAngle(frame: OrbitFrame): number {
-  return Math.atan2(frame.beadY - 105, frame.beadX - 105) * 180 / Math.PI;
-}
 
 // 失败时的晃动：每帧 [位移, 时长]，对应设计稿 550ms 的关键帧。
 const SHAKE_FRAMES: number[][] = [[-7, 83], [6, 83], [-4, 83], [3, 83], [-1, 83], [0, 135]];
@@ -62,8 +27,9 @@ export struct DashboardMask {
   @Local private shift: number = 0;
   @Local private rimAlert: boolean = false;
   @Local private mounted: boolean = false;
-  @Local private orbitOrigin: number = beadAngle(ORBIT_FRAMES['off']);
-  private orbitStart: number = -1;
+  @Local private elapsed: number = 0;
+  @Local private glide: number = 0;
+  private readonly clock: OrbitClock = new OrbitClock();
   private rimTimer: number = -1;
 
   private clearRimTimer(): void {
@@ -73,9 +39,18 @@ export struct DashboardMask {
     }
   }
 
-  @Monitor('power')
+  @Computed
+  get powered(): boolean {
+    return this.power !== 'off';
+  }
+
+  @Monitor('powered')
   onPowerChange(): void {
-    if (this.power !== 'off') {
+    // 连接时先快后慢，断开时顺势滑行一小段。只在启停边沿追加行程，连接成功不重复加速。
+    if (this.mounted && this.motionEnabled) {
+      this.glide += this.powered ? 720 : 180;
+    }
+    if (this.powered) {
       this.clearRimTimer();
       this.rimAlert = false;
     }
@@ -115,22 +90,27 @@ export struct DashboardMask {
 
   @Computed
   get spinning(): boolean {
-    return this.mounted && this.motionEnabled && this.power !== 'off';
+    return this.mounted && this.motionEnabled && this.powered;
   }
 
-  // 页面隐藏、熄屏和滚出首屏都会关闭 motionEnabled。只在暂停时记录进度，旋转由渲染线程完成。
-  @Monitor('power', 'motionEnabled', 'mounted')
+  @Monitor('spinning')
   syncOrbit(): void {
-    if (this.power === 'off') {
-      this.orbitStart = -1;
-      this.orbitOrigin = beadAngle(ORBIT_FRAMES['off']);
-    } else if (this.spinning) {
-      if (this.orbitStart < 0) { this.orbitStart = Date.now(); }
-    } else if (this.orbitStart >= 0) {
-      const elapsed = Math.max(0, Date.now() - this.orbitStart);
-      this.orbitOrigin = (this.orbitOrigin + elapsed * 360 / ORBIT_PERIOD_MS) % 360;
-      this.orbitStart = -1;
-    }
+    this.elapsed = this.clock.sync(this.spinning, Date.now());
+  }
+
+  private revolution(track: OrbitTrack): AnimateParam {
+    return this.spinning ?
+      { duration: track.period, curve: Curve.Linear, iterations: -1, expectedFrameRateRange: ORBIT_FRAME_RATE } :
+      { duration: 0 };
+  }
+
+  private angle(track: OrbitTrack): number {
+    return orbitAngle(track, this.elapsed) + (this.spinning ? 360 : 0);
+  }
+
+  private glideMotion(): AnimateParam {
+    if (!this.motionEnabled) { return { duration: 0 }; }
+    return { duration: this.powered ? 730 : 350, curve: Curve.EaseOut };
   }
 
   private fade(): TransitionEffect {
@@ -151,52 +131,79 @@ export struct DashboardMask {
   }
 
   @Builder
-  Surface(frame: OrbitFrame) {
+  Orbit(track: OrbitTrack, pearl: Resource, tail: Resource, beadSize: number) {
     Stack() {
-      this.Layer(frame.halo, 216)
-      this.Layer(frame.ring, 210)
-      this.Layer(frame.disc, 180)
-      this.Layer($r('app.media.verga_orbit_inner_ring'), 180)
-      // 150vp 的核心图层带有左右 22、上 12、下 32 的阴影，实际圆心比图片中心高 10。
-      this.Layer(frame.core, 194, 0, 10)
+      Stack() {
+        Image($r('app.media.verga_orbit_track'))
+          .width((track.radius * 2 + 4) * this.unit)
+          .height((track.radius * 2 + 4) * this.unit)
+          .opacity(this.power === 'off' ? 0.46 : 1)
+          .animation({ duration: this.motionEnabled ? 360 : 0, curve: Curve.EaseOut })
+        Stack() {
+          Stack() {
+            // 尾光只占圆轨右上方的四分之一，和光珠共享旋转中心。
+            Image(tail)
+              .width(track.radius * 1.2 * this.unit)
+              .height(track.radius * 1.2 * this.unit)
+              .translate({ x: track.radius * 0.5 * this.unit, y: -track.radius * 0.5 * this.unit })
+              .opacity(this.spinning ? 1 : 0)
+              .animation({ duration: this.motionEnabled ? 420 : 0, curve: Curve.EaseOut })
+            // 反向抵消自转，校正投影缩短，让珠体保持圆形，高光固定在同一侧。
+            Stack() {
+              Image(pearl)
+                .objectFit(ImageFit.Fill)
+                .rotate({ angle: -360 * this.glide / track.period })
+                .animation(this.glideMotion())
+                .width(beadSize * this.unit)
+                .height(beadSize * this.unit / Math.cos(track.tilt * Math.PI / 180))
+            }
+            .rotate({ angle: -this.angle(track) })
+            .animation(this.revolution(track))
+            .translate({ x: track.radius * this.unit })
+          }
+          .rotate({ angle: this.angle(track) })
+          .animation(this.revolution(track))
+          .width(this.maskWidth)
+          .height(this.maskWidth)
+        }
+        .rotate({ angle: 360 * this.glide / track.period })
+        .animation(this.glideMotion())
+        .width(this.maskWidth)
+        .height(this.maskWidth)
+      }
+      .width(this.maskWidth)
+      .height(this.maskWidth)
+      .rotate({ x: 1, angle: track.tilt, perspective: -this.getUIContext().vp2px(ORBIT_CAMERA * this.unit) })
     }
     .width(this.maskWidth)
     .height(this.maskWidth)
-    .transition(this.fade())
-  }
-
-  @Builder
-  Beads(frame: OrbitFrame) {
-    Stack() {
-      // 以画板中心 (111, 111) 为原点，直径分别为 12 和 6，大珠的阴影额外下移 1。
-      this.Layer(frame.bead, 29, frame.beadX - 105, frame.beadY - 104)
-      this.Layer(frame.dot, 6, frame.dotX - 108, frame.dotY - 108)
-    }
-    .rotate({ angle: this.spinning ? this.orbitOrigin - beadAngle(frame) : 0 })
-    .width(this.maskWidth)
-    .height(this.maskWidth)
-    .transition(this.fade())
+    .rotate({ angle: track.axis })
+    .opacity(this.power === 'off' ? 0.54 : 1)
+    .animation({ duration: this.motionEnabled ? 320 : 0, curve: Curve.EaseOut })
+    .hitTestBehavior(HitTestMode.None)
+    .accessibilityLevel('no-hide-descendants')
   }
 
   build() {
     Stack() {
+      Image($r('app.media.verga_orbit_glow'))
+        .width(this.maskWidth)
+        .height(this.maskWidth)
+        .opacity(this.power === 'off' ? 0.18 : 1)
+        .animation({ duration: this.motionEnabled ? 520 : 0, curve: Curve.EaseOut })
+        .hitTestBehavior(HitTestMode.None)
       ForEach([this.power], (state: MaskPower): void => {
-        this.Surface(ORBIT_FRAMES[state])
+        // 导出图含有不对称阴影，实际圆心比图片中心高 10vp。
+        Stack() {
+          this.Layer(CORE_IMAGES[state], 194, 0, 10)
+        }
+        .transition(this.fade())
       }, (state: MaskPower): string => state)
       this.Layer($r('app.media.verga_orbit_core_ring'), 150)
       this.Layer($r('app.media.verga_orbit_cat'), 160)
       this.Layer($r('app.media.verga_orbit_highlight'), 148)
-      Stack() {
-        ForEach([this.power], (state: MaskPower): void => {
-          this.Beads(ORBIT_FRAMES[state])
-        }, (state: MaskPower): string => state)
-      }
-      .rotate({ angle: this.spinning ? 360 : 0 })
-      .animation(this.spinning ?
-        { duration: ORBIT_PERIOD_MS, curve: Curve.Linear, iterations: -1, expectedFrameRateRange: ORBIT_FRAME_RATE } :
-        { duration: 0 })
-      .width(this.maskWidth)
-      .height(this.maskWidth)
+      this.Orbit(ROSE_ORBIT, $r('app.media.verga_orbit_rose'), $r('app.media.verga_orbit_rose_tail'), 28)
+      this.Orbit(VIOLET_ORBIT, $r('app.media.verga_orbit_violet'), $r('app.media.verga_orbit_violet_tail'), 38)
       if (this.rimAlert) {
         Row()
           .width(150 * this.unit)
@@ -212,9 +219,6 @@ export struct DashboardMask {
     .accessibilityGroup(true)
     .accessibilityText(this.label)
     .onClick((): void => { if (this.interactive) { this.onToggle(); } })
-    .onAppear((): void => {
-      this.orbitOrigin = beadAngle(ORBIT_FRAMES[this.power]);
-      this.mounted = true;
-    })
+    .onAppear((): void => { this.mounted = true; })
   }
 }

@@ -222,6 +222,46 @@ function assertCoreRequest(request, target, method, timeout = 5000) {
 }
 async function makeContext(name) { const filesDir = path.join(sandbox, name); await fs.mkdir(filesDir); return { filesDir }; }
 
+function verifyDashboardOrbit() {
+  const { OrbitClock, orbitAngle, ORBIT_CAMERA, VIOLET_ORBIT: violet, ROSE_ORBIT: rose } =
+    load(path.join(homeSource, 'DashboardOrbit.ets'));
+  const cycle = 19200;
+  assert.equal(violet.period * 2, cycle);
+  assert.equal(rose.period * 3, cycle);
+
+  const orbit = new OrbitClock();
+  assert.equal(orbit.sync(true, 100), 0);
+  assert.equal(orbit.sync(true, 600), 0, '连接成功不重置连接中的起转时间');
+  assert.equal(orbit.sync(false, 900), 800);
+  assert.equal(orbit.sync(false, 1500), 800);
+  assert.equal(orbit.sync(true, 10000), 800, '回到首页时不补算离屏时间');
+  assert.equal(orbit.sync(false, 10000 + cycle + 300), 1100, '只在双轨同时回到起点时折返计时');
+
+  // 按轨道倾角做透视投影，再旋转到屏幕坐标。两颗光球在不同平面，仍须避免视觉重叠。
+  function project(track, elapsed) {
+    const rad = Math.PI / 180;
+    const angle = orbitAngle(track, elapsed) * rad;
+    const tilt = track.tilt * rad;
+    const axis = track.axis * rad;
+    const radius = track.radius / (1 + track.radius * Math.sin(angle) * Math.sin(tilt) / ORBIT_CAMERA);
+    const x = radius * Math.cos(angle);
+    const y = radius * Math.sin(angle) * Math.cos(tilt);
+    return [x * Math.cos(axis) - y * Math.sin(axis), x * Math.sin(axis) + y * Math.cos(axis)];
+  }
+  for (const track of [violet, rose]) {
+    const delta = orbitAngle(track, track.period / 4) - orbitAngle(track, 0);
+    assert.equal((delta + 360) % 360, 90);
+    const [x, y] = project(track, 0);
+    const [endX, endY] = project(track, cycle);
+    assert.ok(Math.hypot(x - endX, y - endY) < 1e-6, '双轨循环首尾须连续');
+  }
+  for (let ms = 0; ms < cycle; ms += 10) {
+    const [x, y] = project(violet, ms);
+    const [u, v] = project(rose, ms);
+    assert.ok(Math.hypot(x - u, y - v) >= 14, `${ms} ms 时双球间距不足 14 vp`);
+  }
+}
+
 async function verifyServiceFavicons(services) {
   const { ServiceFaviconStore } = load(path.join(homeSource, 'ServiceIcons.ets'));
   const { filesDir } = await makeContext('service-icons');
@@ -422,6 +462,7 @@ try {
     'app.string.dash_cleanup_required');
   assert.equal(runControls.homeRunFailureMessage('conflict', true, fallback), 'app.string.dash_cleanup_required');
   assert.equal(runControls.homeRunFailureMessage('unexpected error', false, fallback), fallback);
+  verifyDashboardOrbit();
   const layout = load(path.join(homeSource, 'DashboardLayout.ets'));
   const services = load(path.join(homeSource, 'Services.ets'));
   const { DashboardSettings } = load(path.join(homeSource, 'DashboardSettings.ets'));
