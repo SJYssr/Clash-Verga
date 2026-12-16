@@ -17,6 +17,7 @@ export enum ToolRoute {
   IconSets = 'iconSets',
   IconSetPreview = 'iconSetPreview',
   ScriptEditor = 'scriptEditor',
+  PolicyNodes = 'policyNodes',
   ProfileImport = 'profileImport',
   ProfileOverview = 'profileOverview',
   ProfileExtension = 'profileExtension',

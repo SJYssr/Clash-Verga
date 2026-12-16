@@ -1725,6 +1725,34 @@
       "value": "重试"
     },
     {
+      "name": "policy_current_group",
+      "value": "当前节点  ·  %s"
+    },
+    {
+      "name": "policy_follow_group",
+      "value": "跟随%s"
+    },
+    {
+      "name": "policy_fastest",
+      "value": "最低延迟"
+    },
+    {
+      "name": "policy_groups",
+      "value": "策略组"
+    },
+    {
+      "name": "policy_find",
+      "value": "搜索节点"
+    },
+    {
+      "name": "policy_delay_order",
+      "value": "按延迟排序"
+    },
+    {
+      "name": "policy_default_order",
+      "value": "恢复默认排序"
+    },
+    {
       "name": "proxy_search",
       "value": "搜索节点名称或类型"
     },

@@ -16,7 +16,8 @@ export class ProxyTestSession {
   readonly phases: Map<string, ProxyDelayPhase> = new Map<string, ProxyDelayPhase>();
   readonly testingGroups: Set<string> = new Set<string>();
   private owner: string = newId('proxy.page.');
-  private activeBatches: Set<string> = new Set<string>();
+  // 记录每批点亮整组测速状态的组名；单节点测速只冻结排序。
+  private activeBatches: Map<string, string[]> = new Map<string, string[]>();
   private buffered: Map<string, ProxyDelayUpdate> = new Map<string, ProxyDelayUpdate>();
   private groupHolds: Map<string, number> = new Map<string, number>();
   private frozenCompleted: Map<string, Map<string, number>> = new Map<string, Map<string, number>>();
@@ -70,29 +71,20 @@ export class ProxyTestSession {
       this.onNotice('offline');
       return;
     }
-    const group = snapshot.nodes[groupName];
-    if (group === undefined) {
+    const all = groupName === '' && nodeName === '';
+    if (!all && snapshot.nodes[groupName] === undefined) {
       return;
     }
     const batchKey = JSON.stringify([groupName, nodeName]);
-    if (this.activeBatches.has(batchKey)) {
+    if (this.activeBatches.has(batchKey) || (nodeName === '' && this.testingGroups.has(groupName))) {
       return;
     }
-    const members = nodeName === '' ?
-      proxyMembers(snapshot, group, query, defaultProxyStyle(), this.completed, defaultTestUrl) :
-      group.members.filter((name: string): boolean => name === nodeName)
-        .map((name: string): ProxyNodeSnapshot => proxyMemberNode(snapshot, group.name, name)!)
-        .filter((node: ProxyNodeSnapshot): boolean => node !== undefined);
     const targets: Map<string, ProxyDelayTarget> = new Map<string, ProxyDelayTarget>();
-    for (const member of members) {
-      const leaf = resolveProxyLeaf(snapshot, member.id, group.url, group.name, defaultTestUrl);
-      const leafNode = proxyMemberNode(snapshot, leaf.group, leaf.id);
-      if (leaf.resolved && !leaf.retired && leafNode !== undefined && canTestProxy(leafNode)) {
-        const key = proxyDelayKey(snapshot, leaf);
-        targets.set(key, {
-          key: key, profile: snapshot.profile, name: leaf.name, id: leaf.id, group: leaf.group, url: leaf.url,
-          expectedBootId: snapshot.bootId, expectedRevision: snapshot.configRevision
-        });
+    const groups: string[] = [];
+    const names = all ? proxyGroupNames(snapshot) : [groupName];
+    for (const name of names) {
+      if (this.addTargets(snapshot, snapshot.nodes[name], all ? '' : query, nodeName, defaultTestUrl, targets)) {
+        groups.push(name);
       }
     }
     if (targets.size === 0) {
@@ -102,10 +94,14 @@ export class ProxyTestSession {
     const generation = this.generation;
     const inconclusive = this.inconclusive;
     const keys = Array.from<string>(targets.keys());
-    this.holdGroup(snapshot, groupName, defaultTestUrl);
-    this.activeBatches.add(batchKey);
-    if (nodeName === '') {
-      this.testingGroups.add(groupName);
+    // 全部测速共用一份排序快照，避免为重复出现的节点逐组解析并复制历史结果。
+    const frozen = all ? new Map<string, number>(this.completed) : undefined;
+    this.activeBatches.set(batchKey, nodeName === '' ? groups : []);
+    for (const name of groups) {
+      this.holdGroup(snapshot, name, defaultTestUrl, frozen);
+      if (nodeName === '') {
+        this.testingGroups.add(name);
+      }
     }
     try {
       testProxyDelays(filesDir, this.owner, Array.from<ProxyDelayTarget>(targets.values()),
@@ -127,27 +123,58 @@ export class ProxyTestSession {
               this.completed.set(key, delay);
             }
           }
-          this.activeBatches.delete(batchKey);
-          if (nodeName === '') {
-            this.testingGroups.delete(groupName);
-          }
-          this.releaseGroup(groupName);
+          this.releaseBatch(batchKey, groups);
           this.onChange(true);
           // 整组测完报一声；有节点没得出结论时保留那条提示。
-          if (nodeName === '' && inconclusive === this.inconclusive) {
+          if (nodeName === '' && !this.testingGroups.has(groupName) && inconclusive === this.inconclusive) {
             this.onNotice('tested');
           }
         });
       this.onChange(false);
     } catch (e) {
-      this.activeBatches.delete(batchKey);
-      if (nodeName === '') {
-        this.testingGroups.delete(groupName);
-      }
-      this.releaseGroup(groupName);
+      this.releaseBatch(batchKey, groups);
       this.onNotice('capacity');
       this.onChange(false);
     }
+  }
+
+  private addTargets(snapshot: ProxySnapshot, group: ProxyNodeSnapshot, query: string, nodeName: string,
+    defaultTestUrl: string, targets: Map<string, ProxyDelayTarget>): boolean {
+    let members = group.members;
+    if (nodeName !== '') {
+      members = members.includes(nodeName) ? [nodeName] : [];
+    } else if (query.trim() !== '') {
+      members = proxyMembers(snapshot, group, query, defaultProxyStyle(), this.completed, defaultTestUrl)
+        .map((member: ProxyNodeSnapshot): string => member.id);
+    }
+    let testable = false;
+    for (const id of members) {
+      const leaf = resolveProxyLeaf(snapshot, id, group.url, group.name, defaultTestUrl);
+      if (!leaf.resolved || leaf.retired) { continue; }
+      const node = proxyMemberNode(snapshot, leaf.group, leaf.id);
+      if (node === undefined || !canTestProxy(node)) { continue; }
+      // 多组可能完全共享同一批出口。即使没有新增请求，也要冻结这个组的排序。
+      testable = true;
+      const key = proxyDelayKey(snapshot, leaf);
+      if (!targets.has(key)) {
+        targets.set(key, {
+          key: key, profile: snapshot.profile, name: leaf.name, id: leaf.id, group: leaf.group, url: leaf.url,
+          expectedBootId: snapshot.bootId, expectedRevision: snapshot.configRevision
+        });
+      }
+    }
+    return testable;
+  }
+
+  private releaseBatch(key: string, groups: string[]): void {
+    this.activeBatches.delete(key);
+    for (const group of groups) {
+      this.releaseGroup(group);
+    }
+    this.testingGroups.clear();
+    this.activeBatches.forEach((names: string[]): void => {
+      for (const name of names) { this.testingGroups.add(name); }
+    });
   }
 
   cancel(clearResults: boolean = false): void {
@@ -196,9 +223,12 @@ export class ProxyTestSession {
     this.onChange(false);
   }
 
-  private holdGroup(snapshot: ProxySnapshot, groupName: string, defaultTestUrl: string): void {
+  private holdGroup(snapshot: ProxySnapshot, groupName: string, defaultTestUrl: string,
+    shared?: Map<string, number>): void {
     const holds = this.groupHolds.get(groupName) ?? 0;
-    if (holds === 0) {
+    if (holds === 0 && shared !== undefined) {
+      this.frozenCompleted.set(groupName, shared);
+    } else if (holds === 0) {
       const frozen: Map<string, number> = new Map<string, number>();
       const group = snapshot.nodes[groupName];
       for (const member of group.members) {

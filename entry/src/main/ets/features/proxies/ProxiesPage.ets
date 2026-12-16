@@ -4,23 +4,28 @@ import { common } from '@kit.AbilityKit';
 import { Connection, connection } from '../../client/Connection';
 import { GeneralSettingsState, generalSettingsState } from '../../client/GeneralSettings';
 import { TabPage } from '../../components/TabPage';
-import { SheetOptionCard, SheetOptionItem, SheetTitleBar } from '../../components/SheetParts';
-import { FLOATING_BAR_INSET, PAGE_GUTTER, TAB_HEADER_HEIGHT } from '../../components/Theme';
+import { FLOATING_BAR_INSET, HEADER_ACTION, PAGE_GUTTER, TAB_HEADER_HEIGHT } from '../../components/Theme';
 import { generalTestUrl } from '../../shared/GeneralSettings';
 import { proxyNoticeLabel } from './ProxyNotice';
 import { ProfileSummary } from '../../shared/profiles/Summary';
 import { ProxyBrowser } from './Proxies';
 import { ProxyEmpty, ProxyEmptyKind } from './ProxyEmpty';
 import { ProxyGroupList } from './ProxyGroupList';
-import { ProxyNodeActions } from './ProxyNodeActions';
 import { ProxySkeleton } from './ProxySkeleton';
-import { ProxyNoticeState } from './ProxyStateCard';
-import {
-  prepareSaveRuntimeProxy, proxySaveErrorText, resolveSaveProxyConflict, SaveProxyConflict
-} from './ProxySaveToLibrary';
+import { ProxyNoticeState, ProxyStateCard } from './ProxyStateCard';
 import { ProxyToolbar } from './ProxyToolbar';
-import { ProxyGroupView, ProxyNodeView } from './ProxyView';
-import { SymbolIcon } from '../../components/SymbolIcon';
+
+import { ProxyGroupView } from './ProxyView';
+import { ProxyActionHost, ProxyActionRequest } from './ProxyActionHost';
+import { PolicyCurrent, PolicyGroupRow } from './PolicyRows';
+import { PolicySection, PolicyTestButton } from './PolicyControls';
+import { VergaGlyph } from '../../components/VergaGlyph';
+
+export interface PolicyTarget {
+  profile: string;
+  group: string;
+  search: boolean;
+}
 
 @ComponentV2
 export struct ProxiesPage {
@@ -39,21 +44,14 @@ export struct ProxiesPage {
   /** 系统返回时由宿主递增，搜索开着就先收起搜索。 */
   @Param closeSearchSignal: number = 0;
   @Event onSearchingChanged: (searching: boolean) => void = (_searching: boolean): void => {};
-  @Local browser: ProxyBrowser = new ProxyBrowser();
+  @Event onBrowse: (target: PolicyTarget) => void = (_target: PolicyTarget): void => {};
+  @Param @Require browser: ProxyBrowser;
+  @Local private actions: ProxyActionRequest = new ProxyActionRequest();
   @Local link: Connection = connection;
   @Local general: GeneralSettingsState = generalSettingsState;
   @Local reduceMotion: boolean = true;
-  @Local saveConflictShown: boolean = false;
-  @Local saveConflict: SaveProxyConflict | undefined = undefined;
-  @Local actionsShown: boolean = false;
   @Local searchShown: boolean = false;
   @Local pageHeight: number = 0;
-  @Local actionGroup: ProxyGroupView | undefined = undefined;
-  @Local actionNode: ProxyNodeView | undefined = undefined;
-  // 保存和登录会另起抽屉或跳出应用，等动作表收完再做。
-  private afterActions: (() => void) | undefined = undefined;
-  private saveConflictChoice: '' | 'overwrite' | 'rename' = '';
-  private saveConflictGeneration: number = 0;
   private reductionListener: (enabled: boolean) => void = (enabled: boolean): void => {
     this.reduceMotion = enabled;
   };
@@ -62,9 +60,6 @@ export struct ProxiesPage {
   private savedProfile: string = '';
   private restoreListPending: boolean = true;
   private listOwner: string = '';
-  private savingToLibrary: boolean = false;
-  private saveConflictOpen: boolean = false;
-  private saveGeneration: number = 0;
 
   aboutToAppear(): void {
     this.reduceMotion = accessibility.isAnimationReduceEnabledSync();
@@ -72,13 +67,13 @@ export struct ProxiesPage {
     if (!this.general.loaded) {
       this.general.load(this.getUIContext().getHostContext() as common.UIAbilityContext).catch((): void => {});
     }
+    this.browser.showPolicy('');
     this.configureBrowser();
   }
 
   aboutToDisappear(): void {
     accessibility.offAnimationReduceStateChange(this.reductionListener);
     this.listOwner = '';
-    this.saveGeneration++;
     this.browser.suspend();
   }
 
@@ -89,10 +84,7 @@ export struct ProxiesPage {
     if (!transientEmpty && this.savedProfile !== this.profileId) {
       this.savedProfile = this.profileId;
       this.restoreListPending = true;
-      this.setSearchShown(false);
-      if (this.browser.query !== '') {
-        this.browser.setQuery('');
-      }
+      if (this.searchShown) { this.showSearch(false); }
     }
     this.browser.configure({
       context: this.getUIContext().getHostContext() as common.UIAbilityContext,
@@ -114,130 +106,6 @@ export struct ProxiesPage {
     const context = ui.getHostContext();
     if (context !== undefined) {
       ui.getPromptAction().showToast({ message: context.resourceManager.getStringSync(message.id) });
-    }
-  }
-
-  private toastMessage(message: ResourceStr): void {
-    if (!this.visible || this.profileId === '') {
-      return;
-    }
-    this.getUIContext().getPromptAction().showToast({ message: message });
-  }
-
-  private async saveNodeToLibrary(groupName: string, nodeId: string): Promise<void> {
-    if (!this.visible || !this.link.coreReady || this.savingToLibrary || this.saveConflictOpen ||
-      this.link.bootId === '' || this.link.configRevision <= 0) {
-      return;
-    }
-    const generation = ++this.saveGeneration;
-    const context = this.getUIContext().getHostContext() as common.UIAbilityContext;
-    const bootId = this.link.bootId;
-    const configRevision = this.link.configRevision;
-    this.savingToLibrary = true;
-    try {
-      const result = await prepareSaveRuntimeProxy(context, bootId, configRevision, nodeId, groupName);
-      if (!this.visible || generation !== this.saveGeneration) {
-        return;
-      }
-      if (result.status === 'saved') {
-        this.toastMessage($r('app.string.proxy_saved_to_library', result.savedName));
-      } else if (result.conflict !== undefined) {
-        this.presentSaveConflict(result.conflict, generation);
-      }
-    } catch (error) {
-      if (this.visible && generation === this.saveGeneration) {
-        this.toast(proxySaveErrorText((error as Error).message));
-      }
-    } finally {
-      this.savingToLibrary = false;
-    }
-  }
-
-  private presentSaveConflict(conflict: SaveProxyConflict, generation: number): void {
-    if (!this.visible || this.saveConflictOpen || this.saveConflictShown) {
-      return;
-    }
-    this.saveConflictOpen = true;
-    this.saveConflict = conflict;
-    this.saveConflictChoice = '';
-    this.saveConflictGeneration = generation;
-    this.saveConflictShown = true;
-  }
-
-  private handleSaveConflictDisappear(): void {
-    this.saveConflictOpen = false;
-    const conflict = this.saveConflict;
-    const choice = this.saveConflictChoice;
-    const generation = this.saveConflictGeneration;
-    this.saveConflict = undefined;
-    this.saveConflictChoice = '';
-    if (!this.visible || conflict === undefined || choice === '' || generation !== this.saveGeneration) {
-      return;
-    }
-    this.finishSaveConflict(conflict, choice, generation);
-  }
-
-  private saveConflictOptions(conflict: SaveProxyConflict): SheetOptionItem[] {
-    return [
-      {
-        key: 'overwrite',
-        title: $r('app.string.proxy_save_conflict_overwrite'),
-        icon: $r('sys.symbol.arrow_clockwise')
-      },
-      {
-        key: 'rename',
-        title: $r('app.string.proxy_save_conflict_rename', conflict.suggestedName),
-        icon: $r('sys.symbol.plus_circle')
-      }
-    ];
-  }
-
-  @Builder
-  private SaveConflictSheet() {
-    Column({ space: 14 }) {
-      SheetTitleBar({
-        heading: $r('app.string.proxy_save_conflict_title'),
-        subheading: this.saveConflict !== undefined ?
-          $r('app.string.proxy_save_conflict_message', this.saveConflict.existingName) : '',
-        onClose: (): void => {
-          this.saveConflictChoice = '';
-          this.saveConflictShown = false;
-        }
-      })
-      if (this.saveConflict !== undefined) {
-        SheetOptionCard({
-          options: this.saveConflictOptions(this.saveConflict),
-          onSelect: (key: string): void => {
-            this.saveConflictChoice = key === 'rename' ? 'rename' : 'overwrite';
-            this.saveConflictShown = false;
-          }
-        })
-      }
-    }
-    .width('100%')
-    .padding({ left: PAGE_GUTTER, right: PAGE_GUTTER, top: 20, bottom: 24 })
-  }
-
-  private async finishSaveConflict(conflict: SaveProxyConflict, mode: 'overwrite' | 'rename',
-    generation: number): Promise<void> {
-    if (this.savingToLibrary) {
-      return;
-    }
-    const context = this.getUIContext().getHostContext() as common.UIAbilityContext;
-    this.savingToLibrary = true;
-    try {
-      const savedName = await resolveSaveProxyConflict(context, conflict, mode);
-      if (this.visible && generation === this.saveGeneration) {
-        this.toastMessage(mode === 'overwrite' ?
-          $r('app.string.proxy_saved_overwritten', savedName) :
-          $r('app.string.proxy_saved_to_library', savedName));
-      }
-    } catch (error) {
-      if (this.visible && generation === this.saveGeneration) {
-        this.toast(proxySaveErrorText((error as Error).message));
-      }
-    } finally {
-      this.savingToLibrary = false;
     }
   }
 
@@ -264,8 +132,6 @@ export struct ProxiesPage {
 
   @Monitor('browser.appearance.style')
   applyStyle(): void {
-    this.restoreListPending = true;
-    this.restoreListScroll();
     this.resizeNodes();
   }
 
@@ -274,7 +140,11 @@ export struct ProxiesPage {
     if (this.restoreListPending && this.visible &&
       this.browser.groups.length > 0 && this.listOwner === 'groups') {
       this.restoreListPending = false;
-      this.scroller.scrollTo({ xOffset: 0, yOffset: this.browser.listOffsets.get(this.profileId) ?? 0, animation: false });
+      // contentStartOffset 会让首屏的原生偏移为负。直接滚到 0 会把当前卡片藏进标题栏。
+      const saved = this.browser.listOffsets.get(this.profileId);
+      if (saved !== undefined && saved > 0) {
+        this.scroller.scrollTo({ xOffset: 0, yOffset: saved - this.contentInset() - 2, animation: false });
+      }
     }
   }
 
@@ -295,7 +165,8 @@ export struct ProxiesPage {
       return;
     }
     if (this.listOwner === 'groups') {
-      this.browser.listOffsets.set(this.profileId, Math.max(0, this.scroller.currentOffset().yOffset + offset));
+      const position = this.scroller.currentOffset().yOffset + offset + this.contentInset() + 2;
+      this.browser.listOffsets.set(this.profileId, Math.max(0, position));
     }
     if (!this.visible || source === ScrollSource.EDGE_EFFECT) {
       return;
@@ -318,91 +189,96 @@ export struct ProxiesPage {
     }
   }
 
-  private presentActions(groupName: string, nodeId: string): void {
-    const group = this.browser.groups.find((candidate: ProxyGroupView): boolean => candidate.name === groupName);
-    const node = group?.nodes.find((candidate: ProxyNodeView): boolean => candidate.id === nodeId);
-    if (!this.visible || this.actionsShown || group === undefined || node === undefined) {
-      return;
-    }
-    this.afterActions = undefined;
-    this.actionGroup = group;
-    this.actionNode = node;
-    this.actionsShown = true;
-  }
-
-  // 刷新后节点不在了，或页面已经离开，动作表跟着收起。
-  @Monitor('browser.groups', 'visible')
-  dismissStaleActions(): void {
-    const group = this.actionGroup;
-    const node = this.actionNode;
-    if (this.actionsShown && (!this.visible || group === undefined || node === undefined ||
-      !this.browser.groups.includes(group) || !group.nodes.includes(node))) {
-      this.afterActions = undefined;
-      this.actionsShown = false;
-    }
-  }
-
-  private closeActions(then?: () => void): void {
-    this.afterActions = then;
-    this.actionsShown = false;
-  }
-
-  private handleActionsDisappear(): void {
-    const then = this.afterActions;
-    this.afterActions = undefined;
-    this.actionsShown = false;
-    this.actionGroup = undefined;
-    this.actionNode = undefined;
-    then?.();
-  }
-
-  @Builder
-  private NodeActionSheet() {
-    Column() {
-      if (this.actionGroup !== undefined && this.actionNode !== undefined) {
-        ProxyNodeActions({
-          node: this.actionNode, groupType: this.actionGroup.type, active: this.visible,
-          onTest: (): void => {
-            const group = this.actionGroup?.name ?? '';
-            const node = this.actionNode?.id ?? '';
-            this.closeActions();
-            this.browser.test(group, node);
-          },
-          onChoose: (): void => {
-            const group = this.actionGroup?.name ?? '';
-            const node = this.actionNode?.id ?? '';
-            this.closeActions();
-            this.browser.choose(group, node);
-          },
-          onLogin: (): void => {
-            const group = this.actionGroup?.name ?? '';
-            const node = this.actionNode?.id ?? '';
-            this.closeActions((): void => { this.browser.loginTailscale(group, node); });
-          },
-          onSave: (): void => {
-            const group = this.actionGroup?.name ?? '';
-            const node = this.actionNode?.id ?? '';
-            this.closeActions((): void => { this.saveNodeToLibrary(group, node); });
-          }
-        })
-      }
-    }
-    .width('100%')
-  }
-
   private motionEnabled(): boolean {
     return this.visible && !this.reduceMotion;
   }
 
+  @Computed
+  get primary(): ProxyGroupView | undefined {
+    const groups = this.browser.groups;
+    if (this.link.mode === 'global') {
+      return groups.find((group: ProxyGroupView): boolean => group.name === 'GLOBAL') ?? groups[0];
+    }
+    return groups[0];
+  }
+
+  @Computed
+  get testing(): boolean {
+    return this.browser.groups.some((group: ProxyGroupView): boolean => group.testing);
+  }
+
+  private browse(group: ProxyGroupView | undefined, search: boolean = false): void {
+    if (group !== undefined && group.profile === this.profileId && this.visible) {
+      this.onBrowse({ profile: group.profile, group: group.name, search: search });
+    }
+  }
+
   @Builder
   private titleToolbar() {
-    ProxyToolbar({
-      browser: this.browser,
-      active: this.visible,
-      motionEnabled: !this.reduceMotion,
-      searching: this.searchShown,
-      onSearch: (shown: boolean): void => this.showSearch(shown)
+    if (this.searchShown) {
+      ProxyToolbar({
+        browser: this.browser,
+        active: this.visible,
+        motionEnabled: !this.reduceMotion,
+        searching: this.searchShown,
+        onSearch: (shown: boolean): void => this.showSearch(shown)
+      })
+    } else {
+      Row({ space: 10 }) {
+        Text($r('app.string.tab_proxies')).fontFamily(this.appStyle.fontFamily).fontSize(27)
+          .lineHeight(38).letterSpacing(-0.3).fontWeight(FontWeight.Bold)
+          .fontColor(this.appStyle.isDark ? $r('sys.color.font_primary') : '#191B2E')
+          .layoutWeight(1).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
+        if (this.profileId !== '' && this.primary !== undefined) {
+          Button({ type: ButtonType.Circle }) {
+            VergaGlyph({ source: $r('app.media.px_search'), edge: 21,
+              ink: this.appStyle.isDark ? $r('sys.color.icon_primary') : '#191B2E' })
+          }
+          .attributeModifier(HEADER_ACTION).backgroundColor(this.appStyle.palette.cardBackground)
+          .accessibilityText($r('app.string.proxy_search')).id('policy-search')
+          .onClick((): void => this.browse(this.primary, true))
+          .gesture(LongPressGesture().onAction((): void => this.showSearch(true)))
+          PolicyTestButton({ testing: this.testing, onTest: (): void => this.browser.test('') })
+        }
+      }
+      .width('100%').height(TAB_HEADER_HEIGHT).padding({ left: 20, right: 20 })
+    }
+  }
+
+  @Builder
+  private overview() {
+    List({ scroller: this.scroller }) {
+      if (this.noticeState() !== '') {
+        ListItem() {
+          ProxyStateCard({ kind: this.noticeState(), available: !this.link.modePending && !this.link.busy,
+            onRuleMode: (): void => { this.useRuleMode(); } }).margin({ bottom: 12 })
+        }
+      }
+      if (this.primary !== undefined) {
+        ListItem() {
+          PolicyCurrent({ group: this.primary, onOpen: (): void => this.browse(this.primary) })
+        }
+      }
+      ListItem() {
+        PolicySection({ caption: $r('app.string.policy_groups'), action: $r('app.string.dash_test_all'),
+          busy: this.testing, onPress: (): void => this.browser.test('') }).margin({ top: 16 })
+      }
+      LazyForEach(this.browser.source, (group: ProxyGroupView): void => {
+        ListItem() {
+          PolicyGroupRow({ group: group, first: group.first, last: group.last, primary: this.primary === group,
+            onOpen: (): void => this.browse(group) })
+        }
+      }, (group: ProxyGroupView): string => group.key)
+    }
+    .width('100%').layoutWeight(1).padding({ left: 20, right: 20 })
+    .contentStartOffset(this.contentInset() + 2)
+    .contentEndOffset(this.appStyle.floating ? FLOATING_BAR_INSET : 16)
+    .cachedCount(3).scrollBar(BarState.Off).edgeEffect(EdgeEffect.Spring)
+    .onWillScroll((offset: number, _state: ScrollState, source: ScrollSource): void => {
+      if (this.listOwner === 'groups') { this.didScroll(offset, source); }
     })
+    .onAppear((): void => this.listReady('groups'))
+    .onDisAppear((): void => this.listRelease('groups'))
   }
 
   private emptyKind(): ProxyEmptyKind {
@@ -452,9 +328,7 @@ export struct ProxiesPage {
 
   private showSearch(shown: boolean): void {
     this.setSearchShown(shown);
-    if (!shown && this.browser.query !== '') {
-      this.browser.setQuery('');
-    }
+    this.browser.showPolicy(shown ? undefined : '');
   }
 
   private contentInset(): number {
@@ -463,7 +337,6 @@ export struct ProxiesPage {
 
   @Builder
   private pageContent() {
-    Stack({ alignContent: Alignment.Top }) {
     Column() {
       if (this.browser.groups.length === 0) {
         List({ scroller: this.scroller }) {
@@ -502,6 +375,8 @@ export struct ProxiesPage {
         })
         .onAppear((): void => this.listReady('empty'))
         .onDisAppear((): void => this.listRelease('empty'))
+      } else if (!this.searchShown) {
+        this.overview()
       } else {
         ProxyGroupList({
           browser: this.browser, scroller: this.scroller, active: this.visible,
@@ -510,16 +385,13 @@ export struct ProxiesPage {
           modeBusy: this.link.modePending || this.link.busy,
           onRuleMode: (): void => { this.useRuleMode(); },
           motionEnabled: !this.reduceMotion,
-          onNodeActions: (group: string, node: string): void => { this.presentActions(group, node); },
-          onScrollerReady: (): void => this.listReady('groups'),
-          onScrollerRelease: (): void => this.listRelease('groups'),
+          onNodeActions: (group: string, node: string): void => { this.actions.open(group, node); },
+          onScrollerReady: (): void => this.listReady('search'),
+          onScrollerRelease: (): void => this.listRelease('search'),
           onListScroll: (offset: number, source: ScrollSource) => this.didScroll(offset, source)
         })
           .layoutWeight(1)
       }
-    }
-    .width('100%')
-    .height('100%')
     }
     .width('100%')
     .height('100%')
@@ -528,17 +400,10 @@ export struct ProxiesPage {
       this.pageHeight = Number(after.height);
       this.resizeNodes();
     })
-    // 一个节点只能挂一个 bindSheet，动作表挂在内容列上，和根节点的保存冲突抽屉分开。
-    .bindSheet($$this.actionsShown, this.NodeActionSheet, {
-      scrollSizeMode: ScrollSizeMode.CONTINUOUS,
-      height: SheetSize.FIT_CONTENT, preferType: SheetType.BOTTOM, showClose: false,
-      systemMaterial: this.appStyle.sheetMaterial(),
-      onDisappear: (): void => { this.handleActionsDisappear(); }
-    })
   }
 
   build() {
-    Column() {
+    ProxyActionHost({ browser: this.browser, request: this.actions, visible: this.visible }) {
       TabPage({
         title: $r('app.string.tab_proxies'),
         noProfile: this.profileId === '' && !this.profileResolving, proxyPanel: true, motion: !this.reduceMotion,
@@ -551,14 +416,5 @@ export struct ProxiesPage {
         content: (): void => this.pageContent()
       })
     }
-    .width('100%')
-    .height('100%')
-    .backgroundColor(this.appStyle.palette.pageBackground)
-    .bindSheet($$this.saveConflictShown, this.SaveConflictSheet, {
-      scrollSizeMode: ScrollSizeMode.CONTINUOUS,
-      height: SheetSize.FIT_CONTENT, preferType: SheetType.BOTTOM,
-      systemMaterial: this.appStyle.sheetMaterial(), showClose: false,
-      onDisappear: (): void => { this.handleSaveConflictDisappear(); }
-    })
   }
 }

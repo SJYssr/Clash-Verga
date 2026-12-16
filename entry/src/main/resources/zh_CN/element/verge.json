@@ -134,11 +134,15 @@
     },
     {
       "name": "verge_empty_proxy",
-      "value": "暂无节点"
+      "value": "暂无代理节点"
     },
     {
       "name": "verge_empty_proxy_info",
-      "value": "导入订阅后，可在这里选择节点和测速。"
+      "value": "添加订阅后，即可选择策略组和节点。"
+    },
+    {
+      "name": "verge_open_subscriptions",
+      "value": "前往订阅"
     },
     {
       "name": "verge_empty_profiles",

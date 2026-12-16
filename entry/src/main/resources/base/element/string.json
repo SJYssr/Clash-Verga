@@ -1745,6 +1745,34 @@
       "value": "Retry"
     },
     {
+      "name": "policy_current_group",
+      "value": "Current node  ·  %s"
+    },
+    {
+      "name": "policy_follow_group",
+      "value": "Follow %s"
+    },
+    {
+      "name": "policy_fastest",
+      "value": "Lowest latency"
+    },
+    {
+      "name": "policy_groups",
+      "value": "Policy groups"
+    },
+    {
+      "name": "policy_find",
+      "value": "Search nodes"
+    },
+    {
+      "name": "policy_delay_order",
+      "value": "Sort by latency"
+    },
+    {
+      "name": "policy_default_order",
+      "value": "Default order"
+    },
+    {
       "name": "proxy_search",
       "value": "Search node names or types"
     },

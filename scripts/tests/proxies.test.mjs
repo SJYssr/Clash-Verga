@@ -644,6 +644,102 @@ test('重叠单节点和组测试不提前改变活动组的排序隐藏快照',
   }
 });
 
+test('全部测速按可见组的实际出口和测速地址去重，重复点击只完成一批', async () => {
+  const harness = await consumerHarness();
+  const current = snapshot();
+  current.online = true;
+  current.bootId = 'boot.all';
+  current.nodes.Hidden.url = 'https://hidden.invalid/204';
+  current.nodes.Balance.members = ['REJECT'];
+  current.nodes.Chain.members = ['Main'];
+  const custom = 'https://default.invalid/204';
+  const notices = [];
+  const changes = [];
+  const session = new harness.ProxyTestSession(rebuild => changes.push(rebuild), notice => notices.push(notice));
+  session.start('/fixture', current, '', '', '', custom);
+  session.start('/fixture', current, '', '', '', custom);
+  session.start('/fixture', current, 'Main', '', '', custom);
+  await drainConsumers();
+  assert.equal(session.running(), true);
+  assert.deepEqual([...session.testingGroups], ['Main', 'Auto', 'Fallback', 'Chain']);
+  const requests = harness.native.requests.map(request => new URL(request.url).searchParams);
+  assert.deepEqual(requests.map(params => [params.get('id'), params.get('url')]), [
+    ['Alpha US', custom], ['beta HK', custom], ['Gamma JP', custom],
+    ['Alpha US', current.nodes.Auto.url], ['beta HK', current.nodes.Auto.url]
+  ]);
+  for (const request of harness.native.requests) request.reply(200, '{"delay":72}');
+  await drainConsumers();
+  assert.equal(session.running(), false);
+  assert.equal(session.testingGroups.size, 0);
+  assert.equal(session.completed.size, 5);
+  assert.equal(session.phases.size, 0);
+  assert.equal(changes.filter(Boolean).length, 1);
+  assert.deepEqual(notices, ['tested']);
+  session.cancel();
+});
+
+test('全部测速与已开始的组测速重叠，先完成的共享出口不会提前改变排序', async () => {
+  const harness = await consumerHarness();
+  const current = snapshot();
+  current.online = true;
+  current.groups = ['Main', 'Fallback'];
+  const notices = [];
+  const session = new harness.ProxyTestSession(() => {}, notice => notices.push(notice));
+  const key = logic.proxyDelayKey(current, logic.resolveProxyLeaf(current, 'Alpha US', '', 'Main'));
+  session.completed.set(key, 210);
+  session.start('/fixture', current, 'Fallback', '');
+  session.start('/fixture', current, '', '');
+  await drainConsumers();
+  assert.equal(harness.native.requests.length, 3);
+  harness.native.requests[0].reply(200, '{"delay":41}');
+  await drainConsumers();
+  assert.equal(session.completed.get(key), 41);
+  for (const name of current.groups) {
+    assert.equal(session.testingGroups.has(name), true);
+    assert.equal(session.completedFor(name).get(key), 210);
+  }
+  assert.deepEqual(notices, []);
+  for (const request of harness.native.requests.slice(1)) request.reply(504);
+  await drainConsumers();
+  assert.equal(session.testingGroups.size, 0);
+  for (const name of current.groups) assert.equal(session.completedFor(name).get(key), 41);
+  assert.deepEqual(notices, ['tested']);
+  session.cancel();
+});
+
+test('全部测速在离线、无目标或取消时不留下测速状态和迟到结果', async () => {
+  const harness = await consumerHarness();
+  const current = snapshot();
+  const notices = [];
+  const session = new harness.ProxyTestSession(() => {}, notice => notices.push(notice));
+  session.start('/fixture', current, '', '');
+  current.online = true;
+  session.start('/fixture', { ...current, groups: ['Hidden'] }, '', '');
+  await drainConsumers();
+  assert.deepEqual(notices, ['offline', 'unresolved']);
+  assert.equal(harness.native.requests.length, 0);
+  session.start('/fixture', current, '', '');
+  await drainConsumers();
+  assert.ok(harness.native.requests.length > 0);
+  harness.native.requests[0].reply(200, '{"delay":3}');
+  session.cancel();
+  await drainConsumers();
+  assert.equal(session.running(), false);
+  assert.equal(session.testingGroups.size, 0);
+  assert.equal(session.latest.size, 0);
+  assert.equal(session.phases.size, 0);
+  assert.equal(session.completedFor('Main'), session.completed);
+  session.start('/fixture', current, 'Main', 'Trojan');
+  await drainConsumers();
+  const request = harness.native.requests.at(-1);
+  assert.equal(new URL(request.url).searchParams.get('id'), 'Gamma JP');
+  request.reply(200, '{"delay":37}');
+  await drainConsumers();
+  assert.deepEqual([...session.completed.values()], [37]);
+  assert.deepEqual(notices, ['offline', 'unresolved', 'tested']);
+  session.cancel();
+});
+
 test('过期视图提交保留草稿，重试按最新revision只提交自己的字段', async () => {
   const harness = await consumerHarness();
   const context = { filesDir: '/fixture' };
@@ -1753,4 +1849,139 @@ test('代理分组折叠动画中途反切单次提交、拖动不瞬切且吸�
   assert.equal(group.reveal.running, false);
   assert.equal(currentOffset, 160 + group.reveal.skipped + group.reveal.crop,
     '复位偏移应基于实时偏移而非旧 anchorOffset');
+});
+
+test('策略组只构建当前浏览的节点行，搜索无匹配仍保留组和当前出口，退出后释放列表', async () => {
+  const { browser, input } = await warmBrowserHarness();
+  browser.showPolicy('');
+  browser.configure(input);
+  await browser.refresh();
+  try {
+    const names = browser.groups.map(group => group.name);
+    const main = browser.groups.find(group => group.name === 'Main');
+    assert.equal(main.currentName, 'Alpha US');
+    assert.equal(browser.groups[0].first, true);
+    assert.equal(browser.groups.at(-1).last, true);
+    assert.ok(browser.groups.every(group => group.allNodes.size === 0 && group.rowCount === 0));
+
+    browser.showPolicy('Main');
+    assert.equal(browser.groups.find(group => group.name === 'Main'), main);
+    assert.equal(main.rowCount, 4);
+    assert.ok(main.rowItems.every(row => row.nodes.length === 1 && row.heading === ''));
+    assert.equal(main.rowItems[0].first, true);
+    assert.equal(main.rowItems.at(-1).last, true);
+    assert.ok(browser.groups.every(group => group === main || group.nodes.length === 0));
+    browser.setQuery('vmess HK');
+    assert.deepEqual(main.nodes.map(node => node.name), ['beta HK']);
+    assert.equal(main.currentName, 'Alpha US');
+    assert.equal(main.rowItems[0].first && main.rowItems[0].last, true);
+    browser.setQuery('zz-no-such-node');
+    assert.deepEqual(browser.groups.map(group => group.name), names);
+    assert.equal(main.rowCount, 0);
+    browser.showPolicy('Auto');
+    assert.equal(browser.query, '');
+    assert.equal(main.allNodes.size, 0);
+    assert.equal(browser.groups.find(group => group.name === 'Auto').rowCount, 2);
+    browser.showPolicy('');
+    assert.ok(browser.groups.every(group => group.allNodes.size === 0 && group.rows.totalCount() === 0));
+    browser.showPolicy();
+    browser.setQuery('beta');
+    assert.deepEqual(browser.groups.map(group => group.name), ['Main', 'Auto']);
+  } finally { browser.suspend(); }
+});
+
+test('策略组等待对应的选择成功才返回，失败时保留原出口', async () => {
+  const { browser, harness, input } = await warmBrowserHarness();
+  browser.showPolicy('Main');
+  browser.configure(input);
+  await browser.refresh();
+  try {
+    const main = browser.groups.find(group => group.name === 'Main');
+    assert.equal(browser.choose('Main', 'Alpha US'), '');
+    const failed = browser.choose('Main', 'beta HK');
+    assert.ok(failed);
+    await drainConsumers();
+    const error = harness.native.commands.shift();
+    error.reject(new Error('write_failed'));
+    await drainConsumers();
+    assert.equal(browser.settledOperation, '');
+    assert.equal(main.currentName, 'Alpha US');
+    const active = browser.choose('Main', 'Gamma JP');
+    assert.ok(active && active !== failed);
+    await drainConsumers();
+    const command = harness.native.commands.shift();
+    assert.equal(JSON.parse(command.body).operationId, active);
+    assert.equal(browser.settledOperation, '');
+    command.resolve(JSON.stringify({
+      changed: true, selected: 'Gamma JP', selectedId: 'Gamma JP', pinned: '', cleanupFailed: false
+    }));
+    await drainConsumers();
+    assert.equal(browser.settledOperation, active);
+    browser.showPolicy('');
+    assert.equal(main.currentName, 'Gamma JP');
+  } finally { browser.suspend(); }
+});
+
+test('策略组卡片显示直接跟随的组名和真实出口延迟，概览不保留子节点', async () => {
+  const harness = await consumerHarness();
+  const current = await readConsumerGraph(harness, retiredActualWireGraph());
+  const session = new harness.ProxyTestSession(() => {}, () => {});
+  session.seed(current);
+  const groups = view.buildProxyViews({
+    snapshot: current, style: logic.defaultProxyStyle(), view: { expanded: ['Auto'], currentGroup: 'Auto' },
+    query: '', policyGroup: '', columns: 2, latest: session.latest, completedForGroup: name => session.completedFor(name),
+    phases: session.phases, pending: new Map(), testingGroups: session.testingGroups, previous: [], picker: false
+  });
+  const outer = groups.find(group => group.name === 'Outer');
+  assert.equal(outer.follows, true);
+  assert.equal(outer.now, 'Auto');
+  assert.equal(outer.currentName, 'Shared');
+  assert.equal(outer.delay, 77);
+  assert.equal(groups.find(group => group.name === 'Auto').follows, false);
+  assert.ok(groups.every(group => group.nodes.length === 0 && group.rowItems.length === 0));
+  session.cancel();
+});
+
+test('地区方块优先取旗帜，标题只移除旗帜并保留倍率和完整名称', async () => {
+  const monogramUrl = await sourceModule('../../entry/src/main/ets/components/NameMonogram.ets');
+  const labelsUrl = await sourceModule('../../entry/src/main/ets/features/proxies/PolicyLabels.ets',
+    `import { displayNodeText, nodeRegionCode } from ${JSON.stringify(regionUrl)};\n` +
+    `import { nameMonogram } from ${JSON.stringify(monogramUrl)};\n`);
+  const { policyCode, policyName } = await import(labelsUrl);
+  assert.equal(policyCode('🇯🇵 新加坡中转'), 'JP');
+  assert.equal(policyCode('香港 01'), 'HK');
+  assert.equal(policyCode('Travel - Singapore'), 'SG');
+  assert.equal(policyCode('Frankfurt 01'), 'DE');
+  assert.equal(policyCode('business'), 'B');
+  assert.equal(policyName('🇯🇵 【1x】 东京 01'), '【1x】 东京 01');
+  assert.equal(policyName('🇩🇪'), '🇩🇪');
+});
+
+test('策略组首次挂载保留标题栏留白，恢复列表时按保存的内容距离换算原生偏移', async () => {
+  const source = await readFile(new URL('../../entry/src/main/ets/features/proxies/ProxiesPage.ets', import.meta.url), 'utf8');
+  const methods = source.slice(source.indexOf('  restoreListScroll()'), source.indexOf('  private resizeNodes()'));
+  const Page = new Function(stripTypeScriptTypes(`class Page {
+    contentInset() { return 120; }
+    ${methods}
+  }`) + '; return Page;')();
+  const page = new Page();
+  const positions = [];
+  Object.assign(page, {
+    visible: true, restoreListPending: true, listOwner: '', profileId: 'one',
+    browser: { groups: [{}], listOffsets: new Map() },
+    scroller: { scrollTo({ yOffset }) { positions.push(yOffset); } }
+  });
+  page.listReady('groups');
+  assert.deepEqual(positions, []);
+  page.listRelease('groups');
+  page.browser.listOffsets.set('one', 0);
+  page.listReady('groups');
+  assert.deepEqual(positions, []);
+  page.listRelease('groups');
+  page.browser.listOffsets.set('one', 240);
+  page.restoreListScroll();
+  assert.deepEqual(positions, []);
+  page.listReady('groups');
+  page.restoreListScroll();
+  assert.deepEqual(positions, [118]);
 });

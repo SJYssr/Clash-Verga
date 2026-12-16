@@ -138,7 +138,11 @@
     },
     {
       "name": "verge_empty_proxy_info",
-      "value": "Import a subscription to choose and test nodes."
+      "value": "Add a subscription to choose proxy groups and nodes."
+    },
+    {
+      "name": "verge_open_subscriptions",
+      "value": "Go to subscriptions"
     },
     {
       "name": "verge_empty_profiles",

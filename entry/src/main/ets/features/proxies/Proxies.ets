@@ -44,6 +44,8 @@ export class ProxyBrowser {
   @Trace online: boolean = false;
   @Trace offlineWritable: boolean = false;
   @Trace totalGroups: number = 0;
+  @Trace settledOperation: string = '';
+  private policyGroup: string | undefined = undefined;
   readonly source: KeyedListSource<ProxyGroupView> = new KeyedListSource<ProxyGroupView>();
   readonly listOffsets: Map<string, number> = new Map<string, number>();
   @Trace appearance: ProxyAppearance = new ProxyAppearance((): void => this.rebuild());
@@ -66,7 +68,10 @@ export class ProxyBrowser {
     this.mutation++;
     this.rebuild();
   }, (notice: string): void => { this.notice = notice; }, (): void => { this.refresh(); },
-    (clearPin: boolean, groupType: string): void => this.announceSelection(clearPin, groupType));
+    (clearPin: boolean, groupType: string, operationId: string): void => {
+      this.announceSelection(clearPin, groupType);
+      this.settledOperation = operationId;
+    });
   private tests: ProxyTestSession = new ProxyTestSession((rebuild: boolean): void => {
     if (rebuild) {
       this.rebuild();
@@ -357,6 +362,13 @@ export class ProxyBrowser {
     }
   }
 
+  showPolicy(group?: string): void {
+    if (this.policyGroup === group && this.query === '') { return; }
+    this.policyGroup = group;
+    this.query = '';
+    this.rebuild();
+  }
+
   setQuery(query: string): void {
     this.query = query;
     this.rebuild();
@@ -388,8 +400,11 @@ export class ProxyBrowser {
     this.rebuild();
   }
 
-  choose(group: string, node: string): void {
+  choose(group: string, node: string): string {
+    const previous = this.selection.pending.get(group)?.operationId;
     this.select(group, node, false);
+    const pending = this.selection.pending.get(group)?.operationId;
+    return pending !== undefined && pending !== previous ? pending : '';
   }
 
   clearPin(group: string): void {
@@ -584,7 +599,7 @@ export class ProxyBrowser {
     }
     this.totalGroups = proxyGroupNames(snapshot).length;
     this.groups = buildProxyViews({
-      snapshot: snapshot, style: this.style, view: this.view, query: this.query,
+      snapshot: snapshot, style: this.style, view: this.view, query: this.query, policyGroup: this.policyGroup,
       columns: proxyColumnCount(this.availableWidth, this.style.layout), latest: this.tests.latest,
       completedForGroup: (name: string): Map<string, number> => this.tests.completedFor(name),
       phases: this.tests.phases, pending: this.selection.pending,
@@ -592,6 +607,7 @@ export class ProxyBrowser {
       defaultTestUrl: this.defaultTestUrl()
     });
     this.currentGroup = this.groups.some((group: ProxyGroupView): boolean => group.name === this.view.currentGroup) ?
-      this.view.currentGroup : this.groups[0]?.name ?? '';    this.source.replace(this.groups);
+      this.view.currentGroup : this.groups[0]?.name ?? '';
+    this.source.replace(this.groups);
   }
 }

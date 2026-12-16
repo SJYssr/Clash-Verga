@@ -27,7 +27,9 @@ import { ProfileItem, ProfileStore } from '../features/profiles/Profiles';
 import { ProfilesPage } from '../features/profiles/ProfilesPage';
 import { ProfileImportSheet } from '../features/profiles/ProfileImportSheet';
 import { ProfileInstallInbox } from './ProfileInstallInbox';
-import { ProxiesPage } from '../features/proxies/ProxiesPage';
+import { ProxiesPage, PolicyTarget } from '../features/proxies/ProxiesPage';
+import { PolicyNodesPage } from '../features/proxies/PolicyNodesPage';
+import { ProxyBrowser } from '../features/proxies/Proxies';
 import { AboutPage } from '../features/tools/AboutPage';
 import { ExtensionsPage } from '../features/tools/ExtensionsPage';
 import { NetworkPage } from '../features/tools/NetworkPage';
@@ -120,6 +122,7 @@ struct Index {
   @Local private installShown: boolean = false;
   @Local private installingProfile: boolean = false;
   @Local proxySearching: boolean = false;
+  @Local private proxyBrowser: ProxyBrowser = new ProxyBrowser();
   @Local closeProxySearchSignal: number = 0;
   @Local toolsSearching: boolean = false;
   @Local closeToolsSearchSignal: number = 0;
@@ -594,6 +597,9 @@ struct Index {
     } else if (name === ToolRoute.ScriptEditor) {
       ScriptEditorPage({ scriptId: (param as ScriptRouteArgument).id, foreground: this.foreground,
         onClose: (): void => { this.stack.pop(); } })
+    } else if (name === ToolRoute.PolicyNodes) {
+      PolicyNodesPage({ browser: this.proxyBrowser, target: param as PolicyTarget, foreground: this.foreground,
+        onClose: (): void => { this.stack.pop(); } })
     } else if (name === ToolRoute.ProfileImport) {
       ProfileImportPage({ store: this.profiles, initialSource: param as string, reduceMotion: this.reduceMotion,
         onClose: (): void => { this.stack.pop(); } })
@@ -724,6 +730,12 @@ struct Index {
 
           TabContent() {
             ProxiesPage({
+              browser: this.proxyBrowser,
+              onBrowse: (target: PolicyTarget): void => {
+                if (this.mainVisible && this.stack.size() === 0) {
+                  this.stack.pushPath({ name: ToolRoute.PolicyNodes, param: target });
+                }
+              },
               scroller: this.scrollers[Tab.Proxies],
               topInset: this.topInset(),
               visible: this.foreground && (this.tab === Tab.Proxies || this.enteringTab === Tab.Proxies),

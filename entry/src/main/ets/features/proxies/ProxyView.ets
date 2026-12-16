@@ -178,6 +178,9 @@ export class ProxyGroupView {
   @Trace currentName: string = '';
   @Trace currentType: string = '';
   @Trace currentNested: boolean = false;
+  @Trace follows: boolean = false;
+  @Trace first: boolean = false;
+  @Trace last: boolean = false;
   @Trace chain: string = '';
   @Trace delay: number = 0;
   @Trace phase: ProxyDelayPhase = 'idle';
@@ -217,6 +220,8 @@ export interface ProxyViewBuild {
   pending: Map<string, ProxyPendingSelection>;
   testingGroups: Set<string>;
   previous: ProxyGroupView[];
+  // 未指定时保留跨组搜索和首页抽屉布局。空串只构建策略组摘要。
+  policyGroup?: string;
   picker: boolean;
   defaultTestUrl?: string;
 }
@@ -267,6 +272,7 @@ function describeCurrent(group: ProxyGroupView, input: ProxyViewBuild, source: P
   group.currentName = known ? exit.name : source.now;
   group.currentType = known ? exit.type : current?.type ?? '';
   group.currentNested = !known && nested;
+  group.follows = nested;
   group.chain = known && nested && exit.name !== source.now ? `${source.now} → ${exit.name}` : source.now;
   group.delayKey = known ? proxyDelayKey(input.snapshot, exit) : '';
   group.delay = input.latest.get(group.delayKey) ?? 0;
@@ -333,9 +339,11 @@ export function buildProxyViews(input: ProxyViewBuild): ProxyGroupView[] {
   const result: ProxyGroupView[] = [];
   for (const name of proxyGroupNames(input.snapshot)) {
     const source = input.snapshot.nodes[name];
-    const members = proxyMembers(input.snapshot, source, input.query, input.style,
-      input.completedForGroup(name), defaultTestUrl);
-    if (input.query.trim() !== '' && members.length === 0) {
+    const policy = input.policyGroup !== undefined;
+    const detailed = !policy || input.policyGroup === name;
+    const members = detailed ? proxyMembers(input.snapshot, source, input.query, input.style,
+      input.completedForGroup(name), defaultTestUrl) : [];
+    if (!policy && input.query.trim() !== '' && members.length === 0) {
       continue;
     }
     const group = input.previous.find((prior: ProxyGroupView): boolean => prior.name === name) ??
@@ -345,15 +353,25 @@ export function buildProxyViews(input: ProxyViewBuild): ProxyGroupView[] {
     describeCurrent(group, input, source, defaultTestUrl);
     group.actualRetired = proxyMemberNode(input.snapshot, name, source.nowId)?.retired ?? false;
     const savedPin = input.snapshot.selected[name] ?? '';
-    const pinnedId = proxyPinnedMemberId(input.snapshot, source);
+    const pinnedId = detailed ? proxyPinnedMemberId(input.snapshot, source) : '';
     group.pinned = ['URLTest', 'Fallback'].includes(source.type) ? savedPin : '';
     // 搜索时匹配到的组直接展开，不改动保存的展开状态。
-    group.expanded = input.picker || input.query.trim() !== '' || input.view.expanded.includes(name);
+    group.expanded = policy ? detailed : input.picker || input.query.trim() !== '' || input.view.expanded.includes(name);
     group.dynamic = source.dynamic;
     group.testing = input.testingGroups.has(name);
     group.icon = source.icon;
     group.iconStyle = input.style.iconStyle;
     group.cardType = input.style.cardType;
+    if (!detailed) {
+      // 返回概览就释放已离开的节点行。测速结果保存在会话中，重新进组时按节点取回。
+      if (group.allNodes.size > 0 || group.rowCount > 0) {
+        group.nodes = [];
+        group.allNodes.clear();
+        syncProxyGroupRows(group, 1, input.style, true);
+      }
+      result.push(group);
+      continue;
+    }
     const pending = input.pending.get(name);
     group.nodes = members.map((node: ProxyNodeSnapshot): ProxyNodeView => {
       let card = group.allNodes.get(node.id);
@@ -390,9 +408,13 @@ export function buildProxyViews(input: ProxyViewBuild): ProxyGroupView[] {
         group.allNodes.delete(nodeName);
       }
     });
-    syncProxyGroupRows(group, input.columns, input.style, input.picker);
+    syncProxyGroupRows(group, policy ? 1 : input.columns, input.style, policy || input.picker);
     result.push(group);
   }
+  result.forEach((group: ProxyGroupView, index: number): void => {
+    group.first = index === 0;
+    group.last = index === result.length - 1;
+  });
   return result;
 }
 
