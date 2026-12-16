@@ -83,4 +83,4 @@ make run
 
 ## 许可证
 
-项目采用 [GNU GPL v3](LICENSE)。第三方代码与素材的来源及许可说明见 [NOTICE.txt](NOTICE.txt)。
+项目采用 [GNU GPL v3](LICENSE)。
