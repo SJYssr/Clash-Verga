@@ -21,7 +21,7 @@ export struct SettingsSection {
           .lineHeight(18)
           .fontWeight(600)
           .fontColor($r('sys.color.font_secondary'))
-          .padding({ left: 4, right: 4 })
+          .padding({ left: 10, right: 10 })
       }
       Column() {
         this.rows()

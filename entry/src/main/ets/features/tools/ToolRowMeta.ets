@@ -1,5 +1,6 @@
 import { appUpdateState, AppUpdateState } from '../../client/AppUpdate';
 import { BackgroundKeep, backgroundKeep } from '../../client/BackgroundKeep';
+import { CloudBackupState, cloudBackupState } from '../../client/CloudBackup';
 import { Connection, connection } from '../../client/Connection';
 import { DiagnosticStats, diagnosticStats } from '../../client/Diagnostics';
 import { TrafficUsage, trafficUsage } from '../../client/TrafficUsage';
@@ -36,7 +37,8 @@ export function toolRowId(route: ToolRoute): string {
 }
 
 export const TOOLS_DAILY_ENTRIES: ToolsEntry[] = [
-  new ToolsEntry(ToolRoute.Run, 'run', $r('app.string.tools_run'))
+  new ToolsEntry(ToolRoute.Run, 'run', $r('app.string.tools_run')),
+  new ToolsEntry(ToolRoute.Backup, 'backup', $r('app.string.backup_title'))
 ];
 
 export const TOOLS_RULE_ENTRIES: ToolsEntry[] = [
@@ -53,7 +55,6 @@ export const TOOLS_NETWORK_KERNEL_ENTRIES: ToolsEntry[] = [
 ];
 
 export const TOOLS_OTHER_ENTRIES: ToolsEntry[] = [
-  new ToolsEntry(ToolRoute.Backup, 'backup', $r('app.string.backup_title')),
   new ToolsEntry(ToolRoute.About, 'about', $r('app.string.tools_about'))
 ];
 
@@ -119,7 +120,8 @@ function hasAppUpdate(updates: AppUpdateState): boolean {
 
 export function toolEntryValue(route: ToolRoute, conn: Connection, keep: BackgroundKeep,
   stats: DiagnosticStats, usage: TrafficUsage,
-  updates: AppUpdateState, summary: ToolsSummaryState): ResourceStr {
+  updates: AppUpdateState, summary: ToolsSummaryState,
+  cloud: CloudBackupState = cloudBackupState): ResourceStr {
   switch (route) {
     case ToolRoute.Connections:
       return conn.connected && stats.synced ? `${stats.live}` : '';
@@ -142,6 +144,20 @@ export function toolEntryValue(route: ToolRoute, conn: Connection, keep: Backgro
         case 'suspended': return $r('app.string.network_keep_alive_suspended');
         default: return $r('app.string.run_keep_state_attention');
       }
+    case ToolRoute.Backup:
+      if (cloud.busy) {
+        return $r('app.string.account_sync_btn_busy');
+      }
+      if (cloud.status === 'synced') {
+        return $r('app.string.backup_cloud_synced');
+      }
+      if (cloud.status === 'pending') {
+        return $r('app.string.backup_cloud_pending');
+      }
+      if (cloud.archiveExists) {
+        return $r('app.string.backup_cloud_found');
+      }
+      return '';
     case ToolRoute.AddedRules:
       return summary.loaded ? $r('app.string.tools_count_rules', summary.addedRulesCount) : '';
     case ToolRoute.Extensions:
@@ -162,7 +178,8 @@ export function toolEntryValue(route: ToolRoute, conn: Connection, keep: Backgro
 }
 
 export function toolEntryValueDot(route: ToolRoute, conn: Connection, keep: BackgroundKeep,
-  stats: DiagnosticStats, updates: AppUpdateState): ResourceColor | undefined {
+  stats: DiagnosticStats, updates: AppUpdateState,
+  cloud: CloudBackupState = cloudBackupState): ResourceColor | undefined {
   switch (route) {
     case ToolRoute.Connections:
       return conn.connected && stats.synced ? $r('app.color.status_connected') : undefined;
@@ -182,6 +199,17 @@ export function toolEntryValueDot(route: ToolRoute, conn: Connection, keep: Back
         case 'suspended': return $r('app.color.warning');
         default: return $r('app.color.status_error');
       }
+    case ToolRoute.Backup:
+      if (cloud.status === 'synced') {
+        return $r('app.color.status_connected');
+      }
+      if (cloud.status === 'pending') {
+        return $r('app.color.warning');
+      }
+      if (cloud.lastError !== '') {
+        return $r('app.color.status_error');
+      }
+      return undefined;
     case ToolRoute.About:
       return hasAppUpdate(updates) ? $r('app.color.status_error') : undefined;
     default:
@@ -200,14 +228,15 @@ export struct ToolRowGhost {
   @Local private usage: TrafficUsage = trafficUsage;
   @Local private updates: AppUpdateState = appUpdateState;
   @Local private summary: ToolsSummaryState = toolsSummary;
+  @Local private cloud: CloudBackupState = cloudBackupState;
 
   build() {
     ListRow({
       iconName: this.entry.icon, settingsIcon: true,
       title: this.entry.title,
       value: toolEntryValue(this.entry.route, this.conn, this.keep, this.stats,
-        this.usage, this.updates, this.summary),
-      valueDot: toolEntryValueDot(this.entry.route, this.conn, this.keep, this.stats, this.updates),
+        this.usage, this.updates, this.summary, this.cloud),
+      valueDot: toolEntryValueDot(this.entry.route, this.conn, this.keep, this.stats, this.updates, this.cloud),
       accessoryOpacity: this.controller.accessoryAlpha,
       titleOpacity: this.controller.titleAlpha,
       titleScale: this.controller.titleScale,

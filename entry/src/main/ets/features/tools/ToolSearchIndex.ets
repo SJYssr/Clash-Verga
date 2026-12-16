@@ -146,10 +146,11 @@ export function buildToolSearchIndex(): ToolSearchItem[] {
       keywords: ['导出诊断', '运行事件', 'diagnostics', 'export']
     },
     {
-      id: 'backup', title: $r('app.string.backup_title'), section: $r('app.string.tools_other'),
+      id: 'backup', title: $r('app.string.backup_title'), section: $r('app.string.tools_group_daily'),
       route: ToolRoute.Backup, icon: $r('sys.symbol.cloud'),
-      keywords: ['备份与恢复', '华为云空间', '本地文件', '导出到文件', '从文件恢复', 'zip',
-        'backup & restore', 'backup and restore', 'huawei cloud space', 'local file', 'export to file', 'restore from file']
+      keywords: ['备份与恢复', '华为云空间', '华为账号', '云同步', '账号', '登录', '本地文件', '导出到文件', '从文件恢复', 'zip',
+        'backup & restore', 'backup and restore', 'huawei cloud space', 'huawei id', 'account', 'cloud sync',
+        'local file', 'export to file', 'restore from file']
     },
     {
       id: 'about_version', title: $r('app.string.about_version'), section: $r('app.string.tools_about'),

@@ -1,20 +1,30 @@
-import { VERGA_TILE_GAP, VERGA_TILE_SIZE } from '../../components/VergaTile';
 import { common } from '@kit.AbilityKit';
+import { loginComponentManager } from '@kit.AccountKit';
+import { BusinessError } from '@kit.BasicServicesKit';
 import { appUpdateState, AppUpdateState } from '../../client/AppUpdate';
 import { BackgroundKeep, backgroundKeep } from '../../client/BackgroundKeep';
+import { CloudBackupState, cloudBackupState } from '../../client/CloudBackup';
 import { Connection, connection } from '../../client/Connection';
 import { DiagnosticStats, diagnosticStats } from '../../client/Diagnostics';
 import { GeneralSettingsState, generalSettingsState } from '../../client/GeneralSettings';
+import { appAccount, HuaweiAccountState } from '../../client/HuaweiAccount';
 import { TrafficUsage, trafficUsage } from '../../client/TrafficUsage';
+import { accountLoginErrorLabel, accountSyncErrorLabel } from '../../components/AccountLabels';
 import { AppearanceState, appAppearance } from '../../components/AppearanceState';
 import { HeaderSearch } from '../../components/HeaderSearch';
+import { HuaweiAccountCard } from '../../components/HuaweiAccountCard';
 import { IllustratedEmpty } from '../../components/IllustratedEmpty';
 import { ListRow } from '../../components/ListRow';
 import { uiResourceText } from '../../components/ResourceText';
 import { measureRowRect, rowCornerRadii } from '../../components/RowExpandTransition';
+import {
+  SecondaryButton, SheetOptionCard, SheetOptionItem, SheetTitleBar
+} from '../../components/SheetParts';
+import { SymbolIcon } from '../../components/SymbolIcon';
 import { TabPage } from '../../components/TabPage';
-import { TAB_HEADER_HEIGHT } from '../../components/Theme';
-import { ToolsOverview } from './ToolsOverview';
+import { PAGE_GUTTER, TAB_HEADER_HEIGHT } from '../../components/Theme';
+import { VERGA_TILE_GAP, VERGA_TILE_SIZE } from '../../components/VergaTile';
+import { maskAccountId, maskPhoneNumber } from '../../shared/account/AccountModel';
 import { SettingsSection } from './SettingsSection';
 import {
   TOOL_SECTION_RADIUS, ToolGroup, ToolRowOrigin, ToolsEntry, toolEntryValue, toolEntryValueDot, toolGroupEntries, toolRowId
@@ -23,8 +33,8 @@ import { ToolRoute } from './ToolRoutes';
 import {
   buildToolSearchIndex, filterToolSearchItems, splitToolHighlight, ToolHighlightSegment, ToolSearchItem
 } from './ToolSearchIndex';
+import { ToolsOverview } from './ToolsOverview';
 import { toolsSummary, ToolsSummaryState } from './ToolsSummary';
-import { SymbolIcon } from '../../components/SymbolIcon';
 
 const TOOLS_INSET = 20;
 
@@ -38,8 +48,12 @@ export struct ToolsPage {
   @Local private general: GeneralSettingsState = generalSettingsState;
   @Local private updates: AppUpdateState = appUpdateState;
   @Local private summary: ToolsSummaryState = toolsSummary;
+  @Local private account: HuaweiAccountState = appAccount;
+  @Local private cloud: CloudBackupState = cloudBackupState;
   @Local private searching: boolean = false;
   @Local private searchQuery: string = '';
+  @Local private accountSheetOpen: boolean = false;
+  @Local private accountActionBusy: boolean = false;
   @Param @Require scroller: Scroller;
   @Param topInset: number = 0;
   @Param visible: boolean = false;
@@ -52,7 +66,9 @@ export struct ToolsPage {
   @Event onSearchingChanged: (searching: boolean) => void = (_searching: boolean): void => {};
   @Event onOpen: (route: ToolRoute, origin?: ToolRowOrigin) => void =
     (_route: ToolRoute, _origin?: ToolRowOrigin): void => {};
+  @Event onOpenSetup: () => void = (): void => {};
   private readonly searchIndex: ToolSearchItem[] = buildToolSearchIndex();
+  private afterAccountSheet?: () => void;
 
   aboutToAppear(): void {
     this.syncVisibility();
@@ -61,6 +77,16 @@ export struct ToolsPage {
   aboutToDisappear(): void {
     this.stats.stop('tools');
     this.usage.stop('tools');
+  }
+
+  private hostContext(): common.UIAbilityContext | undefined {
+    return this.getUIContext().getHostContext() as common.UIAbilityContext | undefined;
+  }
+
+  private toast(label: ResourceStr): void {
+    if (this.visible) {
+      this.getUIContext().getPromptAction().showToast({ message: label });
+    }
   }
 
   @Monitor('closeSearchSignal')
@@ -72,7 +98,7 @@ export struct ToolsPage {
 
   @Monitor('visible', 'conn.coreReady', 'conn.hostState', 'conn.bootId', 'conn.configRevision')
   syncVisibility(): void {
-    const context = this.getUIContext().getHostContext() as common.UIAbilityContext | undefined;
+    const context = this.hostContext();
     if (context === undefined) {
       return;
     }
@@ -81,6 +107,7 @@ export struct ToolsPage {
     this.usage.observe(context.filesDir, this.visible, ready, this.conn.bootId, 'tools');
     if (this.visible) {
       this.summary.refresh(context).catch((): void => {});
+      this.cloud.refresh(context).catch((): void => {});
     }
   }
 
@@ -116,17 +143,184 @@ export struct ToolsPage {
     this.onOpen(entry.route, origin);
   }
 
+  private handleButtonCredential(credential: loginComponentManager.HuaweiIDCredential): void {
+    const context = this.hostContext();
+    if (context === undefined) {
+      return;
+    }
+    this.account.completeButtonLogin(context, credential).then((ok: boolean): void => {
+      if (!ok && this.account.loginError !== '' && this.account.loginError !== 'cancel') {
+        this.toast(accountLoginErrorLabel(this.account.loginError));
+      }
+    }).catch((): void => {
+      this.toast($r('app.string.account_login_err_general'));
+    });
+  }
+
+  private handleButtonError(error: BusinessError): void {
+    const key = this.account.handleButtonLoginError(error);
+    if (key !== 'cancel') {
+      this.toast(accountLoginErrorLabel(key));
+    }
+  }
+
+  private handleFallbackLogin(): void {
+    const context = this.hostContext();
+    if (context === undefined) {
+      return;
+    }
+    this.account.login(context).then((ok: boolean): void => {
+      if (!ok && this.account.loginError !== '' && this.account.loginError !== 'cancel') {
+        this.toast(accountLoginErrorLabel(this.account.loginError));
+      }
+    }).catch((): void => {
+      this.toast($r('app.string.account_login_err_general'));
+    });
+  }
+
+  private handleManualSync(): void {
+    const context = this.hostContext();
+    if (context === undefined || this.account.syncing) {
+      return;
+    }
+    this.account.syncManual(context).then((ok: boolean): void => {
+      if (ok) {
+        this.toast($r('app.string.backup_cloud_synced'));
+      } else if (this.account.syncError === 'switch_off') {
+        this.toast($r('app.string.backup_cloud_err_switch_off'));
+        this.cloud.openCloudSettings(context).catch((): void => {});
+      } else if (this.account.syncError !== '') {
+        this.toast(accountSyncErrorLabel(this.account.syncError));
+      }
+    }).catch((): void => {
+      this.toast($r('app.string.account_sync_err_general'));
+    });
+  }
+
+  private dismissAccountSheet(next?: () => void): void {
+    this.afterAccountSheet = next;
+    this.accountSheetOpen = false;
+  }
+
+  private onAccountSheetDisappear(): void {
+    const next = this.afterAccountSheet;
+    this.afterAccountSheet = undefined;
+    if (next !== undefined) {
+      next();
+    }
+  }
+
+  private handleAccountOption(key: string): void {
+    const context = this.hostContext();
+    if (context === undefined || this.accountActionBusy) {
+      return;
+    }
+    if (key === 'sync') {
+      this.dismissAccountSheet((): void => this.handleManualSync());
+      return;
+    }
+    if (key === 'profile') {
+      this.dismissAccountSheet((): void => {
+        this.account.authorizeProfile(context).then((ok: boolean): void => {
+          if (ok) {
+            this.toast($r('app.string.account_profile_updated'));
+          } else if (this.account.loginError !== '' && this.account.loginError !== 'cancel') {
+            this.toast(accountLoginErrorLabel(this.account.loginError));
+          }
+        }).catch((): void => {});
+      });
+      return;
+    }
+    if (key === 'backup') {
+      this.dismissAccountSheet((): void => this.openDirectly(ToolRoute.Backup));
+      return;
+    }
+    if (key === 'permissions') {
+      this.dismissAccountSheet((): void => this.onOpenSetup());
+      return;
+    }
+    if (key === 'revoke') {
+      this.accountActionBusy = true;
+      this.account.revokeAuthorization(context).then((): void => {
+        this.accountSheetOpen = false;
+        this.toast($r('app.string.account_revoked'));
+      }).catch((): void => {
+        this.toast($r('app.string.account_login_err_general'));
+      }).finally((): void => {
+        this.accountActionBusy = false;
+      });
+    }
+  }
+
+  private handleLogout(): void {
+    const context = this.hostContext();
+    if (context === undefined || this.accountActionBusy) {
+      return;
+    }
+    this.accountActionBusy = true;
+    this.account.logout(context).then((): void => {
+      this.accountSheetOpen = false;
+      this.toast($r('app.string.account_logged_out'));
+    }).finally((): void => {
+      this.accountActionBusy = false;
+    });
+  }
+
+  private accountSheetOptions(): SheetOptionItem[] {
+    return [
+      {
+        key: 'sync',
+        title: $r('app.string.account_action_sync_now'),
+        subtitle: $r('app.string.account_action_sync_desc'),
+        icon: $r('sys.symbol.arrow_2_circlepath')
+      },
+      {
+        key: 'profile',
+        title: this.account.profileAuthorized ?
+          $r('app.string.account_action_refresh_profile') : $r('app.string.account_action_authorize_profile'),
+        subtitle: $r('app.string.account_action_profile_desc'),
+        icon: $r('sys.symbol.person_badge_checkmark_fill')
+      },
+      {
+        key: 'permissions',
+        title: $r('app.string.account_action_permissions'),
+        subtitle: $r('app.string.account_action_permissions_desc'),
+        icon: $r('sys.symbol.checkmark_shield_fill')
+      },
+      {
+        key: 'backup',
+        title: $r('app.string.backup_title'),
+        subtitle: $r('app.string.account_action_backup_desc'),
+        icon: $r('sys.symbol.cloud')
+      },
+      {
+        key: 'revoke',
+        title: $r('app.string.account_action_revoke'),
+        subtitle: $r('app.string.account_action_revoke_desc'),
+        icon: $r('sys.symbol.lock_shield'),
+        danger: true
+      }
+    ];
+  }
+
+  private accountDetailSubtitle(): ResourceStr {
+    if (this.account.phoneNumber !== '') {
+      return maskPhoneNumber(this.account.phoneNumber);
+    }
+    return $r('app.string.account_signed_in_masked', maskAccountId(this.account.accountId));
+  }
+
   private groupEntries(group: ToolGroup): ToolsEntry[] {
     return toolGroupEntries(group, this.general.saved.captureLogs);
   }
 
   private entryValue(route: ToolRoute): ResourceStr {
     return toolEntryValue(route, this.conn, this.keep, this.stats,
-      this.usage, this.updates, this.summary);
+      this.usage, this.updates, this.summary, this.cloud);
   }
 
   private entryValueDot(route: ToolRoute): ResourceColor | undefined {
-    return toolEntryValueDot(route, this.conn, this.keep, this.stats, this.updates);
+    return toolEntryValueDot(route, this.conn, this.keep, this.stats, this.updates, this.cloud);
   }
 
   private filteredSearchItems(): ToolSearchItem[] {
@@ -262,34 +456,93 @@ export struct ToolsPage {
   }
 
   @Builder
+  AccountDetailSheet() {
+    Scroll() {
+      Column({ space: 14 }) {
+        SheetTitleBar({
+          heading: this.account.nickName !== '' ?
+            this.account.nickName : $r('app.string.account_huawei_title'),
+          subheading: this.accountDetailSubtitle(),
+          closable: !this.accountActionBusy,
+          onClose: (): void => { this.accountSheetOpen = false; }
+        })
+        SheetOptionCard({
+          options: this.accountSheetOptions(),
+          interactive: !this.accountActionBusy,
+          onSelect: (key: string): void => this.handleAccountOption(key)
+        })
+        SecondaryButton({
+          label: $r('app.string.account_logout'),
+          danger: true,
+          available: !this.accountActionBusy,
+          onPress: (): void => this.handleLogout()
+        })
+      }
+      .width('100%')
+      .padding({ left: PAGE_GUTTER, right: PAGE_GUTTER, top: 20, bottom: 24 })
+    }
+    .width('100%')
+    .scrollBar(BarState.Off)
+  }
+
+  @Builder
   Content() {
     if (this.searchQuery.trim() !== '') {
       this.SearchResults(this.filteredSearchItems())
     } else {
       Column({ space: 18 }) {
-        Column({ space: 12 }) {
-          ToolsOverview({
-            conn: this.conn, usage: this.usage, stats: this.stats,
-            captureLogs: this.general.saved.captureLogs,
-            reduceMotion: this.reduceMotion,
-            onOpen: (route: ToolRoute): void => this.openDirectly(route)
-          })
-          SettingsSection({
-            sectionRadius: TOOL_SECTION_RADIUS,
-            rows: (): void => this.Rows(ToolGroup.Daily)
-          })
-        }
-        .width('100%')
+        // 顶部官方华为账号与云同步主卡
+        HuaweiAccountCard({
+          signedIn: this.account.signedIn,
+          accountId: this.account.accountId,
+          nickName: this.account.nickName,
+          avatarSrc: this.account.displayAvatar,
+          phoneNumber: this.account.phoneNumber,
+          profileAuthorized: this.account.profileAuthorized,
+          profileLoading: this.account.profileState === 'loading',
+          loggingIn: this.account.loggingIn,
+          loginErrorKey: this.account.loginError,
+          syncing: this.account.syncing || this.cloud.busy,
+          syncErrorKey: this.account.syncError !== '' ? this.account.syncError : this.cloud.lastError,
+          lastSyncedAt: Math.max(this.account.lastSyncedAt, this.cloud.lastSyncedAt),
+          profilesCount: this.cloud.profilesCount,
+          cardRadius: TOOL_SECTION_RADIUS,
+          reduceMotion: this.reduceMotion,
+          onButtonCredential: (credential: loginComponentManager.HuaweiIDCredential): void =>
+            this.handleButtonCredential(credential),
+          onButtonError: (error: BusinessError): void => this.handleButtonError(error),
+          onFallbackLogin: (): void => this.handleFallbackLogin(),
+          onSyncNow: (): void => this.handleManualSync(),
+          onOpenDetails: (): void => { this.accountSheetOpen = true; }
+        })
+
+        // 实时流量与连接概览卡片
+        ToolsOverview({
+          conn: this.conn, usage: this.usage, stats: this.stats,
+          captureLogs: this.general.saved.captureLogs,
+          reduceMotion: this.reduceMotion,
+          onOpen: (route: ToolRoute): void => this.openDirectly(route)
+        })
+
+        // 常用与备份设置分组
+        SettingsSection({
+          sectionRadius: TOOL_SECTION_RADIUS,
+          heading: $r('app.string.tools_group_daily'),
+          rows: (): void => this.Rows(ToolGroup.Daily)
+        })
+
         SettingsSection({
           sectionRadius: TOOL_SECTION_RADIUS,
           heading: $r('app.string.tools_group_rules'),
           rows: (): void => this.Rows(ToolGroup.Rules)
         })
+
         SettingsSection({
           sectionRadius: TOOL_SECTION_RADIUS,
           heading: $r('app.string.tools_group_network_kernel'),
           rows: (): void => this.Rows(ToolGroup.NetworkKernel)
         })
+
         SettingsSection({
           sectionRadius: TOOL_SECTION_RADIUS,
           heading: $r('app.string.tools_other'),
@@ -301,14 +554,32 @@ export struct ToolsPage {
   }
 
   build() {
-    TabPage({
-      customTitle: true, gutter: TOOLS_INSET,
-      titleContent: (): void => this.Toolbar(),
-      topInset: this.topInset,
-      scroller: this.scroller,
-      onScrollDirection: (down: boolean): void => this.onScrollDirection(down),
-      content: (): void => this.Content()
-    })
+    Stack() {
+      TabPage({
+        customTitle: true, gutter: TOOLS_INSET,
+        titleContent: (): void => this.Toolbar(),
+        topInset: this.topInset,
+        scroller: this.scroller,
+        onScrollDirection: (down: boolean): void => this.onScrollDirection(down),
+        content: (): void => this.Content()
+      })
+      Column()
+        .bindSheet($$this.accountSheetOpen, this.AccountDetailSheet, {
+          scrollSizeMode: ScrollSizeMode.CONTINUOUS,
+          height: SheetSize.FIT_CONTENT,
+          preferType: SheetType.BOTTOM,
+          showClose: false,
+          systemMaterial: this.appStyle.sheetMaterial(),
+          onWillDismiss: (action: DismissSheetAction): void => {
+            if (!this.accountActionBusy) {
+              action.dismiss();
+            }
+          },
+          onDisappear: (): void => this.onAccountSheetDisappear()
+        })
+    }
+    .width('100%')
+    .height('100%')
   }
 
   @Builder
