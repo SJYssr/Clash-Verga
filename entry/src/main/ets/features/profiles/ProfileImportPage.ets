@@ -4,6 +4,7 @@ import { qrScanSupported, scanProfileQr } from '../../client/ProfileQrScanner';
 import { AppearanceState, appAppearance } from '../../components/AppearanceState';
 import { ProfilePageTitle } from './ProfilePageTitle';
 import { InlineExpand } from '../../components/InlineExpand';
+import { uiResourceText } from '../../components/ResourceText';
 import { ScrollDestination } from '../../components/ScrollDestination';
 import { VergaGlyph } from '../../components/VergaGlyph';
 import { errorString } from '../../shared/profiles/Errors';
@@ -57,7 +58,10 @@ export struct ProfileImportPage {
   get hintInk(): ResourceColor { return this.appStyle.isDark ? this.appStyle.palette.controlMuted : '#82869B'; }
 
   private notify(message: ResourceStr): void {
-    if (this.mounted) { this.getUIContext().getPromptAction().showToast({ message: message }); }
+    if (this.mounted) {
+      const ui = this.getUIContext();
+      ui.getPromptAction().showToast({ message: uiResourceText(ui, message) });
+    }
   }
 
   private setSource(value: string): void {

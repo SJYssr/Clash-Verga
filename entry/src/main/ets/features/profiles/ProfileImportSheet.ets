@@ -1,4 +1,5 @@
 import { AppearanceState, appAppearance } from '../../components/AppearanceState';
+import { uiResourceText } from '../../components/ResourceText';
 import { HEADER_ACTION, HEADER_ICON_SIZE, PAGE_GUTTER } from '../../components/Theme';
 import { errorString } from '../../shared/profiles/Errors';
 import { isProxyShareLink } from '../../shared/profiles/ShareProfile';
@@ -37,7 +38,10 @@ export struct ProfileImportSheet {
   aboutToDisappear(): void { this.visible = false; }
 
   private toastFailure(failure: string): void {
-    if (this.visible) { this.getUIContext().getPromptAction().showToast({ message: describeError(failure) }); }
+    if (this.visible) {
+      const ui = this.getUIContext();
+      ui.getPromptAction().showToast({ message: uiResourceText(ui, describeError(failure)) });
+    }
   }
 
   private toggleBatch(): void {

@@ -2544,6 +2544,14 @@ test('uiResourceText 按静态 id 与动态 id=-1 正确传递格式参数', asy
                 assert.equal(typeof args[1], 'string');
                 return `${args[0]} 分 ${args[1]} 秒`;
               }
+              if (id === 104) {
+                assert.deepEqual(args, ['400']);
+                return `服务器返回 ${args[0]}`;
+              }
+              if (id === 105) {
+                assert.equal(typeof args[0], 'string');
+                return `下载失败：${args[0]}`;
+              }
               throw new Error(`unexpected id ${id}`);
             },
             getStringByNameSync(name, ...args) {
@@ -2558,12 +2566,15 @@ test('uiResourceText 按静态 id 与动态 id=-1 正确传递格式参数', asy
     assert.equal(uiResourceText(uiContext, { id: 101, type: 10003, params: [] }), '更多');
     assert.equal(uiResourceText(uiContext, { id: 102, type: 10003, params: [41] }), '41 秒');
     assert.equal(uiResourceText(uiContext, { id: 103, type: 10003, params: [3, '05'] }), '3 分 05 秒');
+    assert.equal(uiResourceText(uiContext, {
+      id: 105, type: 10003, params: [{ id: 104, type: 10003, params: ['400'] }]
+    }), '下载失败：服务器返回 400');
     assert.equal(uiResourceText(uiContext, { id: -1, type: -1, params: ['app.string.dash_profile_hint'] }),
       'dash_profile_hint');
     assert.equal(uiResourceText(uiContext, { id: -1, type: -1, params: ['app.string.records_duration_min', 2, '09'] }),
       'records_duration_min:2,09');
     assert.equal(uiResourceText(uiContext, { id: -1, type: -1, params: [] }), '');
-    assert.equal(calls.length, 5);
+    assert.equal(calls.length, 7);
   } finally { await h.cleanup(); }
 });
 

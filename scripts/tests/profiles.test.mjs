@@ -1614,6 +1614,7 @@ test('配置批量失败在后台保留，恢复可见后只展示一次', async
   const { describeError } = load(path.join(featureDir, 'ProfileErrors.ets'), undefined, { $r: resources });
   const Page = componentControl('ProfilesPage', {
     ListSource, describeError, qrScanSupported: () => true, $r: resources, appAppearance: testAppearance,
+    uiResourceText: (_ui, text) => typeof text === 'string' ? text : String(text),
     setInterval: () => 1, clearInterval: () => {}
   });
   for (const count of [1, 2]) {
@@ -1750,6 +1751,7 @@ test('添加订阅仅在授权后粘贴，扫码回填清除旧密钥，取消�
   const Page = componentControl('ProfileImportPage', {
     installConfigSource, isProxyShareLink, qrScanSupported: () => true,
     scanProfileQr: async () => scanned, appAppearance: testAppearance, $r: key => key,
+    uiResourceText: (_ui, text) => typeof text === 'string' ? text : String(text),
     PasteButtonOnClickResult: { SUCCESS: 0 },
     pasteboard: { getSystemPasteboard: () => ({
       getData: () => new Promise(resolve => { finishPaste = resolve; })
@@ -1798,6 +1800,7 @@ test('编辑保存失败在后台不提前消费，返回前台只提示一次�
     async reloadText(value) { this.text = value; return true; }
   }
   const Editor = componentControl('ProfileEditor', { describeError, errorString, $r: resources,
+    uiResourceText: (_ui, text) => typeof text === 'string' ? text : String(text),
     appAppearance: testAppearance, YamlCodeEditorController: MockYamlController });
   await sandbox(async (dir) => {
     const fixture = await actualProfileConsumer(dir);
@@ -1828,6 +1831,76 @@ test('编辑保存失败在后台不提前消费，返回前台只提示一次�
       await fixture.close();
     }
   });
+});
+
+test('更新订阅返回 HTTP 400 时，列表页与详情页弹窗均展开嵌套资源为完整文案', async () => {
+  const { ListSource } = load(path.join(etsDir, 'components/ListSource.ets'));
+  const { uiResourceText } = load(path.join(etsDir, 'components/ResourceText.ets'));
+  const strings = {
+    'app.string.download_failed': '下载失败：%s',
+    'app.string.err_http': '服务器返回 %s'
+  };
+  const resourceOf = (key, ...params) => ({ id: -1, type: -1, params: [key, ...params] });
+  const errorsFile = path.join(featureDir, 'ProfileErrors.ets');
+  const { describeError } = load(errorsFile, `// nested-resource-test\n${fs.readFileSync(errorsFile, 'utf8')}`,
+    { $r: resourceOf });
+  const formatTemplate = (name, ...args) => {
+    const template = strings[`app.string.${name}`];
+    assert.ok(template !== undefined, `unexpected string ${name}`);
+    let index = 0;
+    return template.replace(/%s/g, () => {
+      const value = args[index++];
+      assert.equal(typeof value, 'string', 'format arg must already be resolved string');
+      return value;
+    });
+  };
+  const makeUiContext = (bucket) => ({
+    getPromptAction: () => ({ showToast: ({ message }) => bucket.push(message) }),
+    getHostContext: () => ({ resourceManager: { getStringByNameSync: formatTemplate } })
+  });
+  const freshControl = (name, overrides) => {
+    const file = path.join(featureDir, `${name}.ets`);
+    const text = fs.readFileSync(file, 'utf8').replace(new RegExp(`\\bstruct\\s+${name}\\b`), `class ${name}`);
+    const ast = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+    const declaration = ast.statements.find(node => ts.isClassDeclaration(node) && node.name?.text === name);
+    const members = declaration.members.filter(member => {
+      const decorators = ts.getDecorators(member) ?? [];
+      return member.name !== undefined && member.name.getText(ast) !== 'build' &&
+        (ts.isPropertyDeclaration(member) || ts.isMethodDeclaration(member) || ts.isGetAccessorDeclaration(member)) &&
+        !decorators.some(decorator => decorator.expression.getText(ast) === 'Builder');
+    }).map(member => {
+      const decorators = ts.getDecorators(member) ?? [];
+      return text.slice(decorators.at(-1)?.end ?? member.getStart(ast), member.end);
+    }).join('\n');
+    return load(file, `// nested-resource-test\nexport class ${name} {\n${members}\n}`, overrides)[name];
+  };
+
+  const ListPage = freshControl('ProfilesPage', {
+    ListSource, describeError, uiResourceText, qrScanSupported: () => true, $r: resourceOf,
+    appAppearance: testAppearance, setInterval: () => 1, clearInterval: () => {}
+  });
+  const listToasts = [];
+  const listPage = new ListPage();
+  listPage.store = { applyError: '', update: async () => 'http:400' };
+  listPage.getUIContext = () => makeUiContext(listToasts);
+  listPage.visible = true;
+  listPage.clockVisible(true);
+  await listPage.update({ id: 'p1' });
+  assert.deepEqual(listToasts, ['下载失败：服务器返回 400']);
+  listPage.aboutToDisappear();
+
+  const OverviewPage = freshControl('ProfileOverviewPage', {
+    describeError, uiResourceText, $r: resourceOf, appAppearance: testAppearance,
+    setInterval: () => 1, clearInterval: () => {}
+  });
+  const overviewToasts = [];
+  const overviewPage = new OverviewPage();
+  overviewPage.profileId = 'p1';
+  overviewPage.store = { pending: '', find: () => ({ id: 'p1', updating: false }), update: async () => 'http:400' };
+  overviewPage.getUIContext = () => makeUiContext(overviewToasts);
+  overviewPage.visible = true;
+  await overviewPage.update();
+  assert.deepEqual(overviewToasts, ['下载失败：服务器返回 400']);
 });
 
 

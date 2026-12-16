@@ -1,6 +1,7 @@
 import { common } from '@kit.AbilityKit';
 import { AppearanceState, appAppearance } from '../../components/AppearanceState';
 import { DestinationTitle } from '../../components/DestinationTitle';
+import { uiResourceText } from '../../components/ResourceText';
 import {
   HEADER_MENU_FONT, HEADER_MENU_RADIUS, HEADER_MENU_WIDTH, HeaderMoreButton
 } from '../../components/HeaderMenu';
@@ -84,7 +85,10 @@ export struct ScriptsPage {
   }
 
   private toast(message: ResourceStr): void {
-    if (this.shown && this.foreground) { this.getUIContext().getPromptAction().showToast({ message: message }); }
+    if (this.shown && this.foreground) {
+      const ui = this.getUIContext();
+      ui.getPromptAction().showToast({ message: uiResourceText(ui, message) });
+    }
   }
 
   /** 页面在前台且没开减弱动态时，列表增删和区块切换才带动画。 */
@@ -215,7 +219,10 @@ export struct ScriptsPage {
         try {
           const applied = await applyConfigScript(this.context.filesDir, store, '', item.id);
           this.toast(applied ? $r('app.string.script_applied') : $r('app.string.script_synced'));
-        } catch (error) { this.toast($r('app.string.script_saved_apply_error', configScriptError(error as Object))); }
+        } catch (error) {
+          this.toast($r('app.string.script_saved_apply_error',
+            uiResourceText(this.getUIContext(), configScriptError(error as Object))));
+        }
       } else { this.toast($r('app.string.script_saved')); }
     } catch (error) {
       if (this.urlShown) { this.urlIssue = configScriptError(error as Object); }

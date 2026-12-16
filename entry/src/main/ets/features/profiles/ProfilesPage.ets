@@ -4,6 +4,7 @@ import { pasteboard } from '@kit.BasicServicesKit';
 import { VergaGlyph } from '../../components/VergaGlyph';
 import { qrScanSupported, readProfileQrPhoto, scanProfileQr } from '../../client/ProfileQrScanner';
 import { ListSource } from '../../components/ListSource';
+import { uiResourceText } from '../../components/ResourceText';
 import { measureRowRect, rowCornerRadii } from '../../components/RowExpandTransition';
 import {
   PrimaryButton, SecondaryButton, SETTLE_SPRING, SheetOptionCard, SheetOptionItem, SheetTitleBar
@@ -133,7 +134,8 @@ export struct ProfilesPage {
     this.reportedApplyError = this.pendingResultError;
     if (result.failures.length === 1) {
       const failure = result.failures[0];
-      this.toast($r('app.string.profile_update_failed', failure.name, describeError(failure.error)));
+      this.toast($r('app.string.profile_update_failed', failure.name,
+        uiResourceText(this.getUIContext(), describeError(failure.error))));
     } else {
       this.resultShown = true;
     }
@@ -154,7 +156,10 @@ export struct ProfilesPage {
   }
 
   private toast(message: ResourceStr): void {
-    if (this.visible && this.clockInView) { this.getUIContext().getPromptAction().showToast({ message: message }); }
+    if (this.visible && this.clockInView) {
+      const ui = this.getUIContext();
+      ui.getPromptAction().showToast({ message: uiResourceText(ui, message) });
+    }
   }
   private openAdd(source: string = '', origin?: ProfileRowOrigin): void {
     if (!this.scanningQr) { this.onImport(source, origin); }
@@ -258,7 +263,8 @@ export struct ProfilesPage {
     try {
       const failure = await this.store.importLocal();
       this.reportResult(failure, undefined,
-        failure === undefined ? undefined : $r('app.string.import_failed', describeError(failure)));
+        failure === undefined ? undefined :
+          $r('app.string.import_failed', uiResourceText(this.getUIContext(), describeError(failure))));
     } finally { this.activeActions--; this.consumeApplyError(); }
   }
   private async select(item: ProfileItem): Promise<void> {
@@ -266,7 +272,8 @@ export struct ProfilesPage {
     try {
       const failure = await this.store.select(item.id);
       this.reportResult(failure, undefined,
-        failure === undefined ? undefined : $r('app.string.profile_switch_failed', describeError(failure)));
+        failure === undefined ? undefined :
+          $r('app.string.profile_switch_failed', uiResourceText(this.getUIContext(), describeError(failure))));
     } finally { this.activeActions--; this.consumeApplyError(); }
   }
   private async update(item: ProfileItem): Promise<void> {
@@ -274,7 +281,8 @@ export struct ProfilesPage {
     try {
       const failure = await this.store.update(item.id);
       this.reportResult(failure, $r('app.string.profile_updated_toast'),
-        failure === undefined ? undefined : $r('app.string.download_failed', describeError(failure)));
+        failure === undefined ? undefined :
+          $r('app.string.download_failed', uiResourceText(this.getUIContext(), describeError(failure))));
     } finally { this.activeActions--; this.consumeApplyError(); }
   }
   private async updateAll(): Promise<void> {
@@ -473,7 +481,7 @@ export struct ProfilesPage {
     } else if (this.store.loadError !== '') {
       ListItem() {
         Column({ space: 12 }) {
-          Text($r('app.string.profile_load_error', describeError(this.store.loadError)))
+          Text($r('app.string.profile_load_error', uiResourceText(this.getUIContext(), describeError(this.store.loadError))))
             .fontFamily(this.appStyle.fontFamily).fontColor($r('app.color.status_error'))
           Button($r('app.string.action_update')).stateEffect(false).attributeModifier(this.appStyle.buttonLight('brand'))
               .fontFamily(this.appStyle.fontFamily)

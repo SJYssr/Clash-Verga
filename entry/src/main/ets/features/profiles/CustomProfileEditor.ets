@@ -209,7 +209,10 @@ export struct CustomProfileEditor {
   }
 
   private toast(message: ResourceStr): void {
-    if (this.active) { this.getUIContext().getPromptAction().showToast({ message: message }); }
+    if (this.active) {
+      const ui = this.getUIContext();
+      ui.getPromptAction().showToast({ message: uiResourceText(ui, message) });
+    }
   }
 
   private publish(next: CustomProfileView): void {

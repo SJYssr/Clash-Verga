@@ -3,6 +3,7 @@ import { common } from '@kit.AbilityKit';
 import { applyConfigScript } from '../../shared/profiles/ScriptApply';
 import { AppearanceState, appAppearance } from '../../components/AppearanceState';
 import { DestinationTitle } from '../../components/DestinationTitle';
+import { uiResourceText } from '../../components/ResourceText';
 import { ScrollDestination } from '../../components/ScrollDestination';
 import { PrimaryButton, SecondaryButton, SheetTitleBar } from '../../components/SheetParts';
 import { SourceCodeEditor, SourceCodeEditorController } from '../../components/SourceCodeEditor';
@@ -69,7 +70,10 @@ export struct ScriptEditorPage {
   }
 
   private toast(message: ResourceStr): void {
-    if (this.mounted && this.foreground) { this.getUIContext().getPromptAction().showToast({ message: message }); }
+    if (this.mounted && this.foreground) {
+      const ui = this.getUIContext();
+      ui.getPromptAction().showToast({ message: uiResourceText(ui, message) });
+    }
   }
 
   private editName(saveAfter: boolean): void {
@@ -99,7 +103,8 @@ export struct ScriptEditorPage {
             feedback = $r('app.string.script_applied');
           }
         } catch (error) {
-          feedback = $r('app.string.script_saved_apply_error', configScriptError(error as Object));
+          feedback = $r('app.string.script_saved_apply_error',
+            uiResourceText(this.getUIContext(), configScriptError(error as Object)));
         }
       }
       this.toast(feedback);

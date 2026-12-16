@@ -65,7 +65,10 @@ export struct ProfileOverviewPage {
   }
 
   private toast(message: ResourceStr): void {
-    if (this.visible) { this.getUIContext().getPromptAction().showToast({ message: message }); }
+    if (this.visible) {
+      const ui = this.getUIContext();
+      ui.getPromptAction().showToast({ message: uiResourceText(ui, message) });
+    }
   }
 
   private async select(): Promise<void> {
@@ -73,8 +76,9 @@ export struct ProfileOverviewPage {
     this.selecting = true;
     try {
       const failure = await this.store.select(this.profileId);
-      if (failure !== undefined) { this.toast($r('app.string.profile_switch_failed', describeError(failure))); }
-      else if (this.visible) { this.onClose(); }
+      if (failure !== undefined) {
+        this.toast($r('app.string.profile_switch_failed', uiResourceText(this.getUIContext(), describeError(failure))));
+      } else if (this.visible) { this.onClose(); }
     } finally { this.selecting = false; }
   }
 
@@ -82,7 +86,7 @@ export struct ProfileOverviewPage {
     if (this.busy) { return; }
     const failure = await this.store.update(this.profileId);
     if (failure !== undefined) {
-      this.toast($r('app.string.download_failed', describeError(failure)));
+      this.toast($r('app.string.download_failed', uiResourceText(this.getUIContext(), describeError(failure))));
     } else if (this.visible) {
       this.toast($r('app.string.profile_updated_toast'));
       this.onClose();

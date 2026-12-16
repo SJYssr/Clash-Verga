@@ -9,6 +9,7 @@ import {
 } from '../../client/RuntimeProviders';
 import { AppearanceState, appAppearance } from '../../components/AppearanceState';
 import { formatBytes, formatDate, formatDateTime, splitBytes } from '../../components/Format';
+import { uiResourceText } from '../../components/ResourceText';
 import { PAGE_GUTTER } from '../../components/Theme';
 import { hostOf } from '../../shared/profiles/Download';
 import { errorString } from '../../shared/profiles/Errors';
@@ -359,7 +360,10 @@ export struct ProfileDetails {
   }
 
   private toast(message: ResourceStr): void {
-    if (this.visible) { this.getUIContext().getPromptAction().showToast({ message: message }); }
+    if (this.visible) {
+      const ui = this.getUIContext();
+      ui.getPromptAction().showToast({ message: uiResourceText(ui, message) });
+    }
   }
 
   private toastFailure(failure: string): void { this.toast(describeError(failure)); }

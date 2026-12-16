@@ -4,6 +4,7 @@ import { errorString } from '../shared/profiles/Errors';
 import { describeError } from '../features/profiles/ProfileErrors';
 import { common } from '@kit.AbilityKit';
 import { AppearanceState, appAppearance } from '../components/AppearanceState';
+import { uiResourceText } from '../components/ResourceText';
 import { connection, Connection } from '../client/Connection';
 import { generalSettingsState } from '../client/GeneralSettings';
 import { exitIpProbe } from '../client/ExitIp';
@@ -104,8 +105,10 @@ export struct DashboardTab {
       this.addShown = true;
     }
     if (this.pendingError !== '') {
-      this.getUIContext().getPromptAction().showToast({
-        message: $r('app.string.import_failed', describeError(this.pendingError))
+      const ui = this.getUIContext();
+      ui.getPromptAction().showToast({
+        message: uiResourceText(ui,
+          $r('app.string.import_failed', uiResourceText(ui, describeError(this.pendingError))))
       });
       this.pendingError = '';
     }

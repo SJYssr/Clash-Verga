@@ -1,7 +1,7 @@
 import { common } from '@kit.AbilityKit';
 import { UIContext } from '@kit.ArkUI';
 
-function collectResourceArgs(params: Object[] | undefined, start: number): Array<string | number> {
+function collectResourceArgs(context: UIContext, params: Object[] | undefined, start: number): Array<string | number> {
   const args: Array<string | number> = [];
   if (params === undefined) {
     return args;
@@ -10,6 +10,12 @@ function collectResourceArgs(params: Object[] | undefined, start: number): Array
     const argument: Object = params[index];
     if (typeof argument === 'string' || typeof argument === 'number') {
       args.push(argument);
+    } else if (typeof argument === 'object' && argument !== null) {
+      // 嵌套的 $r(...) 参数在原生 ResourceManager 中无法直接填入 %s，需先递归展开为字符串。
+      const nested = argument as Resource;
+      if (typeof nested.id === 'number') {
+        args.push(uiResourceText(context, nested));
+      }
     }
   }
   return args;
@@ -30,9 +36,9 @@ export function uiResourceText(context: UIContext, text: ResourceStr): string {
     if (name === '') {
       return '';
     }
-    const args = collectResourceArgs(text.params, 1);
+    const args = collectResourceArgs(context, text.params, 1);
     return args.length > 0 ? manager.getStringByNameSync(name, ...args) : manager.getStringByNameSync(name);
   }
-  const args = collectResourceArgs(text.params, 0);
+  const args = collectResourceArgs(context, text.params, 0);
   return args.length > 0 ? manager.getStringSync(text.id, ...args) : manager.getStringSync(text.id);
 }

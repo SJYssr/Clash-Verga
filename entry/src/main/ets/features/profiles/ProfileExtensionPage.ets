@@ -4,6 +4,7 @@ import { profileAddedRules, readAddedRules } from '../../client/AddedRules';
 import { getRuntimeStatus } from '../../client/Controller';
 import { AppearanceState, appAppearance } from '../../components/AppearanceState';
 import { DestinationTitle } from '../../components/DestinationTitle';
+import { uiResourceText } from '../../components/ResourceText';
 import { ScrollDestination } from '../../components/ScrollDestination';
 import { ListSource } from '../../components/ListSource';
 import { ListRow } from '../../components/ListRow';
@@ -135,7 +136,8 @@ export struct ProfileExtensionPage {
       this.changed = true;
     } catch (error) {
       if (this.shown && this.foreground) {
-        this.getUIContext().getPromptAction().showToast({ message: configScriptError(error as Object) });
+        const ui = this.getUIContext();
+        ui.getPromptAction().showToast({ message: uiResourceText(ui, configScriptError(error as Object)) });
       }
       this.refresh();
     } finally { this.saving = false; }
@@ -144,7 +146,8 @@ export struct ProfileExtensionPage {
   private async apply(leaving: boolean): Promise<void> {
     if (this.applying || this.saving || (!leaving && (!this.pending() || this.missing()))) { return; }
     this.applying = true;
-    const prompt = this.getUIContext().getPromptAction();
+    const ui = this.getUIContext();
+    const prompt = ui.getPromptAction();
     const id = this.profileId;
     let message: ResourceStr = '';
     try {
@@ -158,10 +161,13 @@ export struct ProfileExtensionPage {
         this.openedStandardRules = false;
         if (!leaving) { message = $r('app.string.script_applied'); }
       } else if (!leaving) { message = $r('app.string.script_pending_core'); }
-    } catch (error) { message = $r('app.string.script_saved_apply_error', configScriptError(error as Object)); }
-    finally {
+    } catch (error) {
+      message = $r('app.string.script_saved_apply_error', uiResourceText(ui, configScriptError(error as Object)));
+    } finally {
       this.applying = false;
-      if (message !== '' && this.foreground && (leaving || this.shown)) { prompt.showToast({ message: message }); }
+      if (message !== '' && this.foreground && (leaving || this.shown)) {
+        prompt.showToast({ message: uiResourceText(ui, message) });
+      }
     }
   }
 

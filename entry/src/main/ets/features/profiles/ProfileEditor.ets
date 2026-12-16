@@ -1,6 +1,7 @@
 import { AppearanceState, appAppearance } from '../../components/AppearanceState';
 import { UIContext } from '@kit.ArkUI';
 import { formatDateTime } from '../../components/Format';
+import { uiResourceText } from '../../components/ResourceText';
 import { HEADER_ACTION, HEADER_ICON_SIZE, PAGE_GUTTER } from '../../components/Theme';
 import { errorString } from '../../shared/profiles/Errors';
 import { describeError } from './ProfileErrors';
@@ -71,7 +72,10 @@ export struct ProfileEditor {
   }
 
   private toast(message: ResourceStr): void {
-    if (this.appeared && this.visible) { this.getUIContext().getPromptAction().showToast({ message: message }); }
+    if (this.appeared && this.visible) {
+      const ui = this.getUIContext();
+      ui.getPromptAction().showToast({ message: uiResourceText(ui, message) });
+    }
   }
 
   private reportFailure(failure: string): void {
