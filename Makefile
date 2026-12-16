@@ -1,4 +1,4 @@
-# ArkClash 构建入口：本地开发和 CI 都只调用这里的目标。
+# Clash Verga 的本地开发与 CI 共用这些构建目标。
 .DEFAULT_GOAL := help
 MODE ?= debug
 ABI ?= arm64-v8a
@@ -39,7 +39,7 @@ run: install ## 安装并启动
 log: ## 跟踪内核与 VPN 进程日志
 	scripts/device.sh log
 
-vpn-exits: ## 查看设备留存的 ArkClash VPN 进程退出记录（可指定 HDC_TARGET）
+vpn-exits: ## 查看设备留存的 Clash Verga VPN 进程退出记录（可指定 HDC_TARGET）
 	@scripts/device.sh vpn-exits
 
 lint: ## 代码检查（CHECKS=all|go|shell|arch|arkts|actions|commits|vuln，可多个）

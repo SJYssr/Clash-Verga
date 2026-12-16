@@ -21,5 +21,5 @@ export const version: () => string;
  */
 export const onCommand: (handler: (id: number, name: string, body: string) => void) => void;
 export const reply: (id: number, status: number, body: string) => void;
-/** 推一条事件（JSON 对象）给订阅 /arkclash/events 的界面。 */
+/** 向订阅控制器事件流的界面推送单个 JSON 对象。 */
 export const emit: (eventJson: string) => void;

@@ -118,7 +118,7 @@ func ComposeRawConfig(rawCfg *mihomoConfig.RawConfig, opts StartOptions) error {
 	return nil
 }
 
-// ApplyOverrides forces the settings ArkClash owns, whatever the profile says.
+// ApplyOverrides 让 Clash Verga 接管的设置始终优先于订阅文件中的同名选项。
 func ApplyOverrides(rawCfg *mihomoConfig.RawConfig, opts StartOptions) {
 	opts.General.Apply(rawCfg)
 	// The TUN is created by VpnExtensionAbility and handed over as an fd, so the

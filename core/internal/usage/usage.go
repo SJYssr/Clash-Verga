@@ -95,7 +95,7 @@ type streamFrame struct {
 	BreakdownRev uint64 `json:"breakdownRev"`
 }
 
-// BreakdownResponse 是 GET /arkclash/usage/breakdown 按 [startHour, endHour) 聚合后的排行结果。
+// BreakdownResponse 是控制器子路由 GET /usage/breakdown 按 [startHour, endHour) 聚合的流量排行。
 type BreakdownResponse struct {
 	StartHour    int64        `json:"startHour"`
 	EndHour      int64        `json:"endHour"`

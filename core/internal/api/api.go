@@ -1,4 +1,4 @@
-// Package api 负责 /arkclash/* 控制面路由装配、跨进程存储锁中间件与 HTTP 编解码，不持有核心锁。
+// Package api 负责 Clash Verga 内部控制器的路由装配、跨进程存储锁中间件与 HTTP 编解码，不持有核心锁。
 package api
 
 import (
@@ -52,8 +52,8 @@ func New(eng *engine.Engine) *Server {
 	}
 }
 
-// InstallOnce 在进程生命周期内最多向 mihomo 全局路由列表注册一次 /arkclash 挂载回调并开启 EmbedMode，
-// 防止连续 Start/Stop 或多次测试调用导致 chi 重复挂载 /arkclash 触发 panic。
+// InstallOnce 每次替换当前服务实例，但在同一进程内只开启一次 EmbedMode 并注册一次路由回调。
+// 连续启停内核或重复运行测试时，重复挂载同一子路由会让 chi 触发 panic。
 func InstallOnce(eng *engine.Engine) *Server {
 	srv := New(eng)
 	installedServer.Store(srv)
@@ -86,7 +86,7 @@ func (s *Server) subfetchView() subfetch.RuntimeView {
 	}
 }
 
-// Mount 将全部 /arkclash/* 路由显式挂载到给定 chi.Router。
+// Mount 将应用的控制接口统一挂到给定 chi.Router 的独立子路由下。
 func (s *Server) Mount(r chi.Router) {
 	r.Route("/arkclash", func(r chi.Router) {
 		r.Get("/status", s.getStatus)

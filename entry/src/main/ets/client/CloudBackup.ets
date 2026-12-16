@@ -1,6 +1,5 @@
-// 华为云空间端云文件协同封装：复用 BackupService 将原子 ZIP 归档写入 context.cloudFileDir
-// （/data/storage/el2/cloud/arkclash-backup.zip），通过 cloudSync.FileSync 触发并跟踪真实同步进度；
-// 仅在云空间目录中确实存在归档且同步完成（或系统确认已上云）时才标记 synced，不伪造同步成功。
+// BackupService 将 ZIP 原子写入 context.cloudFileDir 后，仍需通过 cloudSync.FileSync 跟踪上传。
+// 仅当归档存在且同步完成或系统确认已上云时，Clash Verga 才将备份标记为 synced。
 import { common, Want } from '@kit.AbilityKit';
 import { preferences } from '@kit.ArkData';
 import { BusinessError } from '@kit.BasicServicesKit';

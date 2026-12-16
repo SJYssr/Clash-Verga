@@ -1381,7 +1381,7 @@ test('日志中文搜索、详情快照和单条复制独立于完整实时导�
     const redactedCore = cachedCore.map(redactLogRecord);
     assert.ok(!redactedCore[0].detail.includes('203.0.113.10') && !redactedCore[0].detail.includes('origin.secret.example'));
     assert.ok(!redactedCore[0].detail.includes('2001:db8') && redactedCore[0].source === '…');
-    assert.equal(await exportDiagnostics(h.context, ['# ArkClash diagnostics', 'redaction: on'], [], redactedCore, []), true);
+    assert.equal(await exportDiagnostics(h.context, ['# Clash Verga diagnostics', 'redaction: on'], [], redactedCore, []), true);
     assert.ok(!exported.includes('origin.secret.example') && !exported.includes('sub.example') &&
       !exported.includes('203.0.113.10') && !exported.includes('198.18.0.1') && !exported.includes('2001:db8'), exported);
     assert.ok(exported.includes('lookup …') && exported.includes('https://…') && exported.includes('20:05:12'), exported);

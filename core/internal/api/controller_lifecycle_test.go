@@ -100,7 +100,7 @@ func TestLifecycleControllerServesArkClashStatusAndBlocksEmbedRoutes(t *testing.
 
 	checkRunning := func(secret string) string {
 		t.Helper()
-		// 有效凭据命中 /arkclash/status，返回当前 boot 快照。
+		// 使用有效凭据访问控制器的 /status 子路由，应返回本次启动的快照。
 		req, err := http.NewRequest(http.MethodGet, "http://"+options.Controller+"/arkclash/status", nil)
 		if err != nil {
 			t.Fatal(err)

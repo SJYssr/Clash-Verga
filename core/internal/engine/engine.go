@@ -1,4 +1,4 @@
-// Package engine 承载 ArkClash 内核单一状态机（Engine）、核心锁原语、热切换事务与运行态资源管理。
+// Package engine 通过单一状态机（Engine）管理 Clash Verga 的内核状态、核心锁、热切换事务和运行时资源。
 // 全内核唯一持核心锁（lifecycle / mu）的包，所有跨子系统锁序严格向下。
 package engine
 

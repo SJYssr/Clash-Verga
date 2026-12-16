@@ -7,7 +7,7 @@ interface ErrorBody {
   message?: string;
 }
 
-/** 非 2xx 时抛出 Error，message 优先用响应里的 message（ArkClash 自有接口的错误格式）。 */
+/** 非 2xx 响应优先采用控制器返回的 message，缺失时用请求路径和 HTTP 状态码说明错误。 */
 export async function call(filesDir: string, method: http.RequestMethod, path: string, body?: string,
   timeoutMs: number = TIMEOUT_MS, maxLimit?: number): Promise<string> {
   const runtime = await readRuntime(filesDir);

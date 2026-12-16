@@ -81,7 +81,7 @@ export class ConnectionStats {
   }
 }
 
-/** /arkclash/memory 同时推送 VPN 进程 PSS + SwapPss 与 RSS，与界面进程 hidebug 口径一致。 */
+/** 内核同时推送 VPN 进程的 PSS + SwapPss 和 RSS，便于与界面进程的 hidebug 数据按相同口径比较。 */
 @ObservedV2
 export class MemoryStats {
   @Trace coreBytes: number = 0;

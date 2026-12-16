@@ -339,8 +339,8 @@ export class AccessControlDraft {
   }
 
   /**
-   * 实际保存的模式：「仅代理所选」名单为空时按关闭保存。空白名单交给系统等于不限制任何应用，
-   * 还会让 ArkClash 自身也走 VPN；名单本身照常保留，下次开启还能接着选。
+   * 系统将空白名单视为允许全部应用，Clash Verga 自身的流量也会进入 VPN。
+   * 因此「仅代理所选」未选中任何应用时按关闭保存，保留已编辑的名单供下次使用。
    */
   savedMode(): VpnAppAccessMode {
     return this.mode === 'trusted' && this.trusted.length === 0 ? 'off' : this.mode;

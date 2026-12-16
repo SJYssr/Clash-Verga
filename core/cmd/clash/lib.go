@@ -1,14 +1,13 @@
 //go:build ohos
 
-// Package main builds libclash.so, the mihomo core loaded by ArkClash's
-// VpnExtensionAbility. The exported C API is declared in arkclash.h; keep the
-// two in sync.
+// Package main 将 mihomo 编译为 libclash.so，仅由 Clash Verga 的 VPN 扩展加载。
+// C 接口须与 core 目录的公共头文件同步，调用方须通过库导出的释放函数回收非空指针返回值。
 package main
 
 /*
 #include <stdlib.h>
 
-// 必须和 arkclash.h 里的声明一致。
+// 命令回调的参数顺序与类型须和公共头文件一致。
 typedef void (*ArkClashCommandHandler)(long long id, const char *name, const char *body);
 
 static void arkclashCallCommandHandler(ArkClashCommandHandler h, long long id, const char *name, const char *body) {
@@ -80,8 +79,7 @@ func errorString(err error) *C.char {
 	return C.CString(err.Error())
 }
 
-// ArkClashStart starts the core. It returns NULL on success or an error
-// message that the caller must release with ArkClashFree.
+// 启动成功返回 NULL。选项解析或内核启动失败时，调用方负责释放错误字符串。
 //
 //export ArkClashStart
 func ArkClashStart(optionsJSON *C.char) *C.char {
@@ -171,8 +169,8 @@ func ArkClashRuntimeStatus() *C.char {
 	return C.CString(runtimeEngine.RuntimeStatusJSON())
 }
 
-// ArkClashReload 热切换到 path 指向的配置，profile 是它的编号。成功返回 NULL，
-// 否则返回错误信息，调用方用 ArkClashFree 释放。
+// 热切换到 path 指向的配置，profile 为目标编号。expectedProfile 传 NULL 时跳过当前编号校验，
+// 传空串则要求当前无配置。成功返回 NULL，失败返回需由调用方释放的错误信息。
 //
 //export ArkClashReload
 func ArkClashReload(path, profile, expectedProfile *C.char) *C.char {
@@ -187,8 +185,8 @@ func ArkClashReload(path, profile, expectedProfile *C.char) *C.char {
 	return errorString(err)
 }
 
-// ArkClashPrefetch 预先下载 path 里还没下载过的 rule-provider（见 prefetch）。返回 JSON
-// {"downloaded":n} 或 {"error":"..."}，用 ArkClashFree 释放。会阻塞到下载结束，只能在工作线程上调用。
+// 预下载配置文件 path 引用且本地缺失的 rule-provider。下载结束前会阻塞，只能在工作线程上调用。
+// 返回的 JSON 包含下载数量，失败时还包含错误信息，由调用方负责释放。
 //
 //export ArkClashPrefetch
 func ArkClashPrefetch(path *C.char) *C.char {
@@ -204,8 +202,8 @@ func ArkClashPrefetch(path *C.char) *C.char {
 	return C.CString(string(data))
 }
 
-// ArkClashFetch 经内核下载或处理系统下载的订阅正文，参数和结果见 subfetch.Request、subfetch.Result。
-// 返回值由调用方用 ArkClashFree 释放。会阻塞到请求结束，只能在工作线程上调用。
+// 由内核下载订阅或处理系统已下载的正文，参数和结果分别见 subfetch.Request 和 subfetch.Result。
+// 请求结束前会阻塞，只能在工作线程上调用。返回的 JSON 由调用方负责释放。
 //
 //export ArkClashFetch
 func ArkClashFetch(requestJSON *C.char) *C.char {
@@ -220,8 +218,8 @@ func ArkClashFetch(requestJSON *C.char) *C.char {
 	return C.CString(string(data))
 }
 
-// ArkClashSetCommandHandler 登记处理订阅类命令的回调。回调在 Go 的线程上调用，name 和 body
-// 只在回调期间有效；处理完后用 ArkClashReply 回复同一个 id。
+// 订阅和 VPN 命令回调运行在 Go 线程上，name 和 body 仅在回调期间有效。
+// 异步处理须先复制这两个参数，回复时沿用原命令的 id。
 //
 //export ArkClashSetCommandHandler
 func ArkClashSetCommandHandler(handler C.ArkClashCommandHandler) {
@@ -238,21 +236,21 @@ func ArkClashSetCommandHandler(handler C.ArkClashCommandHandler) {
 	})
 }
 
-// ArkClashReply 回复一条命令；请求已超时或断开时直接丢弃。body 由调用方保留所有权。
+// 原请求超时或断开后丢弃迟到的回复。body 仍归调用方所有。
 //
 //export ArkClashReply
 func ArkClashReply(id C.longlong, status C.int, body *C.char) {
 	ctrl.ReplyCommand(int64(id), int(status), []byte(C.GoString(body)))
 }
 
-// ArkClashEmit 由 VPN 进程的 ArkTS 推送一条事件（JSON 对象），body 由调用方保留所有权。
+// VPN 进程的 ArkTS 通过此接口推送 JSON 事件，event 仍归调用方所有。
 //
 //export ArkClashEmit
 func ArkClashEmit(event *C.char) {
 	ctrl.EmitRaw([]byte(C.GoString(event)))
 }
 
-// ArkClashRunningProfile 返回正在运行的配置编号，没在运行时是空串。用 ArkClashFree 释放。
+// 没有运行中的配置时返回空串，调用方仍须释放。
 //
 //export ArkClashRunningProfile
 func ArkClashRunningProfile() *C.char {
@@ -260,7 +258,7 @@ func ArkClashRunningProfile() *C.char {
 	return C.CString(profile)
 }
 
-// ArkClashVersion returns the mihomo version. Release it with ArkClashFree.
+// 返回 mihomo 内核版本，字符串由调用方负责释放。
 //
 //export ArkClashVersion
 func ArkClashVersion() *C.char {

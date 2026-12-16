@@ -400,7 +400,7 @@ func readGeoRequest(r *http.Request, value any, fields ...string) error {
 	return nil
 }
 
-// RegisterRoutes 在 /arkclash 子路由上挂载全部 Geo 端点。
+// RegisterRoutes 在内部控制器的 /geo 子路由下挂载资源查询、设置、更新和事件接口。
 func RegisterRoutes(r chi.Router, load func() *Manager, applySettings func(expectedBootID, revision string) (*Snapshot, int, error)) {
 	r.Get("/geo", HandleGet(load))
 	r.Post("/geo/settings", HandlePostSettings(applySettings))

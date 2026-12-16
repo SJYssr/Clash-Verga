@@ -142,7 +142,7 @@ func NewHub() *Hub {
 	return &Hub{stats: make(map[*StatsSession]struct{})}
 }
 
-// RegisterRoutes 在 /arkclash 子路由上挂载全部诊断 HTTP/WS 端点。
+// RegisterRoutes 在内部控制器的 /diagnostics 子路由下挂载诊断请求和数据流接口。
 func (h *Hub) RegisterRoutes(r chi.Router) {
 	r.Get("/diagnostics/capture", h.GetCapture)
 	r.Get("/diagnostics/stats", h.GetStats)

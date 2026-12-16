@@ -28,7 +28,7 @@ func lockPortableStorage(home string) (func(), error) {
 }
 
 // WithPortableMutation 在跨进程配置存储锁下执行写入并复核存储代次，
-// 同时供内部 /arkclash/* API 与 9090 外部面板复用，避免 api <-> engine 环依赖。
+// 供内部控制器与 9090 外部面板共用，避免 api 与 engine 循环依赖。
 func (e *Engine) WithPortableMutation(restore bool, fn func()) (int, error) {
 	view := e.View()
 	home := ""
