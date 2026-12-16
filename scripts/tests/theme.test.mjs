@@ -36,7 +36,10 @@ async function appearanceFixture(flush, system = { dark: false }) {
     '@kit.ArkData': { preferences: { getPreferences: async () => prefs } },
     '@kit.ArkUI': {
       uiAppearance: { getFontScale: () => 1, getDarkMode: () => system.dark ? 0 : 1, DarkMode: { ALWAYS_DARK: 0 } },
-      uiMaterial: { ImmersiveMaterial: class {}, ImmersiveStyle: {} }
+      uiMaterial: {
+        ImmersiveMaterial: class { constructor(options) { this.options = options; } },
+        ImmersiveStyle: { ULTRA_THIN: 0, THIN: 1, REGULAR: 2, THICK: 3 }
+      }
     },
     '@kit.LocalizationKit': {
       resourceManager: { getSysResourceManager: () => ({ getColorByNameSync: () => palette.DEFAULT_APPEARANCE_SEED }) }
@@ -216,6 +219,77 @@ test('悬浮导航的紫色光效在浅色和深色模式下分别为 100% 和 2
   assert.equal(appearancePalette(seed, false, false, 'vivid').tabLight, 0xFF7150E4);
   assert.equal(appearancePalette(seed, true, false, 'vivid').tabLight, 0x337150E4);
   assert.equal(appearancePalette(seed, true, true, 'vivid').tabLight, 0x337150E4);
+});
+
+test('按钮复用导航光色，深色切换与减弱动态生效，松手后不会残留补光', async () => {
+  const { state } = await appearanceFixture(async () => {});
+  const target = {
+    systemMaterial(material) { this.material = material; },
+    radialGradient(gradient) { this.gradient = gradient; }
+  };
+  state.reduceButtonMotion = false;
+  const normal = state.buttonLight();
+  assert.equal(normal, state.buttonLight());
+  normal.applyNormalAttribute(target);
+  assert.equal(target.material.options.interactive, true);
+  assert.equal(target.material.options.applyShadow, false);
+  assert.equal(target.material.options.lightEffect.color, 0xFF7150E4);
+  normal.applyPressedAttribute(target);
+  assert.equal(target.gradient.colors.at(-1)[0], '#007150E4', '渐变终点必须显式携带透明通道');
+  normal.applyNormalAttribute(target);
+  assert.equal(target.gradient, undefined);
+  await state.save(next => { next.mode = 'dark'; });
+  state.reduceButtonMotion = true;
+  for (const type of ['normal', 'inline', 'brand', 'native']) {
+    const effect = state.buttonLight(type);
+    effect.applyNormalAttribute(target);
+    assert.equal(target.material.options.interactive, false);
+    assert.equal(target.material.options.lightEffect.color, 0x337150E4);
+    effect.applyPressedAttribute(target);
+    assert.equal(target.gradient === undefined, type === 'native', '现有触点光层不重复补光');
+    effect.applyNormalAttribute(target);
+  }
+  const disabled = state.buttonLight('inline', false);
+  disabled.applyNormalAttribute(target);
+  disabled.applyPressedAttribute(target);
+  assert.equal(target.material, undefined);
+  assert.equal(target.gradient, undefined);
+});
+
+test('底栏横拖、折返和取消不切页，紧接的点按不受影响', () => {
+  const { TabTap } = loadComponent('TabTap');
+  const tap = new TabTap();
+  assert.equal(tap.allowsChange(), true);
+  tap.start(60, 20);
+  tap.move(66, 22);
+  tap.end(false);
+  assert.equal(tap.allowsChange(), true);
+  tap.start(60, 20);
+  tap.move(240, 20);
+  assert.equal(tap.allowsChange(), false);
+  tap.move(60, 20);
+  tap.end(false);
+  assert.equal(tap.allowsChange(), false);
+  tap.start(220, 20);
+  tap.end(false);
+  assert.equal(tap.allowsChange(), true);
+  tap.start(60, 20);
+  tap.end(true);
+  assert.equal(tap.allowsChange(), false);
+  tap.start(60, 20);
+  tap.move(60, 45);
+  assert.equal(tap.allowsChange(), false);
+});
+
+test('底栏滑块只跟随页签选择，首页模式控制仍可横向拖动', () => {
+  const source = file => readFileSync(new URL('../../entry/src/main/ets/' + file, import.meta.url), 'utf8');
+  const cell = source('components/VergaTab.ets');
+  const shell = source('pages/Index.ets');
+  assert.doesNotMatch(cell, /PanGesture|onTouch\(|offsetX|onActionUpdate/);
+  assert.match(cell, /this\.indicatorIndex - this\.index/);
+  assert.match(shell, /\.onSelected\(.*this\.tabIndicator = index/);
+  assert.match(shell, /\.scrollable\(false\)/);
+  assert.match(source('features/home/DashboardModeCard.ets'), /PanGesture/);
 });
 
 test('Verga provides complementary action, tab and rail colors in both schemes', () => {

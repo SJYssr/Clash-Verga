@@ -1,3 +1,4 @@
+import { TabTap } from '../components/TabTap';
 import { VergaTab } from '../components/VergaTab';
 import { shouldPrepareCore, VergePage } from '../features/home/VergeModel';
 import { dashboardSettings } from '../features/home/DashboardSettings';
@@ -111,6 +112,9 @@ struct Index {
   @Local private tabAlpha: number = 1;
   @Local stack: NavPathStack = new NavPathStack();
   @Local tab: number = Tab.Home;
+  // 由 HDS 的选择事件启动滑块，页面可见性仍等 onChange 确认，不从触点位置推算页签。
+  @Local private tabIndicator: number = Tab.Home;
+  private tabTap: TabTap = new TabTap();
   // 滑动转场进行中的目标页签：仅用于提前唤醒代理页加载，不修改绑定给 HdsTabs.index 的 tab 以免打断滑动动画。
   @Local private enteringTab: number = -1;
   @Local foreground: boolean = true;
@@ -136,6 +140,7 @@ struct Index {
   private activeRootOrigin: ActiveToolOrigin | undefined = undefined;
   private reductionListener: (enabled: boolean) => void = (enabled: boolean): void => {
     this.reduceMotion = enabled;
+    this.appStyle.reduceButtonMotion = enabled;
     if (enabled) {
       if (this.tabAlpha !== 1) {
         this.getUIContext().animateTo({ duration: 0 }, () => { this.tabAlpha = 1; });
@@ -155,6 +160,7 @@ struct Index {
 
   aboutToAppear(): void {
     this.reduceMotion = accessibility.isAnimationReduceEnabledSync();
+    this.appStyle.reduceButtonMotion = this.reduceMotion;
     accessibility.onAnimationReduceStateChange(this.reductionListener);
     this.profiles.load(this.context);
     this.conn.restore(this.context);
@@ -330,6 +336,7 @@ struct Index {
   }
 
   private switchTab(index: number): void {
+    this.tabIndicator = index;
     if (index === this.tab) { return; }
     if (this.appStyle.motion === 'fade' && !this.reduceMotion) {
       const ui = this.getUIContext();
@@ -677,10 +684,26 @@ struct Index {
       } })
   }
 
+  private trackTabTouch(event: TouchEvent): void {
+    if (event.type === TouchType.Cancel || event.touches.length > 1) {
+      this.tabTap.end(true);
+      return;
+    }
+    const touch = event.changedTouches[0] ?? event.touches[0];
+    if (touch !== undefined) {
+      if (event.type === TouchType.Down) { this.tabTap.start(touch.windowX, touch.windowY); }
+      else { this.tabTap.move(touch.windowX, touch.windowY); }
+    }
+    if (event.type === TouchType.Up) { this.tabTap.end(false); }
+  }
+
   @Builder
   TabItem(icon: string, label: Resource, index: number) {
     if (this.appStyle.config.iconSet === 'verga') {
-      VergaTab({ name: icon, label: label, selected: this.tab === index })
+      VergaTab({
+        name: icon, label: label, index: index, selected: this.tab === index,
+        indicatorIndex: this.tabIndicator, motion: this.foreground && !this.reduceMotion
+      }).onTouch((event: TouchEvent): void => this.trackTabTouch(event))
     } else {
       Column({ space: 2 }) {
         TabGlyph({ name: icon, selected: this.tab === index, motion: !this.reduceMotion && this.foreground })
@@ -800,6 +823,8 @@ struct Index {
         .barBackgroundColor(this.appStyle.floating ? Color.Transparent : this.appStyle.palette.cardBackground)
         .vertical(false)
         .barFloatingStyle(this.floatingStyle())
+        .onContentWillChange((): boolean => this.tabTap.allowsChange())
+        .onSelected((index: number): void => { this.tabIndicator = index; })
         .onAnimationStart((_index: number, targetIndex: number): void => {
           this.enteringTab = !this.reduceMotion && this.appStyle.motion !== 'fade' && targetIndex !== this.tab
             ? targetIndex : -1;
