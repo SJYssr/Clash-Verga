@@ -789,6 +789,10 @@
       "value": "保存"
     },
     {
+      "name": "action_saving",
+      "value": "保存中"
+    },
+    {
       "name": "action_replace_file",
       "value": "替换文件"
     },
@@ -2953,240 +2957,8 @@
       "value": "策略"
     },
     {
-      "name": "network_excluded_apps",
-      "value": "绕过 VPN 的应用"
-    },
-    {
       "name": "network_platform_unsupported",
       "value": "平台不支持"
-    },
-    {
-      "name": "network_invalid_bundle",
-      "value": "请输入有效的鸿蒙应用包名。"
-    },
-    {
-      "name": "network_app_limit",
-      "value": "最多可填写 %d 个应用。"
-    },
-    {
-      "name": "network_excluded_apps_hint",
-      "value": "每行填写一个应用包名，重新连接 VPN 后生效。"
-    },
-    {
-      "name": "access_control_title",
-      "value": "访问控制"
-    },
-    {
-      "name": "access_control_add_app",
-      "value": "添加应用"
-    },
-    {
-      "name": "access_control_common_apps",
-      "value": "常用应用"
-    },
-    {
-      "name": "access_control_results",
-      "value": "%d 个结果"
-    },
-    {
-      "name": "access_control_import_placeholder",
-      "value": "每行一个，例如\ncom.tencent.mqq"
-    },
-    {
-      "name": "access_control_state_on",
-      "value": "开启"
-    },
-    {
-      "name": "access_control_mode_off",
-      "value": "关闭"
-    },
-    {
-      "name": "access_control_mode_blocked",
-      "value": "黑名单"
-    },
-    {
-      "name": "access_control_mode_trusted",
-      "value": "白名单"
-    },
-    {
-      "name": "access_control_summary_blocked",
-      "value": "黑名单 · %d"
-    },
-    {
-      "name": "access_control_summary_trusted",
-      "value": "白名单 · %d"
-    },
-    {
-      "name": "access_control_import",
-      "value": "输入包名"
-    },
-    {
-      "name": "access_control_export",
-      "value": "复制名单"
-    },
-    {
-      "name": "access_control_select_visible",
-      "value": "全选可见"
-    },
-    {
-      "name": "access_control_unselect_visible",
-      "value": "取消全选"
-    },
-    {
-      "name": "access_control_clear_list",
-      "value": "清空名单"
-    },
-    {
-      "name": "access_control_search_hint",
-      "value": "名称或包名"
-    },
-    {
-      "name": "access_control_custom_app",
-      "value": "自定义包名"
-    },
-    {
-      "name": "access_control_pick_installed",
-      "value": "从已安装应用选择"
-    },
-    {
-      "name": "access_control_pick_short",
-      "value": "选择应用"
-    },
-    {
-      "name": "access_control_pick_done",
-      "value": "已添加 %d 个应用"
-    },
-    {
-      "name": "access_control_pick_unsupported",
-      "value": "此设备不支持系统应用选择器"
-    },
-    {
-      "name": "access_control_pick_failed",
-      "value": "无法打开系统应用选择器"
-    },
-    {
-      "name": "access_control_container_badge",
-      "value": "容器"
-    },
-    {
-      "name": "access_control_no_match",
-      "value": "没有找到“%s”"
-    },
-    {
-      "name": "access_control_import_replace",
-      "value": "替换名单"
-    },
-    {
-      "name": "access_control_import_confirm",
-      "value": "导入"
-    },
-    {
-      "name": "access_control_import_empty",
-      "value": "未识别到有效包名"
-    },
-    {
-      "name": "access_control_own_only",
-      "value": "Clash verga 自身无需加入"
-    },
-    {
-      "name": "access_control_import_done",
-      "value": "已导入 %d 个"
-    },
-    {
-      "name": "access_control_import_partial",
-      "value": "已导入 %d 个，忽略 %d 个"
-    },
-    {
-      "name": "access_control_import_own_skipped",
-      "value": "已导入 %d 个，已跳过 Clash verga 自身"
-    },
-    {
-      "name": "access_control_clipboard_empty",
-      "value": "剪贴板没有文本"
-    },
-    {
-      "name": "access_control_clipboard_failed",
-      "value": "读取剪贴板失败"
-    },
-    {
-      "name": "access_control_export_empty",
-      "value": "名单为空"
-    },
-    {
-      "name": "access_control_export_done",
-      "value": "已复制 %d 个包名"
-    },
-    {
-      "name": "access_control_export_failed",
-      "value": "复制失败"
-    },
-    {
-      "name": "access_control_empty_trusted",
-      "value": "至少选择 1 个应用"
-    },
-    {
-      "name": "access_control_emptied_off",
-      "value": "没有选择应用，已关闭访问控制"
-    },
-    {
-      "name": "access_control_unsaved_title",
-      "value": "保存修改？"
-    },
-    {
-      "name": "access_control_change_mode",
-      "value": "模式"
-    },
-    {
-      "name": "access_control_change_blocked",
-      "value": "黑名单应用"
-    },
-    {
-      "name": "access_control_change_trusted",
-      "value": "白名单应用"
-    },
-    {
-      "name": "access_control_change_added",
-      "value": "新增 %d 个"
-    },
-    {
-      "name": "access_control_change_removed",
-      "value": "移除 %d 个"
-    },
-    {
-      "name": "access_control_saving",
-      "value": "保存中"
-    },
-    {
-      "name": "access_control_cat_all",
-      "value": "全部"
-    },
-    {
-      "name": "access_control_cat_browser",
-      "value": "浏览器"
-    },
-    {
-      "name": "access_control_cat_container",
-      "value": "安卓容器"
-    },
-    {
-      "name": "access_control_cat_social",
-      "value": "社交"
-    },
-    {
-      "name": "access_control_cat_finance",
-      "value": "支付金融"
-    },
-    {
-      "name": "access_control_cat_shopping",
-      "value": "购物"
-    },
-    {
-      "name": "access_control_cat_life",
-      "value": "生活出行"
-    },
-    {
-      "name": "access_control_cat_media",
-      "value": "影音"
     },
     {
       "name": "network_background",
@@ -6825,18 +6597,6 @@
       "value": "仅前台"
     },
     {
-      "name": "tools_access_whitelist",
-      "value": "白名单 · %d"
-    },
-    {
-      "name": "tools_access_blacklist",
-      "value": "黑名单 · %d"
-    },
-    {
-      "name": "tools_state_off",
-      "value": "关闭"
-    },
-    {
       "name": "tools_count_rules",
       "value": "%d 条"
     },
@@ -6883,10 +6643,6 @@
     {
       "name": "tools_search_item_live_window",
       "value": "实况窗"
-    },
-    {
-      "name": "tools_search_item_whitelist",
-      "value": "白名单"
     },
     {
       "name": "tools_search_item_ipv6",

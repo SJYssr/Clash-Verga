@@ -532,7 +532,7 @@ export default class ClashVpnAbility extends VpnExtensionAbility {
       await this.checkOperation(operation);
       const defaults = new VpnNetworkSettings();
       defaults.stack = runtime.stack || defaults.stack;
-      const network = normalizeVpnNetworkSettings(runtime.network ?? defaults, this.context.applicationInfo.name, true);
+      const network = normalizeVpnNetworkSettings(runtime.network ?? defaults, true);
       const config = this.vpnConfig(network);
       phase = 'vpn_create_failed';
       this.platformNeedsCleanup = true;
@@ -576,9 +576,10 @@ export default class ClashVpnAbility extends VpnExtensionAbility {
   }
 
   private vpnConfig(network: VpnNetworkSettings): vpnExtension.VpnConfig {
-    const ownBundle = this.context.applicationInfo.name;
     const config: vpnExtension.VpnConfig = {
-      // 地址、前缀长度和 DNS 地址须与 core/tun.go 一致。
+      // 界面进程保持直连，出口与服务探测经 controller 交给内核按当前规则拨号。
+      blockedApplications: [this.context.applicationInfo.name],
+      // 地址、前缀长度和 DNS 地址须与 core/internal/engine/tun.go 一致。
       addresses: [{ address: { address: TUN_IPV4, family: FAMILY_IPV4 }, prefixLength: 30 }],
       routes: vpnRoutePrefixes(network).map((route: VpnRoutePrefix): networkConnection.RouteInfo => {
         const family = route.ipv6 ? FAMILY_IPV6 : FAMILY_IPV4;
@@ -594,15 +595,6 @@ export default class ClashVpnAbility extends VpnExtensionAbility {
       isIPv6Accepted: network.ipv6,
       mtu: network.mtu
     };
-    if (network.appAccessMode === 'trusted') {
-      // 白名单不含本应用以保持界面直连，也不设 blockedApplications（两字段互斥）。
-      config.trustedApplications = network.trustedApplications.slice();
-    } else if (network.appAccessMode === 'blocked') {
-      config.blockedApplications = [ownBundle].concat(network.excludedApplications);
-    } else {
-      // 界面进程保持直连；出口与服务探测经 controller 交给内核按当前规则拨号。
-      config.blockedApplications = [ownBundle];
-    }
     if (network.ipv6) {
       config.addresses.push({ address: { address: TUN_IPV6, family: FAMILY_IPV6 }, prefixLength: 126 });
       config.dnsAddresses?.push(TUN_IPV6_DNS);

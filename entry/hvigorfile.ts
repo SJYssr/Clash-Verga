@@ -3,8 +3,6 @@ import * as path from 'path';
 import { getNode, HvigorNode } from '@ohos/hvigor';
 import { hapTasks, OhosHapContext, OhosPluginId } from '@ohos/hvigor-ohos-plugin';
 
-const RESTRICTED_APP_PICKER_PERMISSION = 'ohos.permission.USE_FRAUD_APP_PICKER';
-
 // 内核版本只维护 core/go.mod 一处，构建期同步注入到 BuildProfile，供 UI 离线直连拉订阅时拼默认 User-Agent。
 function readMihomoVersion(): string {
   const goModPath = path.resolve(__dirname, '../core/go.mod');
@@ -48,13 +46,10 @@ getNode(__filename).afterNodeEvaluate((node: HvigorNode) => {
   profile.buildOption = buildOption;
   hapContext.setBuildProfileOpt(profile);
 
-  // 平板/PC 专用包去掉 phone 声明与仅限手机/平板的受限 ACL 权限（ADR-0046、#139）。
+  // 平板与 PC 的后台策略取决于安装包是否包含 phone 声明（ADR-0046）。
   if (variant === 'tablet-pc') {
     const moduleJson = hapContext.getModuleJsonOpt();
     moduleJson.module.deviceTypes = ['tablet', '2in1'];
-    moduleJson.module.requestPermissions = (moduleJson.module.requestPermissions ?? []).filter(
-      (item) => item.name !== RESTRICTED_APP_PICKER_PERMISSION
-    );
     hapContext.setModuleJsonOpt(moduleJson);
   }
 });

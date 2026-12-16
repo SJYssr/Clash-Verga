@@ -13,6 +13,29 @@ const NOTIFY_TG_PY = path.join(ROOT, 'scripts/ci/notify-telegram.py');
 const OVERRIDE_VER_PY = path.join(ROOT, 'scripts/ci/override-release-version.py');
 const GEN_ABOUT_DATA_MJS = path.join(ROOT, 'scripts/tools/gen-about-data.mjs');
 
+test('两种 HAP 只声明当前保活模式，均拒绝受限的应用选择器权限', () => {
+  const check = `
+import io, json, runpy, zipfile
+checks = runpy.run_path("scripts/ci/check-hap.py")
+def errors(variant, modes, permissions):
+    module = {
+        "deviceTypes": ["tablet", "2in1"] + (["phone"] if variant == "default" else []),
+        "abilities": [{"name": "EntryAbility", "backgroundModes": modes}],
+        "requestPermissions": [{"name": name} for name in permissions]
+    }
+    with zipfile.ZipFile(io.BytesIO(), "w") as hap:
+        hap.writestr("module.json", json.dumps({"module": module}))
+        return checks["check_manifest"](hap, variant)
+for variant in ["default", "tablet-pc"]:
+    modes = ["dataTransfer", "taskKeeping"]
+    assert errors(variant, modes, []) == []
+    assert errors(variant, modes, ["ohos.permission.USE_FRAUD_APP_PICKER"])
+    assert errors(variant, modes[:1], [])
+    assert errors(variant, modes + ["location", "audioPlayback"], [])
+`;
+  execFileSync('python3', ['-c', check], { cwd: ROOT });
+});
+
 function runChanges(files) {
   const stdout = execFileSync('python3', [CHANGES_PY, '--files', ...files], {
     cwd: ROOT,

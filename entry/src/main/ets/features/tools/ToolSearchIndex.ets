@@ -42,11 +42,6 @@ export function buildToolSearchIndex(): ToolSearchItem[] {
       keywords: ['实况窗', '通知栏', 'live window', 'notification']
     },
     {
-      id: 'whitelist', title: $r('app.string.tools_search_item_whitelist'), section: $r('app.string.access_control_title'),
-      route: ToolRoute.AccessControl, icon: $r('sys.symbol.checkmark_shield'),
-      keywords: ['白名单', '黑名单', '分应用代理', '访问控制', 'whitelist', 'blacklist', 'access control']
-    },
-    {
       id: 'added_rules', title: $r('app.string.added_rules_title'), section: $r('app.string.tools_group_rules'),
       route: ToolRoute.AddedRules, icon: $r('sys.symbol.route'),
       keywords: ['附加规则', '自定义规则', '规则', 'added rules', 'rules']

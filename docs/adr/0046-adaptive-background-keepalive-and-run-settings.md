@@ -2,7 +2,7 @@
 
 ## 状态
 
-已采纳（补充 [ADR-0038](0038-bind-vpn-host-and-background-keep.md)）。
+已采纳（补充 [ADR-0038](0038-bind-vpn-host-and-background-keep.md)）。其中应用选择器及其权限处理已被 [ADR-0054](0054-vpn-app-scope.md) 取代。
 
 ## 背景
 

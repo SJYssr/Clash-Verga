@@ -444,8 +444,7 @@ test('VPN 将同一份网络设置用于系统接口和内核，旧配置保留�
   f.replaceRuntime({ network: {
     stack: 'mips', mtu: 1400, ipv6: true, dnsHijacking: false, congestionController: 'bbr',
     bypassPrivateRoute: true, routeAddress: ['192.0.2.0/24', '2001:db8::/32'],
-    routeExcludeAddress: ['192.0.2.0/25', '2001:db8::/33'],
-    excludedApplications: ['com.example.direct', 'fixture.application', 'com.example.direct', 'com.example.reader']
+    routeExcludeAddress: ['192.0.2.0/25', '2001:db8::/33']
   } });
   assert.equal((await f.request('connect', 'connect-advanced').result).status, 200);
   const config = f.calls.filter(call => call.name === 'create').at(-1).args[0];
@@ -453,8 +452,8 @@ test('VPN 将同一份网络设置用于系统接口和内核，旧配置保留�
   assert.equal(config.isIPv6Accepted, true);
   assert.equal(config.addresses[1].address.family, 2);
   assert.ok(config.dnsAddresses.includes('fdfe:dcba:9876::2'));
-  assert.deepEqual(Array.from(config.blockedApplications),
-    ['fixture.application', 'com.example.direct', 'com.example.reader']);
+  assert.deepEqual(Array.from(config.blockedApplications), ['fixture.application']);
+  assert.equal(config.trustedApplications, undefined);
   assert.equal(config.mtu, 1400);
   assert.equal(core.mtu, config.mtu);
   assert.equal(core.ipv6, config.isIPv6Accepted);
@@ -469,65 +468,42 @@ test('VPN 将同一份网络设置用于系统接口和内核，旧配置保留�
   ]);
 });
 
-test('VPN 分应用访问控制在关闭、黑名单与白名单模式下严格互斥并保护自身包名', async t => {
+test('VPN 忽略旧应用名单，只排除自身，仍按已保存的网段路由', async t => {
   const f = fixture(t);
   await f.warm();
+  const legacy = [
+    { excludedApplications: ['com.example.direct'] },
+    { appAccessMode: 'blocked', excludedApplications: ['com.example.direct'] },
+    { appAccessMode: 'trusted', trustedApplications: ['com.example.browser'] },
+    { appAccessMode: 'trusted', trustedApplications: [], excludedApplications: ['invalid'] }
+  ];
+  for (const [i, fields] of legacy.entries()) {
+    f.replaceRuntime({ network: {
+      ...fields, mtu: 1400, routeAddress: ['192.0.2.0/24'], routeExcludeAddress: ['192.0.2.0/25']
+    } });
+    await connect(f, `connect-legacy-${i}`);
+    const config = f.calls.filter(call => call.name === 'create').at(-1).args[0];
+    assert.deepEqual(Array.from(config.blockedApplications), ['fixture.application']);
+    assert.equal(config.trustedApplications, undefined);
+    assert.equal(config.mtu, 1400);
+    assert.deepEqual(Array.from(config.routes, route => [
+      route.destination.address.address, route.destination.prefixLength
+    ]), [['192.0.2.128', 25], ['172.19.0.2', 32]]);
+    const core = f.calls.filter(call => call.name === 'attachTun').at(-1).args[1];
+    assert.deepEqual(core.routeAddress, ['192.0.2.0/24']);
+    assert.deepEqual(core.routeExcludeAddress, ['192.0.2.0/25']);
+    for (const key of Object.keys(fields)) assert.equal(key in core, false);
+    assert.equal((await f.request('disconnect', `disconnect-legacy-${i}`).result).status, 200);
+  }
+});
 
-  // 关闭模式：保留两份名单数据，但只向系统下发自身排除，不带 trustedApplications。
-  f.replaceRuntime({ network: {
-    stack: 'gvisor', mtu: 1500, ipv6: false, dnsHijacking: true,
-    appAccessMode: 'off',
-    excludedApplications: ['com.example.direct'],
-    trustedApplications: ['com.example.browser']
-  } });
-  assert.equal((await f.request('connect', 'connect-off').result).status, 200);
-  const offConfig = f.calls.filter(call => call.name === 'create').at(-1).args[0];
-  assert.deepEqual(Array.from(offConfig.blockedApplications), ['fixture.application']);
-  assert.equal(offConfig.trustedApplications, undefined);
-  assert.equal((await f.request('disconnect', 'disconnect-off').result).status, 200);
-
-  // 白名单模式：仅下发 trustedApplications（剔除自身、不传 blockedApplications），上限 256 项。
-  const maxTrusted = Array.from({ length: 256 }, (_unused, index) => `com.example.app${index}`);
-  f.replaceRuntime({ network: {
-    stack: 'gvisor', mtu: 1500, ipv6: false, dnsHijacking: true,
-    appAccessMode: 'trusted',
-    excludedApplications: ['com.example.direct'],
-    trustedApplications: ['fixture.application', ...maxTrusted, 'com.example.app0']
-  } });
-  assert.equal((await f.request('connect', 'connect-trusted-max').result).status, 200);
-  const trustedConfig = f.calls.filter(call => call.name === 'create').at(-1).args[0];
-  assert.equal(trustedConfig.blockedApplications, undefined);
-  assert.equal(trustedConfig.trustedApplications.length, 256);
-  assert.ok(!trustedConfig.trustedApplications.includes('fixture.application'));
-  assert.equal((await f.request('disconnect', 'disconnect-trusted-max').result).status, 200);
-
-  // 空白名单（或仅含自身包名）不得创建系统 VPN，防止空数组被系统按全局代理处理。
-  const createdBeforeReject = f.count('create');
-  f.replaceRuntime({ network: {
-    stack: 'gvisor', mtu: 1500, ipv6: false, dnsHijacking: true,
-    appAccessMode: 'trusted',
-    trustedApplications: ['fixture.application']
-  } });
-  assert.equal((await f.request('connect', 'connect-trusted-empty').result).status, 500);
-  assert.equal(f.count('create'), createdBeforeReject);
-
-  // 白名单超过 256 项或黑名单超过 255 项直接拒绝，不静默截断。
-  f.replaceRuntime({ network: {
-    stack: 'gvisor', mtu: 1500, ipv6: false, dnsHijacking: true,
-    appAccessMode: 'trusted',
-    trustedApplications: [...maxTrusted, 'com.example.overflow']
-  } });
-  assert.equal((await f.request('connect', 'connect-trusted-overflow').result).status, 500);
-  assert.equal(f.count('create'), createdBeforeReject);
-
-  const overflowBlocked = Array.from({ length: 256 }, (_unused, index) => `com.example.block${index}`);
-  f.replaceRuntime({ network: {
-    stack: 'gvisor', mtu: 1500, ipv6: false, dnsHijacking: true,
-    appAccessMode: 'blocked',
-    excludedApplications: overflowBlocked
-  } });
-  assert.equal((await f.request('connect', 'connect-blocked-overflow').result).status, 500);
-  assert.equal(f.count('create'), createdBeforeReject);
+test('VPN 忽略旧名单时仍在创建前校验 IPv6 的最小 MTU', async t => {
+  const f = fixture(t);
+  await f.warm();
+  f.replaceRuntime({ network: { ipv6: true, mtu: 1279, excludedApplications: ['com.example.direct'] } });
+  assert.equal((await f.request('connect', 'connect-invalid-mtu').result).status, 500);
+  assert.equal(f.count('create'), 0);
+  assert.equal(f.count('attachTun'), 0);
 });
 
 test('重复连接和断开幂等，保留同一个核心、配置与更新调度器', async t => {

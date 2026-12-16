@@ -236,7 +236,7 @@ export struct SheetHeader {
 export struct PrimaryButton {
   @Local private appStyle: AppearanceState = appAppearance;
   @Param @Require label: ResourceStr;
-  @Param busyLabel: ResourceStr = $r('app.string.access_control_saving');
+  @Param busyLabel: ResourceStr = $r('app.string.action_saving');
   @Param danger: boolean = false;
   @Param busy: boolean = false;
   @Param available: boolean = true;

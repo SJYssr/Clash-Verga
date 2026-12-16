@@ -55,7 +55,6 @@ export struct ToolsPage {
   private readonly searchIndex: ToolSearchItem[] = buildToolSearchIndex();
 
   aboutToAppear(): void {
-    this.summary.seedFromCache();
     this.syncVisibility();
   }
 

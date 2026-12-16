@@ -196,8 +196,8 @@ entry/ ── hvigor（CMake 编 NAPI 桥 + ArkTS）──► HAP
 - **rule-provider 复用**：热切换时定义没变、已加载出内容的 Domain/IPCIDR rule-provider 沿用运行中的实例，不重新解析，应用阶段不再随规则集大小变长（[ADR-0043](adr/0043-reuse-unchanged-rule-providers.md)）。
 - **provider 预下载**：热切换要等新配置的 provider 全部加载完。`core/internal/subfetch/prefetch.go` 在后台预先下载 rule-provider，触发方是 VPN 进程（订阅更新后、连接 10 秒后）和界面（连接中导入本地配置后，经 `POST /prefetch`）。proxy-provider 不预下载（原因见 ADR-0010）。
 - **新的应用控制命令**：在 `core/internal/api/api.go` 的 `Server.Mount` 中注册。内核自己能完成的由 Go 处理；要用到 ArkTS 侧逻辑的，走 `/profiles/{name}` 这类转发路由（ADR-0009）。
-- **VpnConfig 级设置**（协议栈、IPv6、分应用代理、VpnConfig 里的 DNS 地址和 MTU）不能热切换，改了只能断开重连（ADR-0010）。
+- **VpnConfig 级设置**（协议栈、IPv6、路由、VpnConfig 里的 DNS 地址和 MTU）不能热切换，改了只能断开重连（ADR-0010）。
 - **网络设置**保存在 UI preferences，连接时随操作 token 写入 `runtime.json`。系统 VPN 和内核 TUN 使用同一份快照（[ADR-0020](adr/0020-vpn-network-settings.md)）。
-- **应用访问控制**：支持关闭、黑名单（`blockedApplications`，上限 255，与 Clash Verga 自身去重合并）与白名单（`trustedApplications`，上限 256，剔除自身且拒绝空白名单）三种模式，双名单独立保存；入口在「设置 → 访问控制」及「网络」页摘要行，内置常用鸿蒙应用目录与免权限 `PasteButton` 批量导入，不在 `module.json5` 声明 `querySchemes`。[ADR-0020](adr/0020-vpn-network-settings.md)
+- **VPN 应用范围**由系统管理。创建隧道时只排除 Clash Verga 自身，其他应用按网络路由和代理规则处理。[ADR-0054](adr/0054-vpn-app-scope.md)
 - **流量与诊断**：流量使用 `/traffic`，应用的连接、DNS 和日志使用独立的 `/diagnostics/` 数据流。内核之外与内核就绪前的经过写落盘运行事件，每个写入方一个文件，只记低频事件。日志页与导出按 `redactLogs` 开关脱敏，系统 hilog 始终全量脱敏。[ADR-0019](adr/0019-app-diagnostics-capture.md) · [ADR-0029](adr/0029-general-settings-and-log-capture.md) · [ADR-0039](adr/0039-boot-scoped-structured-logs.md) · [ADR-0047](adr/0047-persistent-run-events-and-log-redaction-switch.md)
 - **IPv6**：`VpnConfig` 和 `core/internal/engine/tun.go` 使用同一份网络设置快照，地址族和路由需同时生效。开启 IPv6 时，最小 MTU 为 1280。[ADR-0020](adr/0020-vpn-network-settings.md)

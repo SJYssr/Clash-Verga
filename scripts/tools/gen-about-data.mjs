@@ -262,7 +262,7 @@ const contributorsPayload = {
   milestones: [
     { progress: 0.0, label: '首个原型 · 原生鸿蒙起步' },
     { progress: 0.25, label: 'TUN 内核与多配置管理' },
-    { progress: 0.5, label: '访问控制与实况窗保活' },
+    { progress: 0.5, label: '实况窗保活' },
     { progress: 0.75, label: '实时连接、DNS 与诊断体系' },
     { progress: 0.9, label: '工具 v3 全面重构' }
   ],

@@ -30,7 +30,6 @@ import { ProfileImportSheet } from '../features/profiles/ProfileImportSheet';
 import { ProfileInstallInbox } from './ProfileInstallInbox';
 import { ProxiesPage } from '../features/proxies/ProxiesPage';
 import { AboutPage } from '../features/tools/AboutPage';
-import { AccessControlPage } from '../features/tools/AccessControlPage';
 import { ExtensionsPage } from '../features/tools/ExtensionsPage';
 import { NetworkPage } from '../features/tools/NetworkPage';
 import { RunPage } from '../features/tools/RunPage';
@@ -556,9 +555,6 @@ struct Index {
   Routes(name: string, param: Object) {
     if (name === ToolRoute.Run) {
       RunPage({ foreground: this.foreground, reduceMotion: this.reduceMotion })
-    } else if (name === ToolRoute.AccessControl) {
-      AccessControlPage({ foreground: this.foreground, reduceMotion: this.reduceMotion,
-        onClose: (): void => { this.stack.pop(); } })
     } else if (name === ToolRoute.General) {
       GeneralPage()
     } else if (name === ToolRoute.Logs) {

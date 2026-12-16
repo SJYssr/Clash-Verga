@@ -19,16 +19,15 @@ export async function readVpnNetworkSettings(context: common.UIAbilityContext): 
   await pendingSave;
   const store = await preferences.getPreferences(context, { name: STORE });
   const text = await store.get(KEY, '') as string;
-  const own = context.applicationInfo.name;
   const settings = text === '' ? new VpnNetworkSettings() :
-    normalizeVpnNetworkSettings(JSON.parse(text) as VpnNetworkSnapshot, own, false);
+    normalizeVpnNetworkSettings(JSON.parse(text) as VpnNetworkSnapshot);
   cachedSettings = settings.copy();
   return settings;
 }
 
 export function saveVpnNetworkSettings(context: common.UIAbilityContext, settings: VpnNetworkSettings): Promise<void> {
   const save = pendingSave.then(async (): Promise<void> => {
-    const normalized = normalizeVpnNetworkSettings(settings, context.applicationInfo.name, true);
+    const normalized = normalizeVpnNetworkSettings(settings, true);
     const store = await preferences.getPreferences(context, { name: STORE });
     const previous = await store.get(KEY, '');
     await store.put(KEY, JSON.stringify(normalized));

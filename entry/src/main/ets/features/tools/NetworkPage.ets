@@ -122,7 +122,6 @@ export struct NetworkPage {
       case 'invalid_cidr': return $r('app.string.network_invalid_cidr');
       case 'too_many_entries': return $r('app.string.network_route_limit', MAX_ROUTE_ENTRIES);
       case 'too_many_routes': return $r('app.string.network_route_expansion');
-      case 'empty_trusted_apps': return $r('app.string.access_control_empty_trusted');
       default: return $r('app.string.network_save_failed');
     }
   }

@@ -1,6 +1,7 @@
 import { common } from '@kit.AbilityKit';
 import { preferences } from '@kit.ArkData';
 import { readOptionalText, readProfileListFile, validProfileId, writeProfileText } from '../shared/profiles/Store';
+import { normalizeVpnNetworkSettings, VpnNetworkSnapshot } from '../shared/VpnNetwork';
 
 type BackupPreferenceValue = string | number | boolean;
 
@@ -24,6 +25,21 @@ interface BackupPreferenceData {
   stores: Record<string, Record<string, BackupPreferenceValue>>;
 }
 
+// 网络偏好以整段 JSON 存储。导出和恢复都只保留当前支持的字段，避免旧名单随备份传播。
+function portableSetting(group: string, key: string, value: BackupPreferenceValue): BackupPreferenceValue {
+  if (group !== 'vpn_network' || key !== 'settings' || value === '') { return value; }
+  if (typeof value !== 'string') { throw new Error('backup_invalid'); }
+  try {
+    const network = JSON.parse(value) as VpnNetworkSnapshot;
+    if (network === null || typeof network !== 'object' || Array.isArray(network)) {
+      throw new Error('backup_invalid');
+    }
+    return JSON.stringify(normalizeVpnNetworkSettings(network));
+  } catch {
+    throw new Error('backup_invalid');
+  }
+}
+
 function decodePreferences(text: string): BackupPreferenceData {
   const snapshot = JSON.parse(text) as BackupPreferenceData;
   if (snapshot === null || !validProfileId(snapshot.revision) || snapshot.stores === null ||
@@ -38,6 +54,7 @@ function decodePreferences(text: string): BackupPreferenceData {
       if (!portableValue(value) || (typeof value === 'string' && value.length > 128 * 1024)) {
         throw new Error('backup_invalid');
       }
+      values[key] = portableSetting(group.name, key, value);
     }
   }
   return snapshot;
@@ -61,7 +78,7 @@ export async function exportBackupPreferences(context: common.UIAbilityContext, 
     const selected: Record<string, BackupPreferenceValue> = {};
     for (const key of group.keys) {
       const value = saved[key];
-      if (portableValue(value)) { selected[key] = value as BackupPreferenceValue; }
+      if (portableValue(value)) { selected[key] = portableSetting(group.name, key, value as BackupPreferenceValue); }
     }
     snapshot.stores[group.name] = selected;
   }

@@ -4,20 +4,16 @@ import { readBackupSettings } from '../../client/BackupService';
 import { isDnsOverrideEnabled, readDnsOverrides } from '../../client/DnsOverrides';
 import { generalSettingsState } from '../../client/GeneralSettings';
 import { readRuleSets } from '../../client/RuleSets';
-import { peekVpnNetworkSettings, readVpnNetworkSettings } from '../../client/VpnNetworkSettings';
 import { readIconSets } from '../../shared/profiles/IconSets';
 import { readLocalProxies } from '../../shared/profiles/LocalProxyStore';
 import { readProxyFilters } from '../../shared/profiles/ProxyFilters';
 import { readConfigScripts } from '../../shared/profiles/Scripts';
-import { VpnAppAccessMode } from '../../shared/VpnNetwork';
 
 /**
  * 工具一级页与扩展页的本地摘要缓存：刷新期间保留旧值避免界面抖动，全部文件读走异步。
  */
 @ObservedV2
 export class ToolsSummaryState {
-  @Trace accessMode: VpnAppAccessMode = 'off';
-  @Trace accessCount: number = 0;
   @Trace addedRulesCount: number = 0;
   @Trace ruleSetCount: number = 0;
   @Trace localProxyCount: number = 0;
@@ -34,27 +30,11 @@ export class ToolsSummaryState {
     return this.ruleSetCount + this.localProxyCount + this.proxyFilterCount + this.scriptCount + this.iconSetCount;
   }
 
-  /** 首帧前先同步读内存缓存，减少切换页签时的空白闪烁。 */
-  seedFromCache(): void {
-    const net = peekVpnNetworkSettings();
-    if (net !== undefined) {
-      this.accessMode = net.appAccessMode;
-      this.accessCount = net.appAccessMode === 'trusted' ? net.trustedApplications.length :
-        net.appAccessMode === 'blocked' ? net.excludedApplications.length : 0;
-    }
-  }
-
   async refresh(context: common.UIAbilityContext): Promise<void> {
     const generation = ++this.generation;
     const filesDir = context.filesDir;
     const tasks: Promise<void>[] = [
       generalSettingsState.load(context).catch((): void => {}),
-      readVpnNetworkSettings(context).then((net): void => {
-        if (generation !== this.generation) { return; }
-        this.accessMode = net.appAccessMode;
-        this.accessCount = net.appAccessMode === 'trusted' ? net.trustedApplications.length :
-          net.appAccessMode === 'blocked' ? net.excludedApplications.length : 0;
-      }).catch((): void => {}),
       readAddedRules(filesDir).then((rules): void => {
         if (generation !== this.generation) { return; }
         this.addedRulesCount = rules.rules.length;

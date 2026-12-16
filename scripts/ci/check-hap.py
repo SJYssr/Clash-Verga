@@ -75,19 +75,17 @@ def check_manifest(z: zipfile.ZipFile, variant: str) -> list[str]:
     bg_modes = set((abilities.get("EntryAbility") or {}).get("backgroundModes") or [])
     errors: list[str] = []
 
-    if not {"dataTransfer", "taskKeeping", "audioPlayback", "location"}.issubset(bg_modes):
-        errors.append(f"`EntryAbility.backgroundModes` 缺少预期保活模式：{sorted(bg_modes)}")
+    if bg_modes != {"dataTransfer", "taskKeeping"}:
+        errors.append(f"`EntryAbility.backgroundModes` 应仅声明 dataTransfer 和 taskKeeping，实际为 {sorted(bg_modes)}")
 
+    if RESTRICTED_APP_PICKER in perms:
+        errors.append(f"`{variant}` 包不得声明受限权限 `{RESTRICTED_APP_PICKER}`")
     if variant == "tablet-pc":
         if devices != {"tablet", "2in1"}:
             errors.append(f"`tablet-pc` 包的 `deviceTypes` 应仅为 tablet/2in1，实际为 {sorted(devices)}")
-        if RESTRICTED_APP_PICKER in perms:
-            errors.append(f"`tablet-pc` 包不得声明受限权限 `{RESTRICTED_APP_PICKER}`")
     else:
         if not {"phone", "tablet", "2in1"}.issubset(devices):
             errors.append(f"`default` 包的 `deviceTypes` 缺少预期设备类型：{sorted(devices)}")
-        if RESTRICTED_APP_PICKER not in perms:
-            errors.append(f"`default` 包缺少预期权限 `{RESTRICTED_APP_PICKER}`")
     return errors
 
 

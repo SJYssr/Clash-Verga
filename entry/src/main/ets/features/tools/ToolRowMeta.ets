@@ -35,8 +35,7 @@ export function toolRowId(route: ToolRoute): string {
 }
 
 export const TOOLS_DAILY_ENTRIES: ToolsEntry[] = [
-  new ToolsEntry(ToolRoute.Run, 'run', $r('app.string.tools_run')),
-  new ToolsEntry(ToolRoute.AccessControl, 'verified', $r('app.string.access_control_title'))
+  new ToolsEntry(ToolRoute.Run, 'run', $r('app.string.tools_run'))
 ];
 
 export const TOOLS_RULE_ENTRIES: ToolsEntry[] = [
@@ -142,14 +141,6 @@ export function toolEntryValue(route: ToolRoute, conn: Connection, keep: Backgro
         case 'suspended': return $r('app.string.network_keep_alive_suspended');
         default: return $r('app.string.run_keep_state_attention');
       }
-    case ToolRoute.AccessControl:
-      if (summary.accessMode === 'trusted') {
-        return $r('app.string.tools_access_whitelist', summary.accessCount);
-      }
-      if (summary.accessMode === 'blocked') {
-        return $r('app.string.tools_access_blacklist', summary.accessCount);
-      }
-      return summary.loaded ? $r('app.string.tools_state_off') : '';
     case ToolRoute.AddedRules:
       return summary.loaded ? $r('app.string.tools_count_rules', summary.addedRulesCount) : '';
     case ToolRoute.Extensions:
