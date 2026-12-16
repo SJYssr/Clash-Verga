@@ -6,9 +6,9 @@ diff -ruN a/src/runtime/asm_arm64.s b/src/runtime/asm_arm64.s
  	MOVD	ZR, g
  
 +#ifdef GOOS_linux
-+	// ArkClash (OHOS): musl calls DT_INIT_ARRAY functions without
-+	// (argc, argv, envp), so R0/R1 are junk. Start with an empty vector;
-+	// sysargs then reads /proc/self/auxv.
++	// 鸿蒙的 musl 调用 DT_INIT_ARRAY 时不传 argc、argv 和 envp，
++	// 不能把 R0、R1 当成启动参数。这里传空参数表，
++	// 让 sysargs 从 /proc/self/auxv 读取辅助向量。
 +	MOVD	ZR, _rt0_arm64_lib_argc<>(SB)
 +	MOVD	$_rt0_arm64_lib_emptyargv<>(SB), R1
 +	MOVD	R1, _rt0_arm64_lib_argv<>(SB)
@@ -36,7 +36,7 @@ diff -ruN a/src/runtime/cgo/gcc_tls_linux_arm64.S b/src/runtime/cgo/gcc_tls_linu
 --- a/src/runtime/cgo/gcc_tls_linux_arm64.S	1970-01-01 08:00:00
 +++ b/src/runtime/cgo/gcc_tls_linux_arm64.S	2026-11-06 23:14:45
 @@ -0,0 +1,61 @@
-+// ArkClash（OHOS）补丁：用 TLSDESC（general-dynamic 模型）保存当前 g。
++// Clash Verga 在鸿蒙上通过 TLSDESC（general-dynamic 模型）访问当前线程的 g。
 +// musl 支持在 dlopen 加载的库里使用这种模型，系统线程和 Go 自己创建的
 +// 线程都能拿到各自的副本，初始值为 0（即“这个线程上没有 g”）。
 +//
@@ -101,7 +101,7 @@ diff -ruN a/src/runtime/cgo/tls_linux_arm64.go b/src/runtime/cgo/tls_linux_arm64
 --- a/src/runtime/cgo/tls_linux_arm64.go	1970-01-01 08:00:00
 +++ b/src/runtime/cgo/tls_linux_arm64.go	2026-11-06 23:14:45
 @@ -0,0 +1,17 @@
-+// ArkClash（OHOS）补丁：把 gcc_tls_linux_arm64.S 里的辅助函数交给 runtime。
++// runtime 通过这两个静态入口调用 gcc_tls_linux_arm64.S 中的 TLS 辅助函数。
 +
 +package cgo
 +
@@ -122,8 +122,8 @@ diff -ruN a/src/runtime/cgo_tls_linux_arm64.go b/src/runtime/cgo_tls_linux_arm64
 --- a/src/runtime/cgo_tls_linux_arm64.go	1970-01-01 08:00:00
 +++ b/src/runtime/cgo_tls_linux_arm64.go	2026-11-06 23:14:45
 @@ -0,0 +1,14 @@
-+// ArkClash（OHOS）补丁：load_g/save_g 使用的辅助函数指针，
-+// 由 runtime/cgo 初始化（与 _cgo_init 的做法相同）。
++// load_g 和 save_g 通过函数指针访问线程局部的 g。
++// 这些指针与 _cgo_init 一样由 runtime/cgo 初始化。
 +
 +package runtime
 +
@@ -143,7 +143,7 @@ diff -ruN a/src/runtime/tls_arm64.h b/src/runtime/tls_arm64.h
  #endif
  #ifdef GOOS_linux
  #define TLS_linux
-+// ArkClash（OHOS）：musl 不允许 dlopen 加载的库使用 initial-exec TLS，
++// 鸿蒙的 musl 不允许 dlopen 加载的库使用 initial-exec TLS，
 +// 也没有可以借用的空闲 TCB 槽位。g 改由 runtime/cgo 里的辅助函数
 +// 通过 TLSDESC 读写（见 gcc_tls_linux_arm64.S），tls_g 只保留为普通变量。
 +#define TLSG_IS_VARIABLE

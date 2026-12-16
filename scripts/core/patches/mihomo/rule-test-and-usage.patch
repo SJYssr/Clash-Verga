@@ -10,7 +10,7 @@
 +	C "github.com/metacubex/mihomo/constant"
 +)
 +
-+// ArkClashMatchResult 描述单次规则测试的匹配与出口展开结果，不建立真实外连。
++// 规则测试结果包含命中的规则和展开后的出口链，规则序号从 1 开始，0 表示未找到对应项。
 +type ArkClashMatchResult struct {
 +	Mode        string
 +	RuleType    string
@@ -25,7 +25,7 @@
 +	Direct      bool
 +}
 +
-+// ArkClashMatch 按当前运行中的模式、规则与 Hosts 计算一次干跑路由结果。
++// 按当前生效的模式、规则与 Hosts 模拟选路，无需连接目标服务器。
 +func ArkClashMatch(ctx context.Context, metadata *C.Metadata) (ArkClashMatchResult, error) {
 +	proxy, rule, err := resolveMetadataContext(ctx, metadata)
 +	if err != nil {

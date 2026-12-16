@@ -27,7 +27,7 @@
 +
 +var arkClashListenerOwnership atomic.Bool
 +
-+// EnableArkClashListenerOwnership 仅影响此后创建的监听器；Close 同步关闭已接受的原始连接。
++// 仅在启用后创建的监听器会在 Close 时同步关闭已接受的原始连接。
 +func EnableArkClashListenerOwnership() {
 +	arkClashListenerOwnership.Store(true)
 +}
@@ -47,7 +47,7 @@
 +	return &arkClashListener{Listener: listener, conns: make(map[*arkClashConn]struct{})}
 +}
 +
-+// ArkClashOwnListener 为直接创建的业务监听器复用同一所有权边界；未启用时返回原对象。
++// 直接创建的业务监听器也要负责关闭已接受的连接。未启用托管时原样返回。
 +func ArkClashOwnListener(listener net.Listener) net.Listener {
 +	if !arkClashListenerOwnership.Load() {
 +		return listener
@@ -213,7 +213,7 @@
 -	if data.LogLevel < level {
 +	if data.LogLevel < Level() {
 @@ -98,0 +103,9 @@
-+// SetArkClashLogObserver 的回调运行在产生日志的协程，只能非阻塞入队。
++// 日志回调在产生日志的协程中执行，只能以非阻塞方式入队。
 +func SetArkClashLogObserver(observer func(Event)) {
 +	if observer == nil {
 +		arkClashObserver.Store(nil)

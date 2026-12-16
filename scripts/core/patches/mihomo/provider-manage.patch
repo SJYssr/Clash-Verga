@@ -9,7 +9,7 @@
 +	"fmt"
 +)
 +
-+// ArkClashRawDefinition 返回节点解析时的原始配置深拷贝；内置节点与策略组返回 nil。
++// 每次读取都从原始配置解码出独立副本。内置节点与策略组没有原始配置，返回 nil。
 +func (p *Proxy) ArkClashRawDefinition() map[string]any {
 +	if p == nil || len(p.rawDefinition) == 0 {
 +		return nil
@@ -179,13 +179,13 @@
 +
 +import "time"
 +
-+// ArkClashUpdate 执行远程更新并返回内容是否发生变化。
++// 远程更新成功后，返回 true 表示节点集内容有变化。
 +func (pp *proxySetProvider) ArkClashUpdate() (bool, error) {
 +	_, same, err := pp.Fetcher.Update()
 +	return !same, err
 +}
 +
-+// ArkClashReplace 使用已通过上层读取的候选字节执行原子校验与替换。
++// 直接校验调用方读入的候选内容，通过后原子替换节点集，避免重复读取。
 +func (pp *proxySetProvider) ArkClashReplace(buf []byte) (bool, error) {
 +	_, same, err := pp.Fetcher.SideUpdate(buf)
 +	return !same, err
@@ -217,13 +217,13 @@
 +	return rp.format
 +}
 +
-+// ArkClashUpdate 执行远程更新并返回内容是否发生变化。
++// 远程更新成功后，返回 true 表示规则集内容有变化。
 +func (rp *ruleSetProvider) ArkClashUpdate() (bool, error) {
 +	_, same, err := rp.Fetcher.Update()
 +	return !same, err
 +}
 +
-+// ArkClashReplace 使用候选字节执行原子校验与替换。
++// 只有候选内容通过校验后，才能原子替换正在使用的规则集。
 +func (rp *ruleSetProvider) ArkClashReplace(buf []byte) (bool, error) {
 +	_, same, err := rp.Fetcher.SideUpdate(buf)
 +	return !same, err

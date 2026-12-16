@@ -72,7 +72,7 @@
 --- a/src/runtime/cgo/gcc_tls_linux_amd64.S
 +++ b/src/runtime/cgo/gcc_tls_linux_amd64.S
 @@ -0,0 +1,62 @@
-+// ArkClash OHOS：MOVQ TLS 的动态偏移解析，不依赖 musl 的静态 TLS 预留。
++// Clash Verga 在鸿蒙模拟器上动态加载 Go 共享库，MOVQ 必须动态解析 TLS 偏移，不能依赖 musl 预留静态空间。
 +// 每个入口只修改指定寄存器；TLSDESC 会改标志位，因此必须独立保存。
 +	.section .tbss,"awT",@nobits
 +	.p2align 3
@@ -137,7 +137,7 @@
 --- a/src/runtime/cgo/tls_linux_amd64.go
 +++ b/src/runtime/cgo/tls_linux_amd64.go
 @@ -0,0 +1,65 @@
-+// ArkClash OHOS：为汇编器生成的 TLS 偏移调用保留原生入口。
++// 鸿蒙模拟器使用的汇编器会生成 TLS 偏移查询调用，链接时必须保留对应的原生入口。
 +package cgo
 +
 +import _ "unsafe"

@@ -6,8 +6,8 @@
  	return contents, nil
 +}
 +
-+// ArkClashInitialLocal 仅尝试从本地缓存或内置包完成初始化，不发起远端网络下载；
-+// 缓存缺失或损坏时返回 loaded=false，交由 executor 在后台异步走网络 Initial。
++// 为避免启动时等待网络，HTTP 资源先尝试从本地缓存或内置包初始化。
++// 两者都不可用时返回 loaded=false，由 executor 在后台调用 Initial 下载。
 +func (f *Fetcher[V]) ArkClashInitialLocal() (bool, error) {
 +	if f.vehicle.Type() != P.HTTP {
 +		_, err := f.Initial()

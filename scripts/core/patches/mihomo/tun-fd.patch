@@ -252,7 +252,7 @@
 + return nil
 +}
 +
-+// ArkClashPanelRouter 由宿主限制路由及方法，并使用独立凭据。
++// Clash Verga 为外部面板分配独立凭据，并在宿主侧限制可用路由和 HTTP 方法。
 +func ArkClashPanelRouter(secret string) http.Handler {
 + return router(false, secret, "", Cors{AllowOrigins: []string{"*"}, AllowPrivateNetwork: true})
 +}

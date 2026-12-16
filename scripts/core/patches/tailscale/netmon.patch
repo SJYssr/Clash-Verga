@@ -30,7 +30,7 @@
  var altNetInterfaces func() ([]Interface, error)
 +var arkClashSubscribe func(func()) (func() error, error)
 +
-+// SetArkClashNetwork 在 VPN 进程初始化时安装默认物理网络的查询及订阅。
++// Clash Verga 在 VPN 进程初始化时注册默认物理网络的查询与订阅回调，避免依赖鸿蒙受限的 netlink。
 +func SetArkClashNetwork(defaultInterfaces func() ([]Interface, error), subscribe func(func()) (func() error, error)) {
 +	RegisterInterfaceGetter(defaultInterfaces)
 +	arkClashSubscribe = subscribe

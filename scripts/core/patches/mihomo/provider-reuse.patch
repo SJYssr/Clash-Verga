@@ -18,9 +18,9 @@
 +
 +var arkClashReuseRuleProvider atomic.Pointer[arkClashRuleProviderReuse]
 +
-+// ArkClashSetRuleProviderReuse 登记 rule-provider 复用判断。判断返回 true 时直接使用返回的运行中实例，
-+// 不再新建；规则、DNS 策略、fake-ip 过滤和嗅探都在这里之后按同一个 map 取 provider，引用一致指向它。
-+// 判断可能在核心锁之外被并发调用（预览、校验解析），实现必须只读。
++// 复用回调返回 true 时，解析器直接将现有规则集写入共享的 provider 表。
++// 这样规则、DNS 策略、fake-ip 过滤和嗅探拿到的都是同一个实例。
++// 预览和校验可能在核心锁之外并发调用该回调，回调必须只读。
 +func ArkClashSetRuleProviderReuse(reuse func(name string, mapping map[string]any) (P.RuleProvider, bool)) {
 +	fn := arkClashRuleProviderReuse(reuse)
 +	arkClashReuseRuleProvider.Store(&fn)
@@ -61,8 +61,8 @@
 +
 +var arkClashLoadedProvider atomic.Pointer[arkClashProviderLoaded]
 +
-+// ArkClashSetProviderLoaded 登记已加载判断：对上一份配置里已完成 Initial、本次被原样复用的 provider
-+// 返回 true，loadProvider 跳过它。再次 Initial 会重新读文件解析一遍，还会重复启动定时更新或文件监听。
++// 仅当本次复用的 provider 已在上一份配置中完成 Initial，回调才应返回 true。
++// 此时 loadProvider 跳过初始化，避免重复解析文件、启动定时更新或注册文件监听。
 +func ArkClashSetProviderLoaded(loaded func(P.Provider) bool) {
 +	fn := arkClashProviderLoaded(loaded)
 +	arkClashLoadedProvider.Store(&fn)

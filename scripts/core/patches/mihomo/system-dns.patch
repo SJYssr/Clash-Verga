@@ -21,7 +21,7 @@
 +var arkClashSystemDNS func() ([]string, error)
 +var arkClashSystemDNSGeneration func() uint64
 +
-+// SetArkClashSystemDNS 在内核初始化时为显式 system:// 上游提供鸿蒙默认网络的 DNS。
++// 内核初始化时为 system:// 注册鸿蒙默认网络的 DNS 查询回调，切网后按网络代次刷新缓存。
 +func SetArkClashSystemDNS(read func() ([]string, error), generation func() uint64) {
 +	arkClashSystemDNS = read
 +	arkClashSystemDNSGeneration = generation

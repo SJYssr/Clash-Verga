@@ -74,7 +74,7 @@ CGO_ENABLED=1 GOOS=linux GOARCH="$ARCH" CC="$LLVM/$TRIPLE-clang" \
     -o "$OUT/libarkstore_impl.so" ./cmd/backupstore
 rm -f "$OUT/libarkstore_impl.h"
 
-# The C++ bridge uses the hand-written arkclash.h instead.
+# Clash Verga 的 C++ 桥使用手写的公共头文件，删除 cgo 自动生成的声明以免误用。
 rm -f "$OUT/libclash.h"
 
 # musl rejects initial-exec TLS relocations in dlopen'ed libraries.

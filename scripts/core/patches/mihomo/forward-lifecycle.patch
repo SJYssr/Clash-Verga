@@ -394,8 +394,8 @@
 +	err error
 +}
 +
-+// ArkClashSuspendForwarding 先封住准入，再取消、关闭并等待本代转发；不包含独立 URLTest。
-+// 调用期间不得持有转发 worker 需要回调取得的锁；本注册表不回调 ArkClash 核心。
++// 先停止接收新连接，再取消当前这批转发任务、关闭资源并等待任务结束。独立的 URLTest 不受影响。
++// 注册表不会回调 Clash Verga 内核，但调用方仍须先释放转发任务回调所需的锁，避免互相等待。
 +func ArkClashSuspendForwarding() error {
 +	arkClashForwarding.operations.Lock()
 +	defer arkClashForwarding.operations.Unlock()

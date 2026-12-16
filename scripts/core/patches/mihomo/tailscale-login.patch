@@ -4,7 +4,7 @@
  	return pc, nil
  }
  
-+// ArkClashTailscaleLogin 保留原适配器的生命周期，避免为浏览器授权另建节点身份。
++// 浏览器授权期间须保持原适配器存活，以便沿用当前 Tailscale 节点身份。
 +func (p *autoCloseProxyAdapter) ArkClashTailscaleLogin(ctx context.Context) (string, string, error) {
 +	adapter := p.ProxyAdapter
 +	if mux, ok := adapter.(*SingMux); ok {
