@@ -2,12 +2,13 @@ import { AppearanceState, appAppearance } from '../../components/AppearanceState
 import { common } from '@kit.AbilityKit';
 import { connection, Connection } from '../../client/Connection';
 import { AppGlyph } from '../../components/AppGlyph';
-import { DASHBOARD_CARD, HEADER_ACTION, HEADER_GAP,
-  HEADER_ICON_SIZE, PAGE_GUTTER } from '../../components/Theme';
+import { HEADER_ACTION, HEADER_GAP, HEADER_ICON_SIZE, PAGE_GUTTER } from '../../components/Theme';
+import { VergaGlyph } from '../../components/VergaGlyph';
 import { uiResourceText } from '../../components/ResourceText';
-import { DashboardCardHeader } from './DashboardCardHeader';
 import { dashboardLink, DashboardLink } from './DashboardLink';
-import { DashboardServiceRow, serviceFailed, serviceLatency, serviceShortLabel } from './DashboardServiceRow';
+import {
+  DashboardServiceRow, serviceConnectivityLabel, serviceLatency, serviceShortLabel, serviceStatusInk
+} from './DashboardServiceRow';
 import { dashboardServiceState, DashboardServiceState } from './DashboardServiceState';
 import { dashboardSettings, DashboardSettings } from './DashboardSettings';
 import { createCustomService, ServiceSlot, serviceSlotName } from './Services';
@@ -18,6 +19,7 @@ import { PrimaryButton, SecondaryButton, SheetTitleBar } from '../../components/
 
 // 延迟达到这个值（毫秒）就按偏慢显示。
 const SLOW_LATENCY_MS = 200;
+const STRIP_HEIGHT = 76;
 
 @ComponentV2
 export struct DashboardServices {
@@ -36,6 +38,11 @@ export struct DashboardServices {
   @Local removing: boolean = false;
   @Local draft: WebsiteServiceDraft = new WebsiteServiceDraft();
   @Local removalTarget?: ServiceSlot;
+  @Local private firstService: number = 0;
+  @Local private capacity: number = 4;
+  @Local private inView: boolean = false;
+  private windowPending: boolean = false;
+  private listBound: boolean = false;
   private readonly serviceList: Scroller = new Scroller();
   private context: common.UIAbilityContext = this.getUIContext().getHostContext() as common.UIAbilityContext;
   private manualGeneration: number = 0;
@@ -45,24 +52,28 @@ export struct DashboardServices {
   }
 
   aboutToDisappear(): void {
+    this.windowPending = false;
     this.manualGeneration++;
     this.state.suspend();
     serviceFavicons.suspend();
   }
 
-  @Monitor('visible', 'interactive', 'details', 'adding', 'removing', 'settings.ready', 'settings.revision', 'profileId',
+  @Monitor('visible', 'interactive', 'inView', 'details', 'adding', 'removing', 'settings.ready', 'settings.revision',
+    'profileId',
     'conn.routeRevision', 'conn.mode', 'conn.modePending', 'conn.sessionMode', 'conn.forward', 'conn.state',
     'link.connected')
   sync(): void {
+    this.windowPending = false;
     this.manualGeneration++;
     const route = `${this.profileId}:${this.conn.routeRevision}:${this.conn.mode}:` +
       `${this.conn.sessionMode}:${this.conn.forward}`;
     const ids = this.enabledIds();
     // 未连接时不检测，卡片和抽屉都显示未测。link.connected 为真时连接一定不在切换中，不另看 conn.busy：
     // 断开那一帧还看 busy 会立刻中止进行中的检测，服务格跟着在眼罩那一帧重算。
-    const active = this.visible && this.interactive && this.link.connected && this.settings.ready &&
-      !this.conn.modePending && !this.adding && !this.removing;
-    const targets = this.details ? ids : ids.slice(0, 4);
+    const active = this.visible && this.interactive && (this.inView || this.details) && this.link.connected &&
+      this.settings.ready && !this.conn.modePending && !this.adding && !this.removing;
+    this.firstService = Math.min(this.firstService, Math.max(0, ids.length - this.capacity));
+    const targets = this.details ? ids : ids.slice(this.firstService, this.firstService + this.capacity);
     this.state.observe(this.context.filesDir, route, this.link.connected, active, targets, this.settings.services);
     serviceFavicons.observe(this.context.filesDir, this.context.cacheDir, route, this.settings.services, active ? targets : []);
     if (!this.visible) {
@@ -72,12 +83,26 @@ export struct DashboardServices {
     }
   }
 
-  private enabledSlots(): ServiceSlot[] {
+  // Swiper 在翻页结束时报告索引。上次检测未结束时只记最后一页，避免反复中断、重测重叠的服务。
+  @Monitor('firstService', 'capacity')
+  onWindowChange(): void {
+    if (this.details || !this.visible || !this.inView) { return; }
+    this.windowPending = true;
+    this.resumeWindow();
+  }
+
+  @Monitor('state.busy')
+  resumeWindow(): void {
+    if (this.windowPending && !this.state.busy && this.visible && this.inView && !this.details) { this.sync(); }
+  }
+
+  @Computed
+  get enabledSlots(): ServiceSlot[] {
     return this.settings.services.filter((slot: ServiceSlot): boolean => slot.visible);
   }
 
   private enabledIds(): string[] {
-    return this.enabledSlots().map((slot: ServiceSlot): string => slot.id);
+    return this.enabledSlots.map((slot: ServiceSlot): string => slot.id);
   }
 
   private async setVisible(id: string, visible: boolean): Promise<void> {
@@ -92,8 +117,18 @@ export struct DashboardServices {
     }
   }
 
+  private manage(): void {
+    if (this.visible && this.interactive && !this.adding && !this.removing) { this.details = true; }
+  }
+
+  private openRemove(slot: ServiceSlot): void {
+    if (!this.interactive || !this.visible || this.settings.saving || this.settings.hasDraft || this.adding) { return; }
+    this.removalTarget = slot;
+    this.removing = true;
+  }
+
   private openAdd(): void {
-    if (!this.details || this.settings.saving || this.settings.hasDraft) { return; }
+    if (!this.interactive || !this.visible || this.settings.saving || this.settings.hasDraft || this.removing) { return; }
     this.draft = new WebsiteServiceDraft();
     this.adding = true;
   }
@@ -127,8 +162,9 @@ export struct DashboardServices {
       this.settings.discardDraft();
       return;
     }
+    this.firstService = 0;
     this.adding = false;
-    if (this.details && this.visible) { this.serviceList.scrollToIndex(0); }
+    if (this.details && this.visible && this.listBound) { this.serviceList.scrollToIndex(0); }
   }
 
   private async removeService(): Promise<void> {
@@ -172,7 +208,6 @@ export struct DashboardServices {
     }
   }
 
-
   @Builder
   SheetHeader() {
     Row({ space: HEADER_GAP }) {
@@ -185,7 +220,7 @@ export struct DashboardServices {
           .fontColor($r('sys.color.font_primary'))
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
-        Text($r('app.string.dash_service_count', this.enabledSlots().length))
+        Text($r('app.string.dash_service_count', this.enabledSlots.length))
           .fontFamily(this.appStyle.fontFamily)
           .fontSize(12.5)
           .lineHeight(17)
@@ -204,7 +239,7 @@ export struct DashboardServices {
       }
       .attributeModifier(HEADER_ACTION)
       .systemMaterial(this.appStyle.headerMaterial())
-      .enabled(this.enabledSlots().length > 0 && !this.conn.busy && !this.conn.modePending)
+      .enabled(this.enabledSlots.length > 0 && !this.conn.busy && !this.conn.modePending)
       .accessibilityText(this.state.busy ? $r('app.string.action_cancel') : $r('app.string.dash_check_all'))
       .onClick((): void => {
         if (this.state.busy) {
@@ -280,10 +315,7 @@ export struct DashboardServices {
               slotId: slot.id,
               onToggle: (visible: boolean): void => { this.setVisible(slot.id, visible); },
               onRun: (): void => { this.run([slot.id]); },
-              onRemove: (): void => {
-                this.removalTarget = slot;
-                this.removing = true;
-              }
+              onRemove: (): void => this.openRemove(slot)
             })
           }
         }, (slot: ServiceSlot): string => slot.id)
@@ -293,8 +325,21 @@ export struct DashboardServices {
       .padding({ left: PAGE_GUTTER, right: PAGE_GUTTER })
       .layoutWeight(1)
       .scrollBar(BarState.Off)
+      .onAppear((): void => { this.listBound = true; })
+      .onDisAppear((): void => { this.listBound = false; })
       .divider({ strokeWidth: 0.5, color: this.appStyle.palette.divider, startMargin: 64, endMargin: 16 })
       .enabled(!this.settings.saving && !this.settings.hasDraft)
+      this.Actions()
+    }
+    .width('100%')
+    .alignItems(HorizontalAlign.Start)
+    .height('100%')
+    .padding({ top: 8, bottom: 24 })
+  }
+
+  @Builder
+  Actions() {
+    Stack() {
       Column()
         .bindSheet($$this.adding, this.AddWebsite, {
           height: SheetSize.FIT_CONTENT, preferType: SheetType.BOTTOM, showClose: false,
@@ -309,134 +354,185 @@ export struct DashboardServices {
           onWillDismiss: (action: DismissSheetAction): void => { if (!this.settings.saving) { action.dismiss(); } }
         })
     }
-    .width('100%')
-    .alignItems(HorizontalAlign.Start)
-    .height('100%')
-    .padding({ top: 8, bottom: 24 })
+    .width(0).height(0)
   }
 
-  // 仅首次尚无结果时显示转圈；已有结果后再次刷新保留旧读数，新结果到位原地替换。
-  private initialChecking(slot: ServiceSlot): boolean {
-    return this.link.connected && this.state.busyIds.includes(slot.id) && this.state.results[slot.id] === undefined;
-  }
-
-  private latencyOf(slot: ServiceSlot): number {
-    return this.link.connected && !this.initialChecking(slot) ? serviceLatency(this.state.results[slot.id]) : 0;
-  }
-
-  private statusWord(slot: ServiceSlot): ResourceStr {
-    if (!this.link.connected) { return $r('app.string.dash_svc_untested'); }
-    return this.state.failed && this.state.results[slot.id] === undefined ? $r('app.string.dash_svc_failed') :
-      serviceShortLabel(this.state.results[slot.id]);
-  }
-
-  private dotColor(slot: ServiceSlot): ResourceColor {
-    if (!this.link.connected || this.initialChecking(slot)) { return $r('sys.color.font_tertiary'); }
-    const result = this.state.results[slot.id];
-    if (result?.reachability === 'reachable') { return $r('app.color.status_connected'); }
-    return result === undefined && !this.state.failed ? $r('sys.color.font_tertiary') : $r('app.color.warning');
-  }
-
-  // 数字延迟 200ms 以内用主色，更慢用告警色；没有延迟时显示状态文字，不可用类用错误色。
-  private valueColor(slot: ServiceSlot, latency: number): ResourceColor {
-    if (latency > 0) {
-      return latency < SLOW_LATENCY_MS ? $r('sys.color.font_primary') : $r('app.color.warning');
-    }
-    const result = this.state.results[slot.id];
-    if (!this.link.connected || result === undefined) { return $r('sys.color.font_tertiary'); }
-    return serviceFailed(result) ? $r('app.color.status_error') : $r('app.color.warning');
-  }
-
-  /** 首页卡片里的单个服务：品牌图标带状态点，下面是大号延迟。 */
   @Builder
-  ServiceCell(slot: ServiceSlot) {
-    Column({ space: 8 }) {
-      Stack({ alignContent: Alignment.BottomEnd }) {
-        DashboardServiceIcon({ slotId: slot.id, edge: 22 })
-        // 用带边框的圆角 Row 代替 Circle.fill，状态切换时颜色可平滑过渡。
-        Row()
-          .width(13)
-          .height(13)
-          .borderRadius(6.5)
-          .backgroundColor(this.dotColor(slot))
-          .border({ width: 2.5, color: this.appStyle.palette.cardBackground })
-          .animation({ duration: this.motionEnabled ? 200 : 0, curve: Curve.EaseOut })
-          .offset({ x: 3, y: 3 })
-      }
-      .width(40)
-      .height(40)
-      .grayscale(this.link.connected ? 0 : 1)
-      .opacity(this.link.connected ? 1 : 0.55)
-      Row({ space: 1 }) {
-        if (this.initialChecking(slot)) {
-          LoadingProgress().width(16).height(16).color(this.appStyle.palette.brand)
-        } else if (this.latencyOf(slot) > 0) {
-          Text(this.latencyOf(slot).toString())
-            .fontFamily(this.appStyle.fontFamily)
-            .fontSize(this.latencyOf(slot) < SLOW_LATENCY_MS ? 17 : 14)
-            .lineHeight(20)
-            .height(20)
-            .fontWeight(600)
-            .fontFeature('"tnum" on')
-            .fontColor(this.valueColor(slot, this.latencyOf(slot)))
-            .maxLines(1)
-          Text('ms')
-            .fontFamily(this.appStyle.fontFamily)
-            .fontSize(11)
-            .lineHeight(20)
-            .height(20)
-            .fontColor($r('sys.color.font_tertiary'))
-        } else {
-          Text(this.statusWord(slot))
-            .fontFamily(this.appStyle.fontFamily)
-            .fontSize(13)
-            .lineHeight(20)
-            .height(20)
-            .fontWeight(500)
-            .fontColor(this.valueColor(slot, 0))
-            .maxLines(1)
-            .textOverflow({ overflow: TextOverflow.Ellipsis })
+  Heading() {
+    Row({ space: 8 }) {
+      Button({ type: ButtonType.Normal }) {
+        Row({ space: 5 }) {
+          Text($r('app.string.card_services'))
+            .fontFamily(this.appStyle.fontFamily).fontSize(16).fontWeight(600).lineHeight(23)
+            .fontColor(this.appStyle.isDark ? $r('sys.color.font_primary') : '#191B2E')
+            .maxFontScale(1.35).maxLines(1).flexShrink(1).textOverflow({ overflow: TextOverflow.Ellipsis })
+          VergaGlyph({ source: $r('app.media.sub_forward'), edge: 16, ink: $r('sys.color.font_tertiary') })
         }
+        .width('100%')
       }
-      .height(20)
-      .opacity(this.link.connected && this.state.busyIds.includes(slot.id) &&
-        this.state.results[slot.id] !== undefined ? 0.55 : 1)
-      .constraintSize({ maxWidth: '100%' })
+      .id('verga-services').layoutWeight(1).height(40).padding(0).borderRadius(12)
+      .backgroundColor(Color.Transparent).accessibilityText($r('app.string.dash_service_details'))
+      .onClick((): void => this.manage())
+      Button({ type: ButtonType.Circle }) {
+        Stack() {
+          VergaGlyph({ source: $r('app.media.verga_plus'), edge: 18, ink: this.appStyle.palette.brand })
+        }
+        .width(30).height(30).borderRadius(15).backgroundColor(this.appStyle.palette.brandSoft)
+      }
+      .id('verga-service-quick-add').width(40).height(40).padding(0).backgroundColor(Color.Transparent)
+      .enabled(this.interactive && !this.settings.saving && !this.settings.hasDraft)
+      .accessibilityText($r('app.string.dash_service_add')).onClick((): void => this.openAdd())
     }
-    .width('25%')
-    .padding({ left: 2, right: 2 })
-    .accessibilityText(uiResourceText(this.getUIContext(), serviceSlotName(slot)))
+    .width('100%').height(40).padding({ left: 10, right: 2 })
+  }
+
+  @Builder
+  Strip() {
+    if (this.enabledSlots.length === 0) {
+      Text(this.settings.services.length === 0 ? $r('app.string.dash_service_empty') :
+        $r('app.string.dash_service_all_off'))
+        .fontFamily(this.appStyle.fontFamily).fontSize(14).fontColor($r('sys.color.font_secondary'))
+        .textAlign(TextAlign.Center).maxLines(2).width('100%').height(STRIP_HEIGHT)
+        .onClick((): void => this.manage())
+    } else {
+      Swiper() {
+        ForEach(this.enabledSlots, (slot: ServiceSlot): void => {
+          DashboardServiceTile({
+            slotId: slot.id, motion: this.motionEnabled,
+            onOpen: (): void => this.manage(),
+            onRemove: (): void => this.openRemove(slot)
+          })
+        }, (slot: ServiceSlot): string => slot.id)
+      }
+      .width('100%').height(STRIP_HEIGHT).index(this.firstService)
+      .displayCount(Math.min(this.capacity, this.enabledSlots.length))
+      .nextMargin(this.enabledSlots.length > this.capacity ? 34 : 0, true)
+      .loop(false).indicator(false).effectMode(EdgeEffect.None)
+      .nestedScroll(SwiperNestedScrollMode.SELF_FIRST)
+      .disableSwipe(!this.interactive || this.enabledSlots.length <= this.capacity)
+      .duration(this.motionEnabled ? 280 : 0)
+      .onSizeChange((_before: SizeOptions, after: SizeOptions): void => {
+        const available = Number(after.width);
+        if (available > 0) { this.capacity = available < 292 ? 3 : 4; }
+      })
+      .onChange((index: number): void => {
+        this.firstService = Math.max(0, Math.min(index, this.enabledSlots.length - this.capacity));
+      })
+    }
   }
 
   build() {
-    Column({ space: 14 }) {
-      DashboardCardHeader({ title: $r('app.string.card_services'), glyph: 'verified', chevron: true,
-        chevronVisible: this.interactive })
-      Row() {
-        if (this.enabledSlots().length === 0) {
-          Text(this.settings.services.length === 0 ? $r('app.string.dash_service_empty') :
-            $r('app.string.dash_service_all_off'))
-            .fontFamily(this.appStyle.fontFamily)
-            .fontSize(14)
-            .fontColor($r('sys.color.font_secondary'))
-            .textAlign(TextAlign.Center)
-            .width('100%')
-        }
-        ForEach(this.enabledSlots().slice(0, 4), (slot: ServiceSlot): void => {
-          this.ServiceCell(slot)
-        }, (slot: ServiceSlot): string => slot.id)
+    Stack() {
+      Column({ space: 6 }) {
+        this.Heading()
+        this.Strip()
       }
-      .width('100%')
-      .height(68)
+      .width('100%').padding({ left: 10, right: 10, top: 8, bottom: 14 })
+      .borderRadius(26).backgroundColor(this.appStyle.palette.cardBackground)
+      .onVisibleAreaChange([0.0], (visible: boolean, ratio: number): void => {
+        this.inView = visible && ratio > 0;
+      })
+      if (!this.details) { this.Actions() }
     }
-    .alignItems(HorizontalAlign.Start)
-    .attributeModifier(DASHBOARD_CARD)
-    .backgroundColor(this.appStyle.palette.cardBackground)
-    .onClick((): void => { if (this.interactive) { this.details = true; } })
+    .width('100%')
     .bindSheet($$this.details, this.Details, {
       detents: [SheetSize.MEDIUM, SheetSize.LARGE], scrollSizeMode: ScrollSizeMode.CONTINUOUS, preferType: SheetType.BOTTOM,
       systemMaterial: this.appStyle.sheetMaterial(), showClose: false,
       onDisappear: (): void => { this.adding = false; this.removing = false; this.removalTarget = undefined; }
     })
+  }
+}
+
+@ComponentV2
+struct DashboardServiceTile {
+  @Param @Require slotId: string;
+  @Param motion: boolean = false;
+  @Event onOpen: () => void = (): void => {};
+  @Event onRemove: () => void = (): void => {};
+  @Local private ui: AppearanceState = appAppearance;
+  @Local private link: DashboardLink = dashboardLink;
+  @Local private settings: DashboardSettings = dashboardSettings;
+  @Local private state: DashboardServiceState = dashboardServiceState;
+
+  @Computed
+  get title(): ResourceStr {
+    const slot = this.settings.services.find((item: ServiceSlot): boolean => item.id === this.slotId);
+    return slot === undefined ? this.slotId : serviceSlotName(slot);
+  }
+
+  @Computed
+  get checking(): boolean {
+    return this.link.connected && this.state.busyIds.includes(this.slotId);
+  }
+
+  @Computed
+  get latency(): number {
+    return this.link.connected ? serviceLatency(this.state.results[this.slotId]) : 0;
+  }
+
+  private label(full: boolean): ResourceStr {
+    if (!this.link.connected) { return $r('app.string.dash_svc_untested'); }
+    const result = this.state.results[this.slotId];
+    if (result === undefined && this.checking) { return $r('app.string.services_checking'); }
+    if (result === undefined && this.state.failed) { return $r('app.string.dash_svc_failed'); }
+    return full ? serviceConnectivityLabel(result, false) : serviceShortLabel(result);
+  }
+
+  private statusInk(): ResourceColor {
+    if (!this.link.connected) { return $r('sys.color.font_secondary'); }
+    return serviceStatusInk(this.state.results[this.slotId], this.state.failed && !this.checking);
+  }
+
+  @Builder
+  Mark() {
+    Stack({ alignContent: Alignment.BottomEnd }) {
+      DashboardServiceIcon({ slotId: this.slotId, edge: 24, tileSize: 36 })
+      Row().width(11).height(11).borderRadius(6)
+        .backgroundColor(this.statusInk())
+        .border({ width: 2, color: this.ui.palette.cardBackground })
+        .animation({ duration: this.motion ? 180 : 0, curve: Curve.EaseOut })
+        .offset({ x: 2, y: 1 })
+    }
+    .width(36).height(36)
+    .grayscale(this.link.connected ? 0 : 1).opacity(this.link.connected ? 1 : 0.55)
+  }
+
+  @Builder
+  Reading() {
+    Row({ space: 2 }) {
+      if (this.checking && this.state.results[this.slotId] === undefined) {
+        LoadingProgress().width(13).height(13).color(this.ui.palette.brand)
+      } else if (this.latency > 0) {
+        Text($r('app.string.dash_service_reachable', this.latency))
+          .fontFamily(this.ui.fontFamily).fontSize(12).lineHeight(16).fontWeight(FontWeight.Medium)
+          .fontFeature('"tnum" on').maxFontScale(1.15).maxLines(1)
+          .fontColor(this.latency < SLOW_LATENCY_MS ? $r('sys.color.font_secondary') : $r('app.color.warning'))
+      } else {
+        Text(this.label(false))
+          .fontFamily(this.ui.fontFamily).fontSize(12).lineHeight(16).maxFontScale(1.15).maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis }).fontColor(this.statusInk())
+      }
+    }
+    .width('100%').justifyContent(FlexAlign.Center).height(16)
+    .opacity(this.checking && this.state.results[this.slotId] !== undefined ? 0.55 : 1)
+  }
+
+  build() {
+    Button({ type: ButtonType.Normal }) {
+      Column() {
+        this.Mark()
+        Text(this.title).fontFamily(this.ui.fontFamily).fontSize(13).lineHeight(18).height(18)
+          .maxFontScale(1.2).fontWeight(FontWeight.Medium).fontColor($r('sys.color.font_primary'))
+          .textAlign(TextAlign.Center).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
+          .width('100%').margin({ top: 5, bottom: 1 })
+        this.Reading()
+      }
+      .width('100%').padding({ left: 3, right: 3 })
+    }
+    .height(STRIP_HEIGHT).padding(0).borderRadius(16).backgroundColor(Color.Transparent)
+    .accessibilityText(uiResourceText(this.getUIContext(), this.title))
+    .accessibilityDescription(uiResourceText(this.getUIContext(), this.label(true)))
+    .onClick((): void => this.onOpen())
+    .priorityGesture(LongPressGesture({ duration: 450 }).onAction((): void => this.onRemove()))
   }
 }

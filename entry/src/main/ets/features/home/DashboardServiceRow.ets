@@ -8,7 +8,7 @@ import { dashboardServiceState, DashboardServiceState } from './DashboardService
 import { dashboardSettings, DashboardSettings } from './DashboardSettings';
 import { ServiceSlot, serviceSlotName, serviceSlotUrl } from './Services';
 import { DashboardServiceIcon } from './DashboardServiceIcon';
-import { SymbolIcon } from '../../components/SymbolIcon';
+import { VergaGlyph } from '../../components/VergaGlyph';
 import { AppGlyph } from '../../components/AppGlyph';
 
 export function serviceAvailabilityLabel(status: ServiceAvailability): ResourceStr {
@@ -73,6 +73,8 @@ export function serviceShortLabel(result: ServiceResult | undefined): ResourceSt
   }
   if (result.failure === 'capacity') { return $r('app.string.dash_svc_busy'); }
   if (result.failure === 'timeout' || result.reachability === 'timeout') { return $r('app.string.dash_service_timeout'); }
+  if (result.availability === 'failed' || result.controlStatus > 0 || result.failure === 'controller' ||
+    result.failure === 'invalidResponse') { return $r('app.string.dash_svc_failed'); }
   if (result.reachability === 'restricted') { return $r('app.string.dash_svc_restricted'); }
   return result.reachability === 'reachable' ? $r('app.string.dash_svc_available') : $r('app.string.dash_svc_failed');
 }
@@ -102,6 +104,18 @@ export function serviceFailed(result: ServiceResult): boolean {
     default:
       return false;
   }
+}
+
+export function serviceStatusInk(result: ServiceResult | undefined, failed: boolean): ResourceColor {
+  if (result === undefined) { return failed ? $r('app.color.status_error') : $r('sys.color.font_secondary'); }
+  if (result.availability === 'available' ||
+    (result.availability === 'unknown' && result.reachability === 'reachable' &&
+      result.controlStatus <= 0 && result.failure === '')) {
+    return $r('app.color.success_foreground');
+  }
+  if (result.failure === 'capacity') { return $r('app.color.warning'); }
+  return serviceFailed(result) || result.failure === 'controller' || result.failure === 'invalidResponse' ||
+    result.controlStatus > 0 ? $r('app.color.status_error') : $r('app.color.warning');
 }
 
 @ComponentV2
@@ -164,16 +178,8 @@ export struct DashboardServiceRow {
   }
 
   private statusColor(): ResourceColor {
-    if (!this.slot()?.visible || this.off()) { return $r('sys.color.font_tertiary'); }
-    const result = this.result();
-    if (result === undefined) {
-      return this.state.failed ? $r('app.color.status_error') : $r('sys.color.font_tertiary');
-    }
-    if (result.reachability === 'reachable') {
-      return $r('app.color.success_foreground');
-    }
-    return result.reachability === 'restricted' || result.failure === 'capacity' ?
-      $r('app.color.warning') : $r('app.color.status_error');
+    if (!this.slot()?.visible || this.off()) { return $r('sys.color.font_secondary'); }
+    return serviceStatusInk(this.result(), this.state.failed && !this.checking());
   }
 
   @Builder
@@ -235,7 +241,7 @@ export struct DashboardServiceRow {
       .accessibilityDescription(uiResourceText(this.getUIContext(), this.statusLabel()))
       .onClick((): void => { if (this.canRun()) { this.onRun(); } })
       Button({ type: ButtonType.Circle, buttonStyle: ButtonStyleMode.TEXTUAL }) {
-        SymbolIcon({ symbol: $r('sys.symbol.trash'), iconSize: 18, iconColor: $r('app.color.status_error') })
+        VergaGlyph({ source: $r('app.media.sub_trash'), edge: 19, ink: $r('app.color.status_error') })
       }
       .id('verga-service-remove')
       .width(40)
