@@ -223,11 +223,12 @@ function assertCoreRequest(request, target, method, timeout = 5000) {
 async function makeContext(name) { const filesDir = path.join(sandbox, name); await fs.mkdir(filesDir); return { filesDir }; }
 
 function verifyDashboardOrbit() {
-  const { OrbitClock, orbitAngle, ORBIT_CAMERA, VIOLET_ORBIT: violet, ROSE_ORBIT: rose } =
-    load(path.join(homeSource, 'DashboardOrbit.ets'));
-  const cycle = 19200;
+  const { OrbitClock, orbitAngle, ORBIT_CAMERA, CYCLE_MS: cycle, PASS_INTERVAL_MS, PASS_PEAK_MS,
+    VIOLET_ORBIT: violet, ROSE_ORBIT: rose } = load(path.join(homeSource, 'DashboardOrbit.ets'));
+  assert.equal(cycle, 15600);
   assert.equal(violet.period * 2, cycle);
   assert.equal(rose.period * 3, cycle);
+  assert.equal(PASS_INTERVAL_MS * 5, cycle);
 
   const orbit = new OrbitClock();
   assert.equal(orbit.sync(true, 100), 0);
@@ -248,18 +249,33 @@ function verifyDashboardOrbit() {
     const y = radius * Math.sin(angle) * Math.cos(tilt);
     return [x * Math.cos(axis) - y * Math.sin(axis), x * Math.sin(axis) + y * Math.cos(axis)];
   }
-  for (const track of [violet, rose]) {
+  for (const [track, quarterTurn] of [[violet, 90], [rose, 270]]) {
     const delta = orbitAngle(track, track.period / 4) - orbitAngle(track, 0);
-    assert.equal((delta + 360) % 360, 90);
+    assert.equal((delta + 360) % 360, quarterTurn, '紫球顺时针，粉球逆时针');
     const [x, y] = project(track, 0);
     const [endX, endY] = project(track, cycle);
     assert.ok(Math.hypot(x - endX, y - endY) < 1e-6, '双轨循环首尾须连续');
   }
-  for (let ms = 0; ms < cycle; ms += 10) {
+  const gaps = [];
+  const step = 10;
+  for (let ms = 0; ms < cycle; ms += step) {
     const [x, y] = project(violet, ms);
     const [u, v] = project(rose, ms);
-    assert.ok(Math.hypot(x - u, y - v) >= 14, `${ms} ms 时双球间距不足 14 vp`);
+    assert.ok(Math.min(Math.hypot(x, y), Math.hypot(u, v)) >= 82, `${ms} ms 时光球遮挡中心图标`);
+    const gap = Math.hypot(x - u, y - v);
+    assert.ok(gap >= 18, `${ms} ms 时双球间距不足 18 vp`);
+    gaps.push(gap);
   }
+  // 透视会使交会时刻略微偏离等分点，按屏幕间距的局部极小值校验星芒亮起的时机。
+  const passes = [];
+  gaps.forEach((gap, i) => {
+    if (gap < gaps.at(i - 1) && gap <= gaps[(i + 1) % gaps.length]) { passes.push(i * step); }
+  });
+  assert.equal(passes.length, 5, '完整周期内应交会五次');
+  passes.forEach((ms, i) => {
+    const peak = PASS_PEAK_MS + i * PASS_INTERVAL_MS;
+    assert.ok(Math.abs(ms - peak) < 90, `第 ${i + 1} 次交会在 ${ms} ms，星芒峰值在 ${peak} ms`);
+  });
 }
 
 async function verifyServiceFavicons(services) {

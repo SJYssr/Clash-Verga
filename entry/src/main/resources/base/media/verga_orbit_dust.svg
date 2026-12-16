@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="42" height="46" viewBox="0 0 42 46">
+  <defs>
+    <radialGradient id="fire">
+      <stop stop-color="white"/>
+      <stop offset=".26" stop-color="#C2F6FF" stop-opacity=".92"/>
+      <stop offset="1" stop-color="#6747FF" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="spark">
+      <stop stop-color="#FFFFFF"/>
+      <stop offset=".32" stop-color="#FFF2AF" stop-opacity=".9"/>
+      <stop offset="1" stop-color="#FA61AB" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <circle cx="29" cy="27" r="6" fill="url(#fire)"/>
+  <path d="M28 20Q29.3 26.6 35.6 26Q29.5 27.5 30 34Q28.5 27.5 22.6 28Q28.4 26.4 28 20Z" fill="white"/>
+  <circle cx="12" cy="12" r="4.5" fill="url(#spark)"/>
+  <path d="M11 7Q12.2 11.4 17 11Q12.5 12.1 13 17Q11.6 12.4 7 13Q11.6 11.5 11 7Z" fill="white"/>
+  <circle cx="18" cy="33" r="1.6" fill="white"/>
+  <circle cx="24" cy="7" r="1.1" fill="#A75FFF"/>
+  <circle cx="12" cy="24" r="1" fill="#FFE2FE"/>
+  <circle cx="32" cy="38" r="1.15" fill="#FF77BE"/>
+  <circle cx="33.7" cy="14" r="1.05" fill="#FFE2AB"/>
+  <circle cx="9" cy="37" r="1.3" fill="#86CFFF"/>
+  <circle cx="25" cy="42" r=".9" fill="#FFFFFF"/>
+</svg>

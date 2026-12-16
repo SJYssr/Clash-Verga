@@ -1,4 +1,5 @@
 import { curves } from '@kit.ArkUI';
+import { CometDust, CometGlint } from './DashboardCometEffects';
 import { MaskPower } from './DashboardHeroColors';
 import { CYCLE_MS, OrbitClock, OrbitTrack, ORBIT_CAMERA, VIOLET_ORBIT, ROSE_ORBIT, orbitAngle } from './DashboardOrbit';
 
@@ -143,7 +144,7 @@ export struct DashboardMask {
   }
 
   private angle(track: OrbitTrack): number {
-    return orbitAngle(track, this.elapsed) + (this.spinning ? 360 : 0);
+    return orbitAngle(track, this.elapsed) + (this.spinning ? 360 * track.direction : 0);
   }
 
   private glideMotion(): AnimateParam {
@@ -175,26 +176,43 @@ export struct DashboardMask {
   }
 
   @Builder
+  Tail(track: OrbitTrack, texture: Resource) {
+    Stack() {
+      // 144 单位画布中，圆心为 (22,122)，球心为 (122,122)。逆行时只镜像尾光与星屑。
+      Image(texture)
+        .width(track.radius * 1.44 * this.unit)
+        .height(track.radius * 1.44 * this.unit)
+        .translate({ x: track.radius * 0.5 * this.unit, y: -track.radius * 0.5 * this.unit })
+      if (this.spinning) {
+        CometDust({ edge: this.maskWidth, radius: track.radius * this.unit, orbitPeriod: track.period })
+        CometDust({ edge: this.maskWidth, radius: track.radius * this.unit, orbitPeriod: track.period, second: true })
+      }
+    }
+    .width(this.maskWidth)
+    .height(this.maskWidth)
+    .scale({ x: 1, y: track.direction })
+    .opacity(this.spinning ? 1 : 0)
+    .animation({ duration: this.motionEnabled ? (this.powered ? 460 : 520) : 0, curve: Curve.EaseInOut })
+  }
+
+  @Builder
   Orbit(track: OrbitTrack, pearl: Resource, tail: Resource, beadSize: number) {
     Stack() {
       Stack() {
         Stack() {
           Stack() {
-            // 尾光与光珠共用旋转中心，启停时只改变亮度，不改变两者的相对位置。
-            Image(tail)
-              .width(track.radius * 1.2 * this.unit)
-              .height(track.radius * 1.2 * this.unit)
-              .translate({ x: track.radius * 0.5 * this.unit, y: -track.radius * 0.5 * this.unit })
-              .opacity(this.spinning ? 1 : 0)
-              .animation({ duration: this.motionEnabled ? (this.powered ? 460 : 520) : 0, curve: Curve.EaseInOut })
+            this.Tail(track, tail)
             // 反向抵消自转，校正投影缩短，让珠体保持圆形，高光固定在同一侧。
             Stack() {
               Image(pearl)
                 .objectFit(ImageFit.Fill)
-                .rotate({ angle: -360 * this.glide / track.period })
+                .rotate({ angle: -360 * track.direction * this.glide / track.period })
                 .animation(this.glideMotion())
                 .width(beadSize * this.unit)
                 .height(beadSize * this.unit / Math.cos(track.tilt * Math.PI / 180))
+              if (this.spinning) {
+                CometGlint({ edge: beadSize * 1.65 * this.unit, elapsed: this.elapsed + this.glide })
+              }
             }
             .rotate({ angle: -this.angle(track) })
             .animation(this.revolution(track.period))
@@ -205,7 +223,7 @@ export struct DashboardMask {
           .width(this.maskWidth)
           .height(this.maskWidth)
         }
-        .rotate({ angle: 360 * this.glide / track.period })
+        .rotate({ angle: 360 * track.direction * this.glide / track.period })
         .animation(this.glideMotion())
         .width(this.maskWidth)
         .height(this.maskWidth)
@@ -317,8 +335,8 @@ export struct DashboardMask {
       if (this.sparkle) {
         ConnectionSparkle({ edge: 252 * this.unit })
       }
-      this.Orbit(ROSE_ORBIT, $r('app.media.verga_orbit_rose'), $r('app.media.verga_orbit_rose_tail'), 28)
-      this.Orbit(VIOLET_ORBIT, $r('app.media.verga_orbit_violet'), $r('app.media.verga_orbit_violet_tail'), 38)
+      this.Orbit(ROSE_ORBIT, $r('app.media.verga_orbit_rose'), $r('app.media.verga_orbit_rose_tail'), 32)
+      this.Orbit(VIOLET_ORBIT, $r('app.media.verga_orbit_violet'), $r('app.media.verga_orbit_violet_tail'), 41)
       if (this.rimAlert) {
         Row()
           .width(150 * this.unit)

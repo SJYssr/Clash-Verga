@@ -1,25 +1,39 @@
-<svg width="120" height="120" viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
+<svg xmlns="http://www.w3.org/2000/svg" width="144" height="144" viewBox="0 0 144 144" fill="none">
   <defs>
-    <linearGradient id="mist" x1="60" y1="23.4" x2="110" y2="110" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#B196FA" stop-opacity="0"/>
-      <stop offset=".22" stop-color="#A384F8" stop-opacity=".09"/>
-      <stop offset=".5" stop-color="#925BFA" stop-opacity=".42"/>
-      <stop offset=".82" stop-color="#8246F5" stop-opacity=".86"/>
-      <stop offset="1" stop-color="#8658FC"/>
+    <linearGradient id="wake" x1="22" y1="22" x2="122" y2="122" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#E88CFB" stop-opacity="0"/>
+      <stop offset=".16" stop-color="#E062FF" stop-opacity=".15"/>
+      <stop offset=".38" stop-color="#943FFC" stop-opacity=".55"/>
+      <stop offset=".56" stop-color="#6433F5" stop-opacity=".88"/>
+      <stop offset=".74" stop-color="#3970FF"/>
+      <stop offset=".90" stop-color="#46EFFF"/>
+      <stop offset="1" stop-color="#E5F8FF"/>
     </linearGradient>
-    <linearGradient id="light" x1="60" y1="23.4" x2="110" y2="110" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#B196FA" stop-opacity="0"/>
-      <stop offset=".4" stop-color="#A384F8" stop-opacity=".16"/>
-      <stop offset=".65" stop-color="#8658FC" stop-opacity=".42"/>
-      <stop offset=".8" stop-color="#AD8AFF" stop-opacity=".62"/>
-      <stop offset=".91" stop-color="#C8ACFF" stop-opacity=".82"/>
-      <stop offset="1" stop-color="#E1D8FF"/>
+    <linearGradient id="filament" x1="52" y1="24" x2="122" y2="118" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#8BEFFF" stop-opacity="0"/>
+      <stop offset=".28" stop-color="#4CB1FF" stop-opacity=".55"/>
+      <stop offset=".64" stop-color="#9252FF"/>
+      <stop offset=".83" stop-color="#E084FF"/>
+      <stop offset="1" stop-color="#FAEDFF"/>
     </linearGradient>
+    <linearGradient id="hot" x1="80" y1="37" x2="124" y2="119" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#E4AEFF" stop-opacity="0"/>
+      <stop offset=".64" stop-color="#A7E6FF" stop-opacity=".74"/>
+      <stop offset=".91" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#EAC8FF"/>
+    </linearGradient>
+    <radialGradient id="mist">
+      <stop stop-color="#9982FF" stop-opacity=".65"/>
+      <stop offset="1" stop-color="#6A36FF" stop-opacity="0"/>
+    </radialGradient>
   </defs>
-  <path d="M60 23.4 C92.36 38.81 115.67 71.24 118.5 110 H101.5 C104.33 77.31 89.52 43.71 60 23.4Z" fill="url(#mist)" fill-opacity=".045"/>
-  <path d="M60 23.4 C92.02 39.38 114.33 71.95 116.5 110 H103.5 C105.67 76.6 89.86 43.14 60 23.4Z" fill="url(#mist)" fill-opacity=".08"/>
-  <path d="M60 23.4 C91.72 39.92 113.1 72.61 114.65 110 H105.35 C106.9 75.93 90.17 42.6 60 23.4Z" fill="url(#mist)" fill-opacity=".14"/>
-  <path d="M60 23.4 C91.46 40.37 112.07 73.17 113.1 110 H106.9 C107.93 75.38 90.42 42.16 60 23.4Z" fill="url(#mist)" fill-opacity=".23"/>
-  <path d="M60 23.4 C91.27 40.68 111.33 73.56 112 110 H108 C108.67 74.99 90.61 41.84 60 23.4Z" fill="url(#mist)" fill-opacity=".35"/>
-  <path d="M60 23.4 C91.13 40.94 110.75 73.87 111.12 110 H108.88 C109.25 74.67 90.75 41.58 60 23.4Z" fill="url(#light)" fill-opacity=".57"/>
+  <ellipse cx="117" cy="95" rx="15" ry="36" transform="rotate(-16 117 95)" fill="url(#mist)"/>
+  <path d="M22 22C68 13 131 56 134 122H110C107 69 78 25 22 22Z" fill="url(#wake)" fill-opacity=".15"/>
+  <path d="M22 22C80 20 127 56 130 122H114C115 69 78 22 22 22Z" fill="url(#wake)" fill-opacity=".27"/>
+  <path d="M22 22C78 21 130 72 126.5 122H117C118 57 73 24 22 22Z" fill="url(#wake)" fill-opacity=".86"/>
+  <path d="M34 17C75 23 89 51 108 67C125 82 126 97 122 122C123 97 121 83 106 70C87 53 75 24 34 17Z" fill="url(#filament)"/>
+  <path d="M43 35C108 40 96 100 122 122C103 101 107 44 43 35Z" fill="url(#filament)" fill-opacity=".84"/>
+  <path d="M52 27C105 47 122 77 123.7 122L120 121C120 76 100 44 52 27Z" fill="url(#hot)"/>
+  <path d="M85 34C108 55 141 77 124 120C139 78 109 57 85 34Z" fill="url(#filament)" fill-opacity=".85"/>
+  <path d="M95 61C115 74 112 101 122 119C108 100 115 79 95 61Z" fill="url(#hot)"/>
 </svg>

@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <defs>
+    <radialGradient id="aura" gradientUnits="userSpaceOnUse" cx="32" cy="32" r="21">
+      <stop stop-color="#F4EBFF" stop-opacity=".04"/>
+      <stop offset=".27" stop-color="#FDEAFF" stop-opacity=".12"/>
+      <stop offset=".37" stop-color="#FFFFFF" stop-opacity=".52"/>
+      <stop offset=".47" stop-color="#B9DCFF" stop-opacity=".34"/>
+      <stop offset=".68" stop-color="#A881FF" stop-opacity=".14"/>
+      <stop offset="1" stop-color="#B884FF" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="prism" gradientUnits="userSpaceOnUse" x1="1" y1="32" x2="63" y2="32">
+      <stop stop-color="#6561FF" stop-opacity="0"/>
+      <stop offset=".14" stop-color="#7082FF" stop-opacity=".69"/>
+      <stop offset=".24" stop-color="#73F5FF"/>
+      <stop offset=".36" stop-color="#FFFFFF"/>
+      <stop offset=".5" stop-color="#F4F0FF" stop-opacity=".43"/>
+      <stop offset=".64" stop-color="#FFFFFF"/>
+      <stop offset=".76" stop-color="#FFDAA5"/>
+      <stop offset=".86" stop-color="#FF78C7" stop-opacity=".72"/>
+      <stop offset="1" stop-color="#DC5AFF" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <circle cx="32" cy="32" r="21" fill="url(#aura)"/>
+  <g transform="rotate(-13 32 32)">
+    <path d="M1 32Q32 31 32 8Q32 31 63 32Q32 33 32 56Q32 33 1 32Z" fill="url(#prism)" fill-opacity=".23"/>
+    <path d="M1 32L23 30.9L32 31.5L41 30.9L63 32L41 33.1L32 32.5L23 33.1Z" fill="url(#prism)"/>
+    <path d="M8 32L24 31.2L32 31.7L40 31.2L56 32L40 32.8L32 32.3L24 32.8Z" fill="url(#prism)" transform="rotate(90 32 32)"/>
+    <path d="M9 32L29 31.6L32 29L35 31.6L55 32L35 32.4L32 35L29 32.4Z" fill="#FFFFFF" fill-opacity=".9"/>
+    <path d="M32 15L32.5 32L32 49L31.5 32Z" fill="#FFFFFF"/>
+    <path d="M16 19L27 28L21 24ZM48 45L37 36L43 40Z" fill="#FCF6FF" fill-opacity=".78"/>
+  </g>
+  <path d="M48 13Q48 17 52 17Q48 17 48 21Q48 17 44 17Q48 17 48 13Z" fill="#FFFFFF"/>
+  <circle cx="52.5" cy="12" r=".8" fill="#EB8BFF"/>
+  <circle cx="42" cy="20" r=".9" fill="#FFF4CD"/>
+  <circle cx="15" cy="44" r="1.15" fill="#FFFFFF"/>
+  <circle cx="11" cy="47" r=".75" fill="#678AFF"/>
+</svg>
