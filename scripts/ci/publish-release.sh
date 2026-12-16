@@ -15,19 +15,19 @@ case "$STEP" in
   prepare)
     rm -rf "$OUT"
     mkdir -p "$OUT"
-    cp "$ROOT/dist/ArkClash-${VERSION}-release-unsigned.hap" "$OUT/ArkClash-${VERSION}-unsigned.hap"
-    cp "$ROOT/dist/ArkClash-${VERSION}-release-tablet-pc-unsigned.hap" "$OUT/ArkClash-${VERSION}-tablet-pc-unsigned.hap"
+    cp "$ROOT/dist/Clash-verga-${VERSION}-release-unsigned.hap" "$OUT/Clash-verga-${VERSION}-unsigned.hap"
+    cp "$ROOT/dist/Clash-verga-${VERSION}-release-tablet-pc-unsigned.hap" "$OUT/Clash-verga-${VERSION}-tablet-pc-unsigned.hap"
     (cd "$OUT" && sha256sum ./*.hap > SHA256SUMS && cat SHA256SUMS)
     ;;
   upload)
     cd "$OUT"
     gh release upload "$TAG" ./*.hap SHA256SUMS --clobber
-    repo="${GITHUB_REPOSITORY:-VOD-Studio/ArkClash}"
+    repo="${GITHUB_REPOSITORY:-SJYssr/Clash-Verga}"
     raw_file="$(mktemp)"
     notes_file="$(mktemp)"
     trap 'rm -f "$raw_file" "$notes_file"' EXIT
     gh release view "$TAG" --json body --jq .body > "$raw_file"
-    if ! grep -q '<!-- arkclash-release-notes -->' "$raw_file"; then
+    if ! grep -q '<!-- clash-verga-release-notes -->' "$raw_file"; then
       python3 "$ROOT/scripts/ci/format-release-notes.py" \
         --tag "$TAG" \
         --repo "$repo" \

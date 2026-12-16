@@ -103,7 +103,7 @@ test('changes.py 同时识别 merge commit 与 squash 合并的 release-please �
   assert.deepEqual(
     runChangesEnv({
       EVENT: 'push',
-      HEAD_MESSAGE: 'Merge pull request #153 from VOD-Studio/release-please--branches--main',
+      HEAD_MESSAGE: 'Merge pull request #153 from SJYssr/release-please--branches--main',
     }),
     skipped
   );
@@ -118,29 +118,30 @@ test('changes.py 同时识别 merge commit 与 squash 合并的 release-please �
 
 test('format-release-notes.py 自动清洗 scope、SHA 链接、内部项与重复条目，且不含表情与安装包表', () => {
   const raw = [
-    '## [0.7.0](https://github.com/VOD-Studio/ArkClash/compare/v0.6.9...v0.7.0) (2026-12-08)',
+    '## [0.7.0](https://github.com/SJYssr/Clash-Verga/compare/v0.6.9...v0.7.0) (2026-12-08)',
     '',
     '### 新增',
     '',
-    '* **run:** 支持通知、音频、定位、画中画四种后台保活方式 ([e48f290](https://github.com/VOD-Studio/ArkClash/commit/e48f290))',
-    '* **toolchain:** 升级 Go 补丁脚本 ([1234567](https://github.com/VOD-Studio/ArkClash/commit/1234567))',
-    '* **run:** 支持通知、音频、定位、画中画四种后台保活方式。 ([abcdef1](https://github.com/VOD-Studio/ArkClash/commit/abcdef1))',
+    '* **run:** 支持通知、音频、定位、画中画四种后台保活方式 ([e48f290](https://github.com/SJYssr/Clash-Verga/commit/e48f290))',
+    '* **toolchain:** 升级 Go 补丁脚本 ([1234567](https://github.com/SJYssr/Clash-Verga/commit/1234567))',
+    '* **run:** 支持通知、音频、定位、画中画四种后台保活方式。 ([abcdef1](https://github.com/SJYssr/Clash-Verga/commit/abcdef1))',
     '',
     '### 性能',
     '',
-    '* **ui:** 异步采集界面进程内存 ([2345678](https://github.com/VOD-Studio/ArkClash/commit/2345678))',
+    '* **ui:** 异步采集界面进程内存 ([2345678](https://github.com/SJYssr/Clash-Verga/commit/2345678))',
     '',
     '### 修复',
     '',
-    '* **home:** 已连接路由更新时保留出口结果 ([1d2fd81](https://github.com/VOD-Studio/ArkClash/commit/1d2fd81))',
-    '* **tests:** 修复宿主单测路径 ([3456789](https://github.com/VOD-Studio/ArkClash/commit/3456789))',
+    '* **home:** 已连接路由更新时保留出口结果 ([1d2fd81](https://github.com/SJYssr/Clash-Verga/commit/1d2fd81))',
+    '* **tests:** 修复宿主单测路径 ([3456789](https://github.com/SJYssr/Clash-Verga/commit/3456789))',
     '',
     '### 重构',
     '',
-    '* **core:** 拆分内部引擎包 ([4567890](https://github.com/VOD-Studio/ArkClash/commit/4567890))',
+    '* **core:** 拆分内部引擎包 ([4567890](https://github.com/SJYssr/Clash-Verga/commit/4567890))',
   ].join('\n');
 
-  const out = runFormatNotes(['--tag', 'v0.7.0', '--repo', 'VOD-Studio/ArkClash'], raw);
+  const out = runFormatNotes(['--tag', 'v0.7.0', '--repo', 'SJYssr/Clash-Verga'], raw);
+  assert.ok(out.startsWith('<!-- clash-verga-release-notes -->\n'));
   const top = out.split('<details>')[0];
 
   assert.match(top, /### 新增功能\n\n- 支持通知、音频、定位、画中画四种后台保活方式/);
@@ -152,22 +153,22 @@ test('format-release-notes.py 自动清洗 scope、SHA 链接、内部项与重�
   // 底部折叠保留完整技术变更与两个未签名包校验命令。
   assert.match(out, /<summary>完整技术变更与校验方式<\/summary>/);
   assert.match(out, /toolchain/);
-  assert.match(out, /ArkClash-0\.7\.0-unsigned\.hap/);
-  assert.match(out, /ArkClash-0\.7\.0-tablet-pc-unsigned\.hap/);
+  assert.match(out, /Clash-verga-0\.7\.0-unsigned\.hap/);
+  assert.match(out, /Clash-verga-0\.7\.0-tablet-pc-unsigned\.hap/);
   assert.doesNotMatch(out, /debug-signed/);
 
   // 幂等：重复执行不二次嵌套。
-  const twice = runFormatNotes(['--tag', 'v0.7.0', '--repo', 'VOD-Studio/ArkClash'], out);
+  const twice = runFormatNotes(['--tag', 'v0.7.0', '--repo', 'SJYssr/Clash-Verga'], out);
   assert.equal(twice, out);
 });
 
 test('format-release-notes.py 优先采用手写版本说明文件，全内部提交时提供默认摘要', () => {
-  const dir = mkdtempSync(path.join(tmpdir(), 'arkclash-notes-'));
+  const dir = mkdtempSync(path.join(tmpdir(), 'clash-verga-notes-'));
   try {
     const custom = path.join(dir, 'v0.7.0.md');
     writeFileSync(custom, '### 新增功能\n\n- 全新四模式后台保活\n', 'utf8');
     const out = runFormatNotes(
-      ['--tag', 'v0.7.0', '--repo', 'VOD-Studio/ArkClash', '--notes-file', custom],
+      ['--tag', 'v0.7.0', '--repo', 'SJYssr/Clash-Verga', '--notes-file', custom],
       '### 修复\n\n* **toolchain:** 内部修复 ([1234567](https://example.com/1234567))\n'
     );
     const top = out.split('<details>')[0];
@@ -175,7 +176,7 @@ test('format-release-notes.py 优先采用手写版本说明文件，全内部�
     assert.doesNotMatch(top, /内部修复/);
 
     const fallback = runFormatNotes(
-      ['--tag', 'v0.7.1', '--repo', 'VOD-Studio/ArkClash'],
+      ['--tag', 'v0.7.1', '--repo', 'SJYssr/Clash-Verga'],
       '### 修复\n\n* **toolchain:** 内部修复 ([1234567](https://example.com/1234567))\n'
     );
     assert.match(fallback.split('<details>')[0], /常规稳定性优化与问题修复/);
@@ -193,7 +194,7 @@ test('notify-telegram.py 裁掉折叠技术明细、转义 HTML 并支持话题�
     });
 
   const body = [
-    '<!-- arkclash-release-notes -->',
+    '<!-- clash-verga-release-notes -->',
     '### 新增功能',
     '',
     '- 支持 `v0.7` 主题与 **3 档**光感 <script>x&y</script>',
@@ -211,7 +212,7 @@ test('notify-telegram.py 裁掉折叠技术明细、转义 HTML 并支持话题�
       TELEGRAM_CHAT_ID: '-1001234567890',
       TELEGRAM_TOPIC_ID: '42',
       RELEASE_TAG: 'v0.7.0',
-      RELEASE_URL: 'https://github.com/VOD-Studio/ArkClash/releases/tag/v0.7.0',
+      RELEASE_URL: 'https://github.com/SJYssr/Clash-Verga/releases/tag/v0.7.0',
       RELEASE_BODY: body,
       RELEASE_PRERELEASE: 'false',
     })
@@ -220,14 +221,14 @@ test('notify-telegram.py 裁掉折叠技术明细、转义 HTML 并支持话题�
   assert.equal(dry.message_thread_id, 42);
   assert.equal(dry.parse_mode, 'HTML');
   assert.equal(dry.link_preview_options?.is_disabled, true);
-  assert.equal(dry.reply_markup?.inline_keyboard?.[0]?.[0]?.url, 'https://github.com/VOD-Studio/ArkClash/releases/tag/v0.7.0');
-  assert.match(dry.text, /^<b>ArkClash v0\.7\.0 正式发布<\/b>/);
+  assert.equal(dry.reply_markup?.inline_keyboard?.[0]?.[0]?.url, 'https://github.com/SJYssr/Clash-Verga/releases/tag/v0.7.0');
+  assert.match(dry.text, /^<b>Clash Verga v0\.7\.0 正式发布<\/b>/);
   assert.match(dry.text, /<b>新增功能<\/b>/);
   assert.match(dry.text, /<code>v0\.7<\/code>/);
   assert.match(dry.text, /<b>3 档<\/b>/);
   assert.match(dry.text, /&lt;script&gt;x&amp;y&lt;\/script&gt;/);
   assert.match(dry.text, /<a href="https:\/\/example\.com\/notes\?a=1&amp;b=2">说明<\/a>/);
-  assert.doesNotMatch(dry.text, /内部脚本变更|arkclash-release-notes|<details>/);
+  assert.doesNotMatch(dry.text, /内部脚本变更|clash-verga-release-notes|<details>/);
 
   // 未配置凭证时安全跳过（退出码 0），不拖垮未配置的 fork。
   const skippedNoSecret = runNotify([], {
@@ -255,13 +256,13 @@ test('notify-telegram.py 裁掉折叠技术明细、转义 HTML 并支持话题�
       TELEGRAM_CHAT_ID: '-1001',
       TELEGRAM_TOPIC_ID: '',
       RELEASE_TAG: 'v0.7.0-beta.2',
-      RELEASE_URL: 'https://github.com/VOD-Studio/ArkClash/releases/tag/v0.7.0-beta.2',
+      RELEASE_URL: 'https://github.com/SJYssr/Clash-Verga/releases/tag/v0.7.0-beta.2',
       RELEASE_BODY: hugeBody,
       RELEASE_PRERELEASE: 'true',
     })
   );
   assert.equal('message_thread_id' in truncated, false);
-  assert.match(truncated.text, /^<b>ArkClash v0\.7\.0-beta\.2 预发布<\/b>/);
+  assert.match(truncated.text, /^<b>Clash Verga v0\.7\.0-beta\.2 预发布<\/b>/);
   assert.match(truncated.text, /完整更新日志请查看发布页/);
   assert.ok(truncated.text.length <= 4096);
 
@@ -276,30 +277,45 @@ test('notify-telegram.py 裁掉折叠技术明细、转义 HTML 并支持话题�
 });
 
 test('gen-about-data.mjs 离线时保留已有 GitHub 账号与反馈统计，--strict 模式在拉取失败时报错', () => {
-  const dir = mkdtempSync(path.join(tmpdir(), 'arkclash-about-'));
+  const dir = mkdtempSync(path.join(tmpdir(), 'clash-verga-about-'));
   try {
+    // 用独立历史验证离线合并，避免依赖开发者的提交数量、作者和克隆深度。
+    const gitEnv = {
+      ...process.env,
+      GIT_DIR: path.join(dir, '.git'),
+      GIT_WORK_TREE: dir,
+      GIT_AUTHOR_NAME: 'Example Developer',
+      GIT_AUTHOR_EMAIL: 'dev@example.invalid',
+      GIT_COMMITTER_NAME: 'Example Developer',
+      GIT_COMMITTER_EMAIL: 'dev@example.invalid',
+    };
+    const git = (...args) => execFileSync('git', ['-c', 'core.hooksPath=/dev/null', ...args], {
+      cwd: dir, env: gitEnv,
+    });
+    git('init', '--quiet');
+    git('commit', '--quiet', '--no-gpg-sign', '--allow-empty', '-m', '上传项目');
     const seed = {
       generatedAt: '2026-12-05',
       totalCommits: 10,
       totalIssues: 98,
       milestones: [],
-      code: [{ name: 'mizuki', count: 10, color: '#F59E0B', firstAt: '2026-11-07', login: 'xunrua' }],
-      issues: [{ name: 'xunrua', count: 80, color: '#F59E0B', login: 'xunrua', firstAt: '2026-11-07' }],
+      code: [{ name: 'Example Developer', count: 10, color: '#F59E0B', firstAt: '2026-11-07', login: 'example-dev' }],
+      issues: [{ name: 'example-dev', count: 80, color: '#F59E0B', login: 'example-dev', firstAt: '2026-11-07' }],
     };
     writeFileSync(path.join(dir, 'contributors.json'), JSON.stringify(seed, null, 2) + '\n', 'utf8');
 
     // 使用不存在的仓库触发 gh 失败，验证本地非严格模式不会清空已有 issues 与 login。
-    const offlineEnv = { ...process.env, GITHUB_REPOSITORY: 'invalid/nonexistent-repo-for-test', GH_HOST: '127.0.0.1:1' };
+    const offlineEnv = { ...gitEnv, GITHUB_REPOSITORY: 'invalid/nonexistent-repo-for-test', GH_HOST: '127.0.0.1:1' };
     execFileSync(process.execPath, [GEN_ABOUT_DATA_MJS, '--out-dir', dir], {
       cwd: ROOT,
       encoding: 'utf8',
       env: offlineEnv,
     });
     const merged = JSON.parse(readFileSync(path.join(dir, 'contributors.json'), 'utf8'));
-    assert.ok(merged.totalCommits > 100);
+    assert.equal(merged.totalCommits, 1);
     assert.equal(merged.totalIssues, 98);
     assert.deepEqual(merged.issues, seed.issues);
-    assert.equal(merged.code.find((entry) => entry.name === 'mizuki')?.login, 'xunrua');
+    assert.equal(merged.code.find((entry) => entry.name === 'Example Developer')?.login, 'example-dev');
 
     // 许可证列只能是许可证标识或空串，不能把 go.mod / oh-package.json5 里的版本号当成许可证。
     const oss = JSON.parse(readFileSync(path.join(dir, 'oss-licenses.json'), 'utf8'));
@@ -325,7 +341,7 @@ test('gen-about-data.mjs 离线时保留已有 GitHub 账号与反馈统计，--
 });
 
 test('override-release-version.py 精确改写发版 PR 文件与标题正文并保留历史版本段', () => {
-  const dir = mkdtempSync(path.join(tmpdir(), 'arkclash-ver-'));
+  const dir = mkdtempSync(path.join(tmpdir(), 'clash-verga-ver-'));
   try {
     mkdirSync(path.join(dir, 'AppScope'), { recursive: true });
     writeFileSync(path.join(dir, '.release-please-manifest.json'), '{\n  ".": "0.8.0"\n}\n', 'utf8');
@@ -339,13 +355,13 @@ test('override-release-version.py 精确改写发版 PR 文件与标题正文并
       [
         '# Changelog',
         '',
-        '## [0.8.0](https://github.com/VOD-Studio/ArkClash/compare/v0.7.0...v0.8.0) (2026-12-10)',
+        '## [0.8.0](https://github.com/SJYssr/Clash-Verga/compare/v0.7.0...v0.8.0) (2026-12-10)',
         '',
         '### 新增功能',
         '',
         '* 示例改动',
         '',
-        '## [0.7.0](https://github.com/VOD-Studio/ArkClash/compare/v0.6.9...v0.7.0) (2026-12-08)',
+        '## [0.7.0](https://github.com/SJYssr/Clash-Verga/compare/v0.6.9...v0.7.0) (2026-12-08)',
         '',
       ].join('\n'),
       'utf8'
@@ -355,7 +371,7 @@ test('override-release-version.py 精确改写发版 PR 文件与标题正文并
     const metaOut = path.join(dir, 'meta.json');
     writeFileSync(
       bodyIn,
-      ':robot: I have created a release *beep* *boop*\n---\n\n\n## [0.8.0](https://github.com/VOD-Studio/ArkClash/compare/v0.7.0...v0.8.0) (2026-12-10)\n\n* 示例改动\n',
+      ':robot: I have created a release *beep* *boop*\n---\n\n\n## [0.8.0](https://github.com/SJYssr/Clash-Verga/compare/v0.7.0...v0.8.0) (2026-12-10)\n\n* 示例改动\n',
       'utf8'
     );
 
@@ -389,8 +405,8 @@ test('override-release-version.py 精确改写发版 PR 文件与标题正文并
     assert.deepEqual(JSON.parse(readFileSync(path.join(dir, '.release-please-manifest.json'), 'utf8')), { '.': '0.7.1' });
     assert.match(readFileSync(path.join(dir, 'AppScope/app.json5'), 'utf8'), /"versionName": "0\.7\.1", \/\/ x-release-please-version/);
     const changelog = readFileSync(path.join(dir, 'CHANGELOG.md'), 'utf8');
-    assert.match(changelog, /## \[0\.7\.1\]\(https:\/\/github\.com\/VOD-Studio\/ArkClash\/compare\/v0\.7\.0\.\.\.v0\.7\.1\) \(2026-12-10\)/);
-    assert.match(changelog, /## \[0\.7\.0\]\(https:\/\/github\.com\/VOD-Studio\/ArkClash\/compare\/v0\.6\.9\.\.\.v0\.7\.0\)/);
+    assert.match(changelog, /## \[0\.7\.1\]\(https:\/\/github\.com\/SJYssr\/Clash-Verga\/compare\/v0\.7\.0\.\.\.v0\.7\.1\) \(2026-12-10\)/);
+    assert.match(changelog, /## \[0\.7\.0\]\(https:\/\/github\.com\/SJYssr\/Clash-Verga\/compare\/v0\.6\.9\.\.\.v0\.7\.0\)/);
     assert.match(readFileSync(bodyOut, 'utf8'), /## \[0\.7\.1\]\(.*compare\/v0\.7\.0\.\.\.v0\.7\.1\)/);
 
     // 同版本再次执行应为 no-op（changed=false）。

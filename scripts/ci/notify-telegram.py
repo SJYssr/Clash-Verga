@@ -100,7 +100,7 @@ def extract_user_notes(raw_body: str) -> list[str]:
 
 def build_message(tag: str, prerelease: bool, release_url: str, raw_body: str) -> str:
     kind = "预发布" if prerelease else "正式发布"
-    header = f"<b>ArkClash {html.escape(tag, quote=False)} {kind}</b>"
+    header = f"<b>Clash Verga {html.escape(tag, quote=False)} {kind}</b>"
     footer_lines: list[str] = []
     if release_url.startswith(("https://", "http://")):
         href = html.escape(release_url, quote=True)
@@ -223,7 +223,7 @@ def send_telegram(token: str, payload: dict[str, object]) -> None:
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="发送 ArkClash GitHub Release 通知到 Telegram")
+    ap = argparse.ArgumentParser(description="发送 Clash Verga GitHub Release 通知到 Telegram")
     ap.add_argument("--dry-run", action="store_true", help="仅打印 JSON 载荷，不发起网络请求")
     args = ap.parse_args()
 

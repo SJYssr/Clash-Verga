@@ -13,7 +13,7 @@ import pathlib
 import re
 import sys
 
-MARKER = "<!-- arkclash-release-notes -->"
+MARKER = "<!-- clash-verga-release-notes -->"
 
 SECTION_ORDER = ("新增功能", "体验优化", "问题修复")
 SECTION_ALIASES = {
@@ -166,8 +166,8 @@ def format_release_notes(tag: str, repo: str, raw_body: str, custom_notes: str |
         "### 校验",
         "",
         "- 文件完整性：`sha256sum -c SHA256SUMS`",
-        f"- 来源证明（通用包）：`gh attestation verify ArkClash-{version}-unsigned.hap -R {repo}`",
-        f"- 来源证明（平板 / PC 专用包）：`gh attestation verify ArkClash-{version}-tablet-pc-unsigned.hap -R {repo}`",
+        f"- 来源证明（通用包）：`gh attestation verify Clash-verga-{version}-unsigned.hap -R {repo}`",
+        f"- 来源证明（平板 / PC 专用包）：`gh attestation verify Clash-verga-{version}-tablet-pc-unsigned.hap -R {repo}`",
     ])
     detail_blocks.append(verify_block)
 
@@ -184,7 +184,7 @@ def format_release_notes(tag: str, repo: str, raw_body: str, custom_notes: str |
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--tag", required=True, help="Release tag，如 v0.7.0")
-    ap.add_argument("--repo", default="VOD-Studio/ArkClash", help="仓库 owner/name")
+    ap.add_argument("--repo", default="SJYssr/Clash-Verga", help="仓库 owner/name")
     ap.add_argument("--notes-file", help="可选的手写商店级更新说明文件路径")
     ap.add_argument("--raw-file", help="原始 release-please 正文文件；省略时从 stdin 读取")
     ap.add_argument("--output", help="输出文件路径；省略时打印到 stdout")
