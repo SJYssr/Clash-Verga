@@ -14,12 +14,8 @@ const TUN_NAME = 'vpn-tun';
 const LEGACY_STATUS_ID = 0x5647;
 const LEGACY_STATUS_LABEL = 'verga.connection';
 const NOTIFICATION_NOT_FOUND = 1600007;
-// API 23 起可写。NotificationKit 未导出 NotificationFlagStatus.TYPE_CLOSE。
-const REMINDER_OFF = 2;
 // 数据传输长时任务必须在 10 分钟内更新实况窗通知，否则系统取消任务。
 const PROGRESS_INTERVAL_MS = 5 * 60 * 1000;
-// downloadTemplate 规范：progressValue >= 100 时隐藏右侧进度环，仅保留图标与标题流量文本。
-const HIDE_PROGRESS_RING = 100;
 // 刚收到严重内存压力时推迟恢复，避免新宿主启动峰值再次触发回收。
 const PRESSURE_DELAY_MS = 30000;
 const PRESSURE_LEVELS: AbilityConstant.MemoryLevel[] = [
@@ -308,7 +304,7 @@ export class BackgroundKeep {
     return text;
   }
 
-  // 常驻实况窗显示隧道累计流量并定时刷新保活；progressValue 固定 100 隐藏右侧进度圈并保持静默。
+  // 常驻实况窗显示隧道累计流量并定时刷新保活；不传 progressValue 避免渲染右侧进度圈，也避免传 100 触发完成态退出常驻。
   private async publish(): Promise<void> {
     const task = this.task;
     const context = this.context;
@@ -324,10 +320,6 @@ export class BackgroundKeep {
       await notificationManager.publish({
         id: task.notificationId,
         notificationSlotType: notificationManager.SlotType.LIVE_VIEW,
-        notificationFlags: {
-          soundEnabled: REMINDER_OFF, vibrationEnabled: REMINDER_OFF,
-          bannerEnabled: REMINDER_OFF, lockScreenEnabled: REMINDER_OFF
-        },
         isAlertOnce: true,
         tapDismissed: false,
         wantAgent: this.agent,
@@ -335,7 +327,26 @@ export class BackgroundKeep {
           notificationContentType: notificationManager.ContentType.NOTIFICATION_CONTENT_SYSTEM_LIVE_VIEW,
           systemLiveView: { typeCode: 8, title: title, text: text }
         },
-        template: { name: 'downloadTemplate', data: { title: title, fileName: text, progressValue: HIDE_PROGRESS_RING } }
+        template: { name: 'downloadTemplate', data: { title: title, fileName: text } }
+      });
+      return;
+    } catch (error) {
+      hilog.warn(DOMAIN, TAG, 'live view update without progress failed %{public}d',
+        (error as BusinessError).code ?? -1);
+    }
+    // 若系统版本强制校验 progressValue，则降级回传未完成进度 0 以维持常驻与 10 分钟保活续期，绝不传 100。
+    try {
+      await notificationManager.publish({
+        id: task.notificationId,
+        notificationSlotType: notificationManager.SlotType.LIVE_VIEW,
+        isAlertOnce: true,
+        tapDismissed: false,
+        wantAgent: this.agent,
+        content: {
+          notificationContentType: notificationManager.ContentType.NOTIFICATION_CONTENT_SYSTEM_LIVE_VIEW,
+          systemLiveView: { typeCode: 8, title: title, text: text }
+        },
+        template: { name: 'downloadTemplate', data: { title: title, fileName: text, progressValue: 0 } }
       });
     } catch (error) {
       hilog.warn(DOMAIN, TAG, 'progress update failed %{public}d', (error as BusinessError).code ?? -1);

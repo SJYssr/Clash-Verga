@@ -158,6 +158,9 @@ function createKeepFixture(options = {}) {
           if (request.notificationSlotType === SlotType.SERVICE_INFORMATION) {
             await options.onStatusPublish?.(request);
           }
+          if (request.notificationSlotType === SlotType.LIVE_VIEW) {
+            await options.onLivePublish?.(request);
+          }
           env.activeNotifications.set(request.id, request);
         },
         async cancel(id, label) {
@@ -186,7 +189,7 @@ function createKeepFixture(options = {}) {
   return { env, keep, context: abilityContext };
 }
 
-test('通知保活仅维持单条静默常驻实况窗并隐藏右侧进度环，不再发第二条重复通知', async () => {
+test('通知保活仅维持单条常驻实况窗且不传 progressValue，避免右侧进度环及 100 完成态退出常驻', async () => {
   const { env, keep } = createKeepFixture({ saved: { backgroundKeep: true } });
   keep.sync(true);
   await flushQueue();
@@ -198,11 +201,9 @@ test('通知保活仅维持单条静默常驻实况窗并隐藏右侧进度环�
   assert.equal(live.content.notificationContentType, ContentType.NOTIFICATION_CONTENT_SYSTEM_LIVE_VIEW);
   assert.equal(live.isAlertOnce, true);
   assert.equal(live.tapDismissed, false);
-  assert.deepEqual({ ...live.notificationFlags }, {
-    soundEnabled: 2, vibrationEnabled: 2, bannerEnabled: 2, lockScreenEnabled: 2
-  });
+  assert.equal('notificationFlags' in live, false);
   assert.equal(live.template.name, 'downloadTemplate');
-  assert.equal(live.template.data.progressValue, 100);
+  assert.equal('progressValue' in live.template.data, false);
   const want = live.wantAgent.info.wants[0];
   assert.equal(want.bundleName, 'io.verge.harmony.client');
   assert.equal(want.abilityName, 'EntryAbility');
@@ -212,11 +213,28 @@ test('通知保活仅维持单条静默常驻实况窗并隐藏右侧进度环�
   await flushQueue();
   assert.equal(statusRequests(env).length, 0);
   assert.equal(env.published.filter(request => request.id === live.id).length, 2);
-  assert.equal(env.published[1].template.data.progressValue, 100);
+  assert.equal('progressValue' in env.published[1].template.data, false);
 
   keep.sync(false);
   await flushQueue();
   assert.equal(keep.running, false);
+});
+
+test('若系统版本要求 downloadTemplate 携带 progressValue，则降级传 0 维持常驻而不传 100', async () => {
+  const { env, keep } = createKeepFixture({
+    saved: { backgroundKeep: true },
+    onLivePublish(request) {
+      if (!('progressValue' in request.template.data)) {
+        throw Object.assign(new Error('parameter error'), { code: 401 });
+      }
+    }
+  });
+  keep.sync(true);
+  await flushQueue();
+  assert.equal(env.published.length, 2);
+  assert.equal('progressValue' in env.published[0].template.data, false);
+  assert.equal(env.published[1].template.data.progressValue, 0);
+  assert.equal(keep.running, true);
 });
 
 test('启动恢复时仅清理旧版遗留的独立状态通知，不影响其他通知', async () => {
