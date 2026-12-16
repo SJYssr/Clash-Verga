@@ -1,3 +1,4 @@
+import { VergaGlyph } from '../../components/VergaGlyph';
 import { AppearanceState, appAppearance } from '../../components/AppearanceState';
 import { connection, Connection } from '../../client/Connection';
 import { ServiceResult } from '../../client/ServiceCheck';
@@ -6,7 +7,9 @@ import { uiResourceText } from '../../components/ResourceText';
 import { dashboardLink, DashboardLink } from './DashboardLink';
 import { dashboardServiceState, DashboardServiceState } from './DashboardServiceState';
 import { dashboardSettings, DashboardSettings } from './DashboardSettings';
-import { ServiceSlot, serviceInfo } from './Services';
+import { isCustomService, ServiceSlot, serviceInfo, serviceSlotIcon, serviceSlotName, serviceSlotUrl } from './Services';
+import { serviceIconResource } from './ServiceIcons';
+import { SymbolIcon } from '../../components/SymbolIcon';
 import { AppGlyph } from '../../components/AppGlyph';
 
 export function serviceAvailabilityLabel(status: ServiceAvailability): ResourceStr {
@@ -112,7 +115,7 @@ export struct DashboardServiceRow {
   @Local private settings: DashboardSettings = dashboardSettings;
   @Local private state: DashboardServiceState = dashboardServiceState;
   @Param slotId: string = '';
-  @Param managing: boolean = false;
+  @Event onRemove: () => void = () => {};
   @Event onToggle: (visible: boolean) => void = () => {};
   @Event onRun: () => void = () => {};
 
@@ -133,36 +136,40 @@ export struct DashboardServiceRow {
   }
 
   private canRun(): boolean {
-    return !this.state.busy && !this.conn.busy && !this.conn.modePending;
-  }
-
-  private saving(): boolean {
-    return this.settings.saving || this.settings.hasDraft;
-  }
-
-  private enabledIds(): string[] {
-    return this.settings.services
-      .filter((item: ServiceSlot): boolean => item.visible)
-      .map((item: ServiceSlot): string => item.id);
+    const slot = this.slot();
+    return slot !== undefined && slot.visible && serviceSlotUrl(slot) !== '' &&
+      !this.state.busy && !this.conn.busy && !this.conn.modePending;
   }
 
   private canDisable(): boolean {
-    return this.enabledIds().length > 1;
+    return this.settings.services.some((item: ServiceSlot): boolean => item.id !== this.slotId && item.visible);
   }
 
-  private shownOnDashboard(): boolean {
-    return this.enabledIds().slice(0, 4).includes(this.slotId);
+  private title(): ResourceStr {
+    const slot = this.slot();
+    return slot === undefined ? this.slotId : serviceSlotName(slot);
+  }
+
+  private custom(): boolean {
+    const slot = this.slot();
+    return slot !== undefined && isCustomService(slot);
+  }
+
+  private icon(): Resource {
+    const slot = this.slot();
+    return serviceIconResource(slot === undefined ? 'globe' : serviceSlotIcon(slot));
   }
 
   private accessibleName(): string {
     try {
-      return uiResourceText(this.getUIContext(), serviceInfo(this.slotId)?.name ?? this.slotId);
+      return uiResourceText(this.getUIContext(), this.title());
     } catch (error) {
       return this.slotId;
     }
   }
 
   private statusLabel(): ResourceStr {
+    if (!this.slot()?.visible) { return $r('app.string.dash_service_off'); }
     if (this.off()) { return $r('app.string.dash_service_untested'); }
     const result = this.result();
     // 已有结果时刷新保留旧读数，只用低透明度示意进行中，不先清空再填。
@@ -172,7 +179,7 @@ export struct DashboardServiceRow {
   }
 
   private statusColor(): ResourceColor {
-    if (this.off()) { return $r('sys.color.font_tertiary'); }
+    if (!this.slot()?.visible || this.off()) { return $r('sys.color.font_tertiary'); }
     const result = this.result();
     if (result === undefined) {
       return this.state.failed ? $r('app.color.status_error') : $r('sys.color.font_tertiary');
@@ -185,14 +192,13 @@ export struct DashboardServiceRow {
   }
 
   @Builder
-  Content() {
+  ServiceSummary() {
     Row({ space: 12 }) {
       Stack() {
-        if (serviceInfo(this.slotId) !== undefined) {
-          Image(serviceInfo(this.slotId)?.icon)
-            .width(24)
-            .height(24)
-            .objectFit(ImageFit.Contain)
+        if (this.custom()) {
+          VergaGlyph({ source: this.icon(), edge: 23, ink: this.appStyle.palette.brand })
+        } else if (serviceInfo(this.slotId) !== undefined) {
+          Image(serviceInfo(this.slotId)?.icon).width(24).height(24).objectFit(ImageFit.Contain)
         } else {
           Text(this.slotId.slice(0, 1).toUpperCase()).fontFamily(this.appStyle.fontFamily).fontSize(18)
         }
@@ -200,9 +206,9 @@ export struct DashboardServiceRow {
       .width(40)
       .height(40)
       .borderRadius(12)
-      .backgroundColor($r('app.color.service_icon_background'))
+      .backgroundColor(this.custom() ? this.appStyle.palette.brandSoft : $r('app.color.service_icon_background'))
       Column({ space: 2 }) {
-        Text(serviceInfo(this.slotId)?.name ?? this.slotId)
+        Text(this.title())
           .fontFamily(this.appStyle.fontFamily)
           .fontSize(16)
           .lineHeight(22)
@@ -211,81 +217,73 @@ export struct DashboardServiceRow {
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
           .width('100%')
-        if (this.managing) {
-          Text(this.shownOnDashboard() ? $r('app.string.dash_service_shown') : '')
-            .fontFamily(this.appStyle.fontFamily)
-            .fontSize(11)
-            .lineHeight(16)
-            .height(16)
-            .fontColor($r('sys.color.font_secondary'))
-            .maxLines(1)
-        } else if (!this.off() && this.result() !== undefined && (this.result()?.region ?? '') !== '') {
-          Text(this.result()?.region ?? '')
+        Row({ space: 5 }) {
+          if (this.checking() && !this.off() && this.slot()?.visible) {
+            LoadingProgress().width(13).height(13).color(this.appStyle.palette.brand)
+          }
+          Text(this.statusLabel())
             .fontFamily(this.appStyle.fontFamily)
             .fontSize(12)
             .lineHeight(16)
-            .fontColor($r('sys.color.font_secondary'))
+            .fontFeature('"tnum" on')
+            .fontColor(this.statusColor())
             .maxLines(1)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
-        }
-      }
-      .alignItems(HorizontalAlign.Start)
-      .layoutWeight(1)
-      .justifyContent(FlexAlign.Center)
-      if (this.managing) {
-        Toggle({ type: ToggleType.Switch, isOn: this.slot()?.visible ?? false })
-          .enabled(!(this.slot()?.visible ?? false) || this.canDisable())
-          .accessibilityText(this.accessibleName())
-          .onChange((visible: boolean): void => { this.onToggle(visible); })
-        AppGlyph({ name: 'sort', iconSize: 18, iconColor: $r('sys.color.font_tertiary') })
-      } else {
-        Stack({ alignContent: Alignment.End }) {
-          if (this.checking() && this.result() === undefined) {
-            LoadingProgress().width(20).height(20).color(this.appStyle.palette.brand)
-          } else {
-            Text(this.statusLabel())
+            .flexShrink(1)
+          if (this.slot()?.visible && !this.off() && (this.result()?.region ?? '') !== '') {
+            Text(this.result()?.region ?? '')
               .fontFamily(this.appStyle.fontFamily)
               .fontSize(12)
               .lineHeight(16)
-              .fontWeight(500)
-              .fontFeature('"tnum" on')
-              .fontColor(this.statusColor())
-              .opacity(!this.off() && this.checking() && this.result() !== undefined ? 0.55 : 1)
-              .textAlign(TextAlign.End)
+              .fontColor($r('sys.color.font_secondary'))
               .maxLines(1)
-              .textOverflow({ overflow: TextOverflow.Ellipsis })
-              .width('100%')
           }
         }
-        .width(108)
-        .height(32)
+        .width('100%')
       }
+      .alignItems(HorizontalAlign.Start)
+      .layoutWeight(1)
     }
     .width('100%')
-    .padding({ left: 12, right: 16, top: 12, bottom: 12 })
-    .constraintSize({ minHeight: 64 })
+    .padding({ left: 8, right: 4, top: 12, bottom: 12 })
+    .opacity(this.slot()?.visible ? 1 : 0.6)
   }
 
   build() {
-    if (this.managing) {
-      this.Content()
-    } else {
-      Button({ type: ButtonType.Normal, buttonStyle: ButtonStyleMode.TEXTUAL, stateEffect: true }) {
-        this.Content()
+    Row({ space: 8 }) {
+      Button({ type: ButtonType.Normal, buttonStyle: ButtonStyleMode.TEXTUAL }) {
+        this.ServiceSummary()
       }
-      .width('100%')
+      .layoutWeight(1)
       .padding(0)
       .borderRadius(16)
-      // 检测期间不用 enabled(false)：系统会把整行内容调淡，改为禁点按保持清晰显示。
-      .stateEffect(this.canRun() && serviceInfo(this.slotId) !== undefined)
-      .hitTestBehavior(this.canRun() && serviceInfo(this.slotId) !== undefined ? HitTestMode.Default : HitTestMode.None)
+      .stateEffect(this.canRun())
       .accessibilityText(this.accessibleName())
       .accessibilityDescription(uiResourceText(this.getUIContext(), this.statusLabel()))
-      .onClick((): void => {
-        if (this.canRun() && serviceInfo(this.slotId) !== undefined) {
-          this.onRun();
+      .onClick((): void => { if (this.canRun()) { this.onRun(); } })
+      if (this.custom()) {
+        Button({ type: ButtonType.Circle, buttonStyle: ButtonStyleMode.TEXTUAL }) {
+          SymbolIcon({ symbol: $r('sys.symbol.trash'), iconSize: 18, iconColor: $r('app.color.status_error') })
         }
-      })
+        .id('verga-service-remove')
+        .width(40)
+        .height(40)
+        .padding(0)
+        .accessibilityText($r('app.string.dash_service_remove'))
+        .enabled(!this.slot()?.visible || this.canDisable())
+        .onClick((): void => this.onRemove())
+      }
+      Toggle({ type: ToggleType.Switch, isOn: this.slot()?.visible ?? false })
+        .enabled(!this.slot()?.visible || this.canDisable())
+        .selectedColor(this.appStyle.palette.brand)
+        .accessibilityText(this.accessibleName())
+        .onChange((visible: boolean): void => {
+          if (visible !== this.slot()?.visible) { this.onToggle(visible); }
+        })
+      AppGlyph({ name: 'sort', iconSize: 18, iconColor: $r('sys.color.font_tertiary') })
     }
+    .width('100%')
+    .padding({ right: 10 })
+    .constraintSize({ minHeight: 64 })
   }
 }

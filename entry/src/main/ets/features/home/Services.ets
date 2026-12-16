@@ -1,3 +1,6 @@
+import { url, util } from '@kit.ArkTS';
+import { newId } from '../../shared/profiles/Store';
+
 export interface ServiceInfo {
   id: string;
   name: ResourceStr;
@@ -49,6 +52,71 @@ export function serviceInfo(id: string): ServiceInfo | undefined {
     LEGACY_SERVICES.find((info: ServiceInfo): boolean => info.id === id);
 }
 
+export const CUSTOM_SERVICE_ICONS: string[] = ['globe', 'cloud', 'video', 'music', 'code', 'chat', 'game', 'star'];
+const CUSTOM_SERVICE_PREFIX = 'web.';
+const MAX_SERVICE_URL_BYTES = 2048;
+
+function websiteAddress(input: string): url.URL | undefined {
+  // 片段不会发送给网站，也不参与服务去重。内核按最终请求地址的 UTF-8 字节数限制长度。
+  const text = input.trim().split('#', 1)[0];
+  if (text === '' || text.length > MAX_SERVICE_URL_BYTES || /[\s\\\x00-\x1f\x7f]|%(?![a-f\d]{2})/i.test(text)) {
+    return undefined;
+  }
+  const absolute = /^https?:\/\//i.test(text);
+  const address = absolute ? text : 'https://' + text;
+  const authority = address.slice(address.indexOf('//') + 2).split(/[/?]/)[0];
+  if (authority === '' || authority.includes('@') || authority.endsWith(':')) { return undefined; }
+  try {
+    const parsed = url.URL.parseURL(address);
+    const host = parsed.hostname;
+    if ((parsed.protocol !== 'http:' && parsed.protocol !== 'https:') || parsed.username !== '' ||
+      parsed.password !== '' || parsed.port === '0' || host === '' || /(^[.-]|\.\.|[.]-|-[.]|-$)/.test(host) ||
+      (!absolute && !host.includes('.') && !host.startsWith('[') && host !== 'localhost') ||
+      new util.TextEncoder().encodeInto(parsed.href).byteLength > MAX_SERVICE_URL_BYTES) {
+      return undefined;
+    }
+    return parsed;
+  } catch (_error) {
+    return undefined;
+  }
+}
+
+function serviceIconKey(icon: Object | undefined): string {
+  return typeof icon === 'string' && CUSTOM_SERVICE_ICONS.includes(icon) ? icon : 'globe';
+}
+
+export function isCustomService(slot: ServiceSlot): boolean {
+  return !slot.legacy && slot.id.startsWith(CUSTOM_SERVICE_PREFIX);
+}
+
+export function serviceSlotName(slot: ServiceSlot): ResourceStr {
+  if (isCustomService(slot)) { return slot.raw['name'] as string; }
+  return serviceInfo(slot.id)?.name ?? slot.id;
+}
+
+export function serviceSlotIcon(slot: ServiceSlot): string {
+  return serviceIconKey(slot.raw['icon']);
+}
+
+export function serviceSlotUrl(slot: ServiceSlot): string {
+  if (isCustomService(slot)) { return slot.raw['url'] as string; }
+  return serviceInfo(slot.id)?.url ?? '';
+}
+
+export function createCustomService(source: string, name: string, icon: string, slots: ServiceSlot[]): ServiceSlot {
+  const target = websiteAddress(source);
+  if (target === undefined) { throw new Error('invalid'); }
+  if (slots.some((slot: ServiceSlot): boolean => serviceSlotUrl(slot) === target.href)) {
+    throw new Error('duplicate');
+  }
+  const id = newId(CUSTOM_SERVICE_PREFIX);
+  return {
+    id: id, visible: true, legacy: false,
+    raw: { 'id': id, 'visible': true, 'url': target.href,
+      'name': name.trim() || target.host, 'icon': serviceIconKey(icon) }
+  };
+}
+
 export function decodeServiceSlots(stored: Record<string, Object>[]): ServiceSlot[] {
   const slots: ServiceSlot[] = [];
   const seen: Set<string> = new Set<string>();
@@ -62,6 +130,18 @@ export function decodeServiceSlots(stored: Record<string, Object>[]): ServiceSlo
       throw new Error('invalid service visibility');
     }
     seen.add(id);
+    // 备份可以来自其他设备，恢复时也要验证网址。未知服务和无效记录保留原字段，但不发起请求。
+    const source = record['url'];
+    const target = id.startsWith(CUSTOM_SERVICE_PREFIX) && typeof source === 'string' ?
+      websiteAddress(source) : undefined;
+    if (target !== undefined) {
+      const name = record['name'];
+      const normalized = JSON.parse(JSON.stringify(record)) as Record<string, Object>;
+      normalized['url'] = target.href;
+      normalized['name'] = typeof name === 'string' && name.trim() !== '' ? name.trim() : target.host;
+      slots.push({ id: id, visible: visible !== false, legacy: false, raw: normalized });
+      continue;
+    }
     slots.push({
       id: id,
       visible: visible === undefined ? true : visible as boolean,

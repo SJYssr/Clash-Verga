@@ -1,6 +1,6 @@
 import { ServiceCheckTask, ServiceResult, ServiceTarget } from '../../client/ServiceCheck';
 import { RoutedProbeError } from '../../client/ProbeProtocol';
-import { serviceInfo } from './Services';
+import { serviceInfo, ServiceSlot, serviceSlotUrl } from './Services';
 
 const RESULT_TTL_MS = 60000;
 
@@ -17,14 +17,18 @@ export class DashboardServiceState {
   private visible: boolean = false;
   private task?: ServiceCheckTask;
   private watchedIds: string[] = [];
+  private slots: ServiceSlot[] = [];
+  private urls: Map<string, string> = new Map<string, string>();
   private attempted: Set<string> = new Set<string>();
   private automaticPaused: boolean = false;
 
-  observe(filesDir: string, route: string, routed: boolean, visible: boolean, ids: string[]): void {
+  observe(filesDir: string, route: string, routed: boolean, visible: boolean, ids: string[],
+    slots: ServiceSlot[] = []): void {
     const routeChanged = filesDir !== this.filesDir || route !== this.route || routed !== this.routed;
     const entering = visible && !this.visible;
     const targetsChanged = ids.length !== this.watchedIds.length ||
       ids.some((id: string, index: number): boolean => id !== this.watchedIds[index]);
+    if (slots !== this.slots) { this.updateTargets(slots); }
     if (routeChanged) {
       this.abort();
       this.results = {};
@@ -51,6 +55,29 @@ export class DashboardServiceState {
     } else {
       this.startPending();
     }
+  }
+
+  // 恢复备份后，编号相同的网站也可能换了地址。旧请求不能把结果写到新目标上。
+  private updateTargets(slots: ServiceSlot[]): void {
+    const urls = new Map<string, string>();
+    for (const slot of slots) { urls.set(slot.id, serviceSlotUrl(slot)); }
+    const changed = new Set<string>();
+    this.urls.forEach((url: string, id: string): void => {
+      if (url !== urls.get(id)) { changed.add(id); }
+    });
+    this.slots = slots;
+    this.urls = urls;
+    if (changed.size === 0) { return; }
+    if (this.busyIds.some((id: string): boolean => changed.has(id))) {
+      this.abort();
+      this.attempted.clear();
+    }
+    const retained: Record<string, ServiceResult> = {};
+    for (const id of Object.keys(this.results)) {
+      if (!changed.has(id)) { retained[id] = this.results[id]; }
+    }
+    this.results = retained;
+    changed.forEach((id: string): void => { this.attempted.delete(id); });
   }
 
   cancel(): void {
@@ -99,9 +126,9 @@ export class DashboardServiceState {
     const targets: ServiceTarget[] = [];
     for (const id of ids) {
       this.attempted.add(id);
-      const info = serviceInfo(id);
-      if (info !== undefined) {
-        targets.push({ id: id, url: info.url });
+      const url = this.urls.get(id) ?? serviceInfo(id)?.url ?? '';
+      if (url !== '') {
+        targets.push({ id: id, url: url });
       }
     }
     if (targets.length === 0) {

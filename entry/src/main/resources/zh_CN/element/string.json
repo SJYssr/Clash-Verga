@@ -1097,8 +1097,84 @@
       "value": "至少保留一个启用的服务"
     },
     {
-      "name": "dash_service_manage",
-      "value": "管理"
+      "name": "dash_service_add",
+      "value": "添加服务"
+    },
+    {
+      "name": "dash_service_count",
+      "value": "已启用 %d 项，前 4 项显示在首页"
+    },
+    {
+      "name": "dash_service_url",
+      "value": "网站链接"
+    },
+    {
+      "name": "dash_service_name",
+      "value": "名称（选填）"
+    },
+    {
+      "name": "dash_service_domain",
+      "value": "默认使用网站域名"
+    },
+    {
+      "name": "dash_service_icon",
+      "value": "服务图标（可选）"
+    },
+    {
+      "name": "dash_service_invalid",
+      "value": "请输入有效的 HTTP 或 HTTPS 网站链接，不要包含账号或密码。"
+    },
+    {
+      "name": "dash_service_duplicate",
+      "value": "这个网站已在服务列表中。"
+    },
+    {
+      "name": "dash_service_remove",
+      "value": "删除服务"
+    },
+    {
+      "name": "dash_service_remove_confirm",
+      "value": "从服务列表中删除“%s”？"
+    },
+    {
+      "name": "dash_service_new_hint",
+      "value": "连接后会自动检测这个网站。"
+    },
+    {
+      "name": "dash_service_off",
+      "value": "未启用"
+    },
+    {
+      "name": "dash_service_globe",
+      "value": "地球"
+    },
+    {
+      "name": "dash_service_cloud",
+      "value": "云"
+    },
+    {
+      "name": "dash_service_video",
+      "value": "视频"
+    },
+    {
+      "name": "dash_service_music",
+      "value": "音乐"
+    },
+    {
+      "name": "dash_service_code",
+      "value": "代码"
+    },
+    {
+      "name": "dash_service_chat",
+      "value": "聊天"
+    },
+    {
+      "name": "dash_service_game",
+      "value": "游戏"
+    },
+    {
+      "name": "dash_service_star",
+      "value": "星标"
     },
     {
       "name": "dash_service_reachable",
@@ -1919,10 +1995,6 @@
     {
       "name": "dash_used_short",
       "value": "已用"
-    },
-    {
-      "name": "dash_service_shown",
-      "value": "显示在仪表盘"
     },
     {
       "name": "dash_runtime_unknown",
@@ -5819,18 +5891,6 @@
     {
       "name": "dash_check_after_connect",
       "value": "连接后可检测"
-    },
-    {
-      "name": "dash_service_count",
-      "value": "%d 项检测"
-    },
-    {
-      "name": "dash_service_manage_title",
-      "value": "管理服务"
-    },
-    {
-      "name": "dash_service_manage_hint",
-      "value": "前 4 个显示在首页"
     },
     {
       "name": "dash_exit_after_connect",

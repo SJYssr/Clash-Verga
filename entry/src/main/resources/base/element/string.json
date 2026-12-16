@@ -1117,8 +1117,84 @@
       "value": "Keep at least one service enabled"
     },
     {
-      "name": "dash_service_manage",
-      "value": "Manage"
+      "name": "dash_service_add",
+      "value": "Add service"
+    },
+    {
+      "name": "dash_service_count",
+      "value": "%d enabled · First 4 on home"
+    },
+    {
+      "name": "dash_service_url",
+      "value": "Website URL"
+    },
+    {
+      "name": "dash_service_name",
+      "value": "Name (optional)"
+    },
+    {
+      "name": "dash_service_domain",
+      "value": "Use the website domain"
+    },
+    {
+      "name": "dash_service_icon",
+      "value": "Icon (optional)"
+    },
+    {
+      "name": "dash_service_invalid",
+      "value": "Enter an HTTP or HTTPS website URL without sign-in details."
+    },
+    {
+      "name": "dash_service_duplicate",
+      "value": "This website is already in the list."
+    },
+    {
+      "name": "dash_service_remove",
+      "value": "Remove service"
+    },
+    {
+      "name": "dash_service_remove_confirm",
+      "value": "Remove “%s” from service checks?"
+    },
+    {
+      "name": "dash_service_new_hint",
+      "value": "The website is checked when connected."
+    },
+    {
+      "name": "dash_service_off",
+      "value": "Disabled"
+    },
+    {
+      "name": "dash_service_globe",
+      "value": "Globe"
+    },
+    {
+      "name": "dash_service_cloud",
+      "value": "Cloud"
+    },
+    {
+      "name": "dash_service_video",
+      "value": "Video"
+    },
+    {
+      "name": "dash_service_music",
+      "value": "Music"
+    },
+    {
+      "name": "dash_service_code",
+      "value": "Code"
+    },
+    {
+      "name": "dash_service_chat",
+      "value": "Chat"
+    },
+    {
+      "name": "dash_service_game",
+      "value": "Games"
+    },
+    {
+      "name": "dash_service_star",
+      "value": "Star"
     },
     {
       "name": "dash_service_reachable",
@@ -1939,10 +2015,6 @@
     {
       "name": "dash_used_short",
       "value": "used"
-    },
-    {
-      "name": "dash_service_shown",
-      "value": "Shown on dashboard"
     },
     {
       "name": "dash_runtime_unknown",
@@ -5839,18 +5911,6 @@
     {
       "name": "dash_check_after_connect",
       "value": "Connect before checking"
-    },
-    {
-      "name": "dash_service_count",
-      "value": "%d checks"
-    },
-    {
-      "name": "dash_service_manage_title",
-      "value": "Manage services"
-    },
-    {
-      "name": "dash_service_manage_hint",
-      "value": "The first 4 show on the home page"
     },
     {
       "name": "dash_exit_after_connect",

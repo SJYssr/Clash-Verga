@@ -30,10 +30,11 @@ export function dashboardCards(stored: string[]): string[] {
   return cards;
 }
 
-// 旧版允许清空首页。取消编辑入口后仍需能切换出站模式、查看出口。
+// 旧版允许清空首页。取消编辑入口后仍需能切换出站模式、管理服务和查看出口。
 export function visibleDashboardCards(stored: string[]): string[] {
   const cards = dashboardCards(stored);
   if (!cards.includes('mode')) { cards.unshift('mode'); }
   if (!cards.includes('exit')) { cards.splice(cards.indexOf('mode') + 1, 0, 'exit'); }
+  if (!cards.includes('services')) { cards.splice(cards.indexOf('mode') + 1, 0, 'services'); }
   return cards;
 }

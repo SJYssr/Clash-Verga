@@ -154,10 +154,13 @@ function load(file) {
     if (name === '@kit.NetworkKit') { return { http }; }
     if (name === '@kit.ArkTS') { return {
       url: { URL: { parseURL: (address, base) => new URL(address, base) } },
-      util: { TextDecoder: { create: () => {
-        const decoder = new TextDecoder();
-        return { decodeToString: (bytes, options) => decoder.decode(bytes, options) };
-      } } }
+      util: {
+        TextEncoder: class { encodeInto(text) { return new TextEncoder().encode(text); } },
+        TextDecoder: { create: () => {
+          const decoder = new TextDecoder();
+          return { decodeToString: (bytes, options) => decoder.decode(bytes, options) };
+        } }
+      }
     }; }
     if (name === '@kit.ArkUI') { return arkUiFixture; }
     if (name === '@kit.PerformanceAnalysisKit') { return { hidebug: {
@@ -356,10 +359,15 @@ try {
   await fresh.commit({ cards: ['speed', 'status', 'proxyGroups', 'mode', 'groups'] }, fresh.revision);
   assert.deepEqual(plain(fresh.cards), ['exit', 'mode']);
   assert.deepEqual(plain(layout.dashboardCards(['memory', 'memoryInfo', 'status'])), ['exit']);
-  assert.deepEqual(plain(layout.visibleDashboardCards(['memory'])), ['mode', 'exit']);
-  assert.deepEqual(plain(layout.visibleDashboardCards(['profile', 'vpn', 'exit'])), ['mode', 'profile', 'vpn', 'exit']);
-  assert.deepEqual(plain(layout.visibleDashboardCards(['groups', 'mode', 'lan', 'proxyGroups'])), ['mode', 'exit', 'lan']);
-  assert.deepEqual(plain(layout.visibleDashboardCards(['groups', 'proxyGroups'])), ['mode', 'exit']);
+  assert.deepEqual(plain(layout.visibleDashboardCards(['memory'])), ['mode', 'services', 'exit']);
+  assert.deepEqual(plain(layout.visibleDashboardCards(['profile', 'vpn', 'exit'])),
+    ['mode', 'services', 'profile', 'vpn', 'exit']);
+  assert.deepEqual(plain(layout.visibleDashboardCards(['groups', 'mode', 'lan', 'proxyGroups'])),
+    ['mode', 'services', 'exit', 'lan']);
+  assert.deepEqual(plain(layout.visibleDashboardCards(['groups', 'proxyGroups'])), ['mode', 'services', 'exit']);
+  assert.deepEqual(plain(layout.visibleDashboardCards([])), ['mode', 'services', 'exit']);
+  assert.deepEqual(plain(layout.visibleDashboardCards(['mode', 'exit', 'serviceStatus', 'services'])),
+    ['mode', 'exit', 'services'], '已有的服务入口保留顺序，历史别名不重复添加');
   assert.equal(layout.LEGACY_DASHBOARD_CARDS.includes('groups'), false);
   const homePageSource = await fs.readFile(path.join(homeSource, 'HomePage.ets'), 'utf8');
   assert.doesNotMatch(homePageSource, /DashboardGroups|DashboardMemory|DashboardDrag|dash_edit_cards|DashboardAddSheet/);
@@ -379,7 +387,56 @@ try {
   await fs.writeFile(savedLayout, JSON.stringify(historicalLayout));
   const upgraded = new DashboardSettings(); await upgraded.load(freshContext);
   assert.deepEqual(plain(upgraded.cards), ['lan', 'profile', 'vpn']);
+  assert.deepEqual(plain(layout.visibleDashboardCards(upgraded.cards)), ['mode', 'services', 'exit', 'lan', 'profile', 'vpn']);
   assert.deepEqual(JSON.parse(await fs.readFile(savedLayout, 'utf8')), historicalLayout, '读取旧版布局不改写原配置');
+
+  const website = services.createCustomService('  Status.Example.org:443/health?zone=1#top  ', ' 状态页 ', 'cloud',
+    fresh.services);
+  const websiteUrl = 'https://status.example.org/health?zone=1';
+  assert.equal(services.isCustomService(website), true);
+  assert.equal(services.serviceSlotUrl(website), websiteUrl);
+  assert.equal(services.serviceSlotName(website), '状态页');
+  assert.equal(services.serviceSlotIcon(website), 'cloud');
+  assert.equal(website.visible, true);
+  assert.equal(website.id.includes('example.org'), false);
+  const plainSite = services.createCustomService('http://example.org', '', '', [website]);
+  assert.notEqual(plainSite.id, website.id);
+  assert.equal(services.serviceSlotName(plainSite), 'example.org');
+  assert.equal(services.serviceSlotUrl(plainSite), 'http://example.org/');
+  assert.equal(services.serviceSlotIcon(plainSite), 'globe');
+  const customPort = services.createCustomService('status.example.org:8443', '', 'code', []);
+  assert.equal(services.serviceSlotUrl(customPort), 'https://status.example.org:8443/');
+  assert.equal(services.serviceSlotName(customPort), 'status.example.org:8443');
+  assert.throws(() => services.createCustomService('github.com', '', '', fresh.services), /duplicate/);
+  assert.throws(() => services.createCustomService(websiteUrl, '其他名称', 'video', [website]), /duplicate/);
+  for (const bad of ['', '   ', 'not a url', 'ftp://example.org', 'file:///tmp/x', 'javascript:alert(1)',
+    'https://', 'http:///empty-host', '//example.org', 'https://example.org:99999', 'https://example.org/%XY',
+    'https://u:p@example.org/', 'https://@example.org', 'example.org\\path', 'example.org/a\nb',
+    '-site.example.org', 'https://broken..example.org', 'example.org:0', 'data:text/plain,abc',
+    'example.org/' + '测'.repeat(700)]) {
+    assert.throws(() => services.createCustomService(bad, '', 'globe', []), /invalid/);
+  }
+  const restoredSlots = services.decodeServiceSlots([
+    { id: website.id, url: 'file:///tmp/x', icon: 'invalid' },
+    { id: 'unknown-service', url: websiteUrl },
+    { id: 'github', url: websiteUrl }
+  ]);
+  assert.equal(services.serviceSlotUrl(restoredSlots[0]), '');
+  assert.equal(services.serviceSlotUrl(restoredSlots[1]), '');
+  assert.equal(services.serviceSlotUrl(restoredSlots[2]), 'https://github.com/');
+  assert.equal(services.serviceSlotIcon(restoredSlots[0]), 'globe');
+  const customContext = await makeContext('custom-websites');
+  const customSettings = new DashboardSettings(); await customSettings.load(customContext);
+  await customSettings.commit({ services: [website, ...customSettings.services, plainSite] }, customSettings.revision);
+  const customReload = new DashboardSettings(); await customReload.load(customContext);
+  assert.deepEqual(plain(customReload.services[0]), plain(website));
+  assert.deepEqual(plain(customReload.services.at(-1)), plain(plainSite));
+  await customReload.commit({ services: customReload.services.slice(1).map((slot) =>
+    slot.id === plainSite.id ? { ...slot, visible: false } : slot) }, customReload.revision);
+  const afterRemoval = new DashboardSettings(); await afterRemoval.load(customContext);
+  assert.equal(afterRemoval.services.some((slot) => slot.id === website.id), false);
+  assert.equal(afterRemoval.services.at(-1).visible, false);
+  assert.equal(services.serviceSlotUrl(afterRemoval.services.at(-1)), 'http://example.org/');
 
   const legacyIds = ['google', 'youtube', 'github', 'telegram', 'x', 'instagram', 'netflix', 'spotify', 'wikipedia',
     'reddit', 'discord', 'tiktok', 'chatgpt', 'claude', 'gemini', 'perplexity', 'deepseek', 'poe', 'huggingface',
@@ -604,6 +661,41 @@ try {
   assert.equal(requests.at(-1), traceBeforeChange, '多步检测切换路由后不能继续或发布混合出口结果');
 
   const { DashboardServiceState } = load(path.join(homeSource, 'DashboardServiceState.ets'));
+  const webChecks = new DashboardServiceState();
+  const beforeCustom = requests.length;
+  webChecks.observe('/unused', 'custom', true, true, [website.id], restoredSlots);
+  await flush();
+  assert.equal(requests.length, beforeCustom, '恢复的无效网址不得触发探测');
+  webChecks.observe('/unused', 'custom', true, true, [website.id], [website]);
+  await flush();
+  assertCoreRequest(requests.at(-1), websiteUrl, 'GET', 10000);
+  assert.equal(JSON.parse(requests.at(-1).options.extraData).bodyMode, 'none');
+  respondProbe(requests.at(-1), {}, 200); await flush();
+  assert.equal(webChecks.results[website.id].reachability, 'reachable');
+  assert.equal(webChecks.results[website.id].availability, 'unknown', '自定义网址只表示可达性');
+  const manualCheck = webChecks.run([website.id]);
+  await flush();
+  assertCoreRequest(requests.at(-1), websiteUrl, 'GET', 10000);
+  respondProbe(requests.at(-1), {}, 403); await manualCheck;
+  assert.equal(webChecks.results[website.id].reachability, 'restricted');
+  const pendingWebsite = webChecks.run([website.id]); await flush();
+  const previousWebsiteRequest = requests.at(-1);
+  const changedWebsiteUrl = 'https://status.example.org/v2/health';
+  const changedSlots = services.decodeServiceSlots([{ ...website.raw, url: changedWebsiteUrl }]);
+  webChecks.observe('/unused', 'custom', true, true, [website.id], changedSlots);
+  await flush();
+  assert.equal(previousWebsiteRequest.destroyed, true);
+  assert.equal(webChecks.results[website.id], undefined, '相同编号换网址时不能复用旧结果');
+  assertCoreRequest(requests.at(-1), changedWebsiteUrl, 'GET', 10000);
+  respondProbe(previousWebsiteRequest, {}, 500); await pendingWebsite;
+  assert.equal(webChecks.results[website.id], undefined);
+  const deletedRequest = requests.at(-1);
+  webChecks.observe('/unused', 'custom', true, true, [], []);
+  assert.equal(deletedRequest.destroyed, true);
+  respondProbe(deletedRequest, {}, 200); await flush();
+  assert.equal(webChecks.results[website.id], undefined, '删除服务后丢弃在途结果');
+  webChecks.suspend();
+
   const state = new DashboardServiceState(); state.observe('/unused', 'route-a', true, true, []);
   const oldRun = state.run(['google']); await flush(); const oldRequest = requests.at(-1);
   state.observe('/unused', 'route-b', true, true, []); assert.equal(oldRequest.destroyed, true);

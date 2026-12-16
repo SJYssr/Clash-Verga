@@ -1,3 +1,4 @@
+import { VergaGlyph } from '../../components/VergaGlyph';
 import { AppearanceState, appAppearance } from '../../components/AppearanceState';
 import { common } from '@kit.AbilityKit';
 import { connection, Connection } from '../../client/Connection';
@@ -10,7 +11,10 @@ import { dashboardLink, DashboardLink } from './DashboardLink';
 import { DashboardServiceRow, serviceFailed, serviceLatency, serviceShortLabel } from './DashboardServiceRow';
 import { dashboardServiceState, DashboardServiceState } from './DashboardServiceState';
 import { dashboardSettings, DashboardSettings } from './DashboardSettings';
-import { serviceInfo, ServiceSlot } from './Services';
+import { createCustomService, isCustomService, serviceInfo, ServiceSlot, serviceSlotIcon, serviceSlotName } from './Services';
+import { serviceIconResource } from './ServiceIcons';
+import { WebsiteServiceDraft, WebsiteServiceSheet } from './WebsiteServiceSheet';
+import { PrimaryButton, SecondaryButton, SheetTitleBar } from '../../components/SheetParts';
 
 // 延迟达到这个值（毫秒）就按偏慢显示。
 const SLOW_LATENCY_MS = 200;
@@ -28,7 +32,11 @@ export struct DashboardServices {
   @Local settings: DashboardSettings = dashboardSettings;
   @Local state: DashboardServiceState = dashboardServiceState;
   @Local details: boolean = false;
-  @Local managing: boolean = false;
+  @Local adding: boolean = false;
+  @Local removing: boolean = false;
+  @Local draft: WebsiteServiceDraft = new WebsiteServiceDraft();
+  @Local removalTarget?: ServiceSlot;
+  private readonly serviceList: Scroller = new Scroller();
   private context: common.UIAbilityContext = this.getUIContext().getHostContext() as common.UIAbilityContext;
   private manualGeneration: number = 0;
 
@@ -41,7 +49,7 @@ export struct DashboardServices {
     this.state.suspend();
   }
 
-  @Monitor('visible', 'interactive', 'details', 'managing', 'settings.ready', 'settings.revision', 'profileId',
+  @Monitor('visible', 'interactive', 'details', 'adding', 'removing', 'settings.ready', 'settings.revision', 'profileId',
     'conn.routeRevision', 'conn.mode', 'conn.modePending', 'conn.sessionMode', 'conn.forward', 'conn.state',
     'link.connected')
   sync(): void {
@@ -53,11 +61,12 @@ export struct DashboardServices {
     // 断开那一帧还看 busy 会立刻中止进行中的检测，服务格跟着在眼罩那一帧重算。
     this.state.observe(this.context.filesDir, route, this.link.connected,
       this.visible && this.interactive && this.link.connected && this.settings.ready &&
-        !this.conn.modePending && !this.managing,
-      this.details ? ids : ids.slice(0, 4));
+        !this.conn.modePending && !this.adding && !this.removing,
+      this.details ? ids : ids.slice(0, 4), this.settings.services);
     if (!this.visible) {
       this.details = false;
-      this.managing = false;
+      this.adding = false;
+      this.removing = false;
     }
   }
 
@@ -79,6 +88,57 @@ export struct DashboardServices {
     } catch (e) {
       // 首页统一消费 settings.failure，抽屉不重复提示。
     }
+  }
+
+  private openAdd(): void {
+    if (!this.details || this.settings.saving || this.settings.hasDraft) { return; }
+    this.draft = new WebsiteServiceDraft();
+    this.adding = true;
+  }
+
+  private closeAdd(dismiss: () => void): void {
+    if (this.settings.saving) { return; }
+    if (this.draft.dirty()) {
+      this.draft.discard = true;
+    } else {
+      dismiss();
+    }
+  }
+
+  private async saveWebsite(): Promise<void> {
+    if (!this.adding || this.settings.saving || this.settings.hasDraft || this.draft.discard) { return; }
+    let slot: ServiceSlot;
+    try {
+      slot = createCustomService(this.draft.url, this.draft.name, this.draft.icon, this.settings.services);
+    } catch (e) {
+      this.draft.issue = (e as Error).message === 'duplicate' ?
+        $r('app.string.dash_service_duplicate') : $r('app.string.dash_service_invalid');
+      return;
+    }
+    try {
+      // 新服务排到首位，保存后在首页和详情都能直接看到。
+      await this.settings.commit({ services: [slot, ...this.settings.services] }, this.settings.revision);
+    } catch (e) {
+      // 表单已保留原始输入。重试时按最新列表重新校验，避免覆盖别处保存的变更。
+      this.draft.issue = this.settings.failure === 'conflict' ? $r('app.string.dash_save_conflict') :
+        $r('app.string.dash_save_failed');
+      this.settings.discardDraft();
+      return;
+    }
+    this.adding = false;
+    if (this.details && this.visible) { this.serviceList.scrollToIndex(0); }
+  }
+
+  private async removeWebsite(): Promise<void> {
+    const slot = this.removalTarget;
+    if (slot === undefined || !isCustomService(slot) || this.settings.saving || this.settings.hasDraft) { return; }
+    const remaining = this.settings.services.filter((item: ServiceSlot): boolean => item.id !== slot.id);
+    try {
+      await this.settings.commit({ services: remaining }, this.settings.revision);
+    } catch (e) {
+      // 首页保留删除失败的草稿，可重试或放弃。
+    }
+    this.removing = false;
   }
 
   private async move(from: number, to: number): Promise<void> {
@@ -115,7 +175,7 @@ export struct DashboardServices {
   SheetHeader() {
     Row({ space: HEADER_GAP }) {
       Column({ space: 1 }) {
-        Text(this.managing ? $r('app.string.dash_service_manage_title') : $r('app.string.card_services'))
+        Text($r('app.string.card_services'))
           .fontFamily(this.appStyle.fontFamily)
           .fontSize(20)
           .lineHeight(26)
@@ -123,8 +183,7 @@ export struct DashboardServices {
           .fontColor($r('sys.color.font_primary'))
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
-        Text(this.managing ? $r('app.string.dash_service_manage_hint') :
-          $r('app.string.dash_service_count', this.enabledSlots().length))
+        Text($r('app.string.dash_service_count', this.enabledSlots().length))
           .fontFamily(this.appStyle.fontFamily)
           .fontSize(12.5)
           .lineHeight(17)
@@ -143,11 +202,9 @@ export struct DashboardServices {
       }
       .attributeModifier(HEADER_ACTION)
       .systemMaterial(this.appStyle.headerMaterial())
-      .enabled(!this.managing && !this.conn.busy && !this.conn.modePending)
-      .visibility(this.managing ? Visibility.Hidden : Visibility.Visible)
+      .enabled(!this.conn.busy && !this.conn.modePending)
       .accessibilityText(this.state.busy ? $r('app.string.action_cancel') : $r('app.string.dash_check_all'))
       .onClick((): void => {
-        if (this.managing) { return; }
         if (this.state.busy) {
           this.manualGeneration++;
           this.state.cancel();
@@ -155,49 +212,81 @@ export struct DashboardServices {
           this.run(this.enabledIds());
         }
       })
-      Button({ type: ButtonType.Circle, buttonStyle: ButtonStyleMode.TEXTUAL, stateEffect: true }) {
-        AppGlyph({ name: this.managing ? 'check' : 'edit', iconSize: HEADER_ICON_SIZE,
-          iconColor: this.managing ? this.appStyle.palette.brand : $r('sys.color.font_primary') })
+      Button({ type: ButtonType.Capsule, buttonStyle: ButtonStyleMode.TEXTUAL }) {
+        Row({ space: 4 }) {
+          AppGlyph({ name: 'add', iconSize: 18, iconColor: this.appStyle.palette.brand })
+          Text($r('app.string.dash_service_add'))
+            .fontFamily(this.appStyle.fontFamily)
+            .fontSize(14)
+            .fontWeight(500)
+            .fontColor(this.appStyle.palette.brand)
+            .maxLines(1)
+        }
       }
-      .attributeModifier(HEADER_ACTION)
-      .systemMaterial(this.appStyle.headerMaterial())
+      .id('verga-service-add')
+      .height(40)
+      .padding({ left: 12, right: 14 })
+      .backgroundColor(this.appStyle.palette.brandSoft)
       .enabled(!this.settings.saving && !this.settings.hasDraft)
-      .accessibilityText(this.managing ? $r('app.string.dash_done') : $r('app.string.dash_service_manage'))
-      .onClick((): void => { this.managing = !this.managing; })
+      .accessibilityText($r('app.string.dash_service_add'))
+      .onClick((): void => this.openAdd())
     }
     .width('100%')
     .padding({ left: PAGE_GUTTER, right: PAGE_GUTTER, top: 16, bottom: 8 })
   }
 
   @Builder
+  AddWebsite() {
+    WebsiteServiceSheet({
+      draft: this.draft,
+      busy: this.settings.saving,
+      onSave: (): void => { this.saveWebsite(); },
+      onClose: (): void => this.closeAdd((): void => { this.adding = false; }),
+      onDiscard: (): void => { this.adding = false; }
+    })
+  }
+
+  @Builder
+  RemoveWebsite() {
+    Scroll() {
+      Column({ space: 16 }) {
+        SheetTitleBar({ heading: $r('app.string.dash_service_remove'),
+          subheading: $r('app.string.dash_service_remove_confirm', this.removalTarget === undefined ? '' :
+            uiResourceText(this.getUIContext(), serviceSlotName(this.removalTarget))),
+          closable: !this.settings.saving, onClose: (): void => { this.removing = false; } })
+        Row({ space: 10 }) {
+          SecondaryButton({ label: $r('app.string.action_cancel'), available: !this.settings.saving,
+            onPress: (): void => { this.removing = false; } }).layoutWeight(1)
+          PrimaryButton({ label: $r('app.string.action_delete'), danger: true, busy: this.settings.saving,
+            onPress: (): void => { this.removeWebsite(); } }).layoutWeight(1)
+        }
+        .width('100%')
+      }
+      .padding({ left: PAGE_GUTTER, right: PAGE_GUTTER, top: 24, bottom: 24 })
+      .width('100%')
+    }
+    .width('100%')
+  }
+
+  @Builder
   Details() {
     Column({ space: 8 }) {
       this.SheetHeader()
-      List({ space: 0 }) {
-        if (this.managing) {
-          ForEach(this.settings.services, (slot: ServiceSlot): void => {
-            ListItem() {
-              DashboardServiceRow({
-                slotId: slot.id,
-                managing: true,
-                onToggle: (visible: boolean): void => { this.setVisible(slot.id, visible); },
-                onRun: (): void => { this.run([slot.id]); }
-              })
-            }
-          }, (slot: ServiceSlot): string => slot.id)
-            .onMove((from: number, to: number): void => { this.move(from, to); })
-        } else {
-          ForEach(this.enabledSlots(), (slot: ServiceSlot): void => {
-            ListItem() {
-              DashboardServiceRow({
-                slotId: slot.id,
-                managing: false,
-                onToggle: (visible: boolean): void => { this.setVisible(slot.id, visible); },
-                onRun: (): void => { this.run([slot.id]); }
-              })
-            }
-          }, (slot: ServiceSlot): string => slot.id)
-        }
+      List({ space: 0, scroller: this.serviceList }) {
+        ForEach(this.settings.services, (slot: ServiceSlot): void => {
+          ListItem() {
+            DashboardServiceRow({
+              slotId: slot.id,
+              onToggle: (visible: boolean): void => { this.setVisible(slot.id, visible); },
+              onRun: (): void => { this.run([slot.id]); },
+              onRemove: (): void => {
+                this.removalTarget = slot;
+                this.removing = true;
+              }
+            })
+          }
+        }, (slot: ServiceSlot): string => slot.id)
+          .onMove((from: number, to: number): void => { this.move(from, to); })
       }
       .width('100%')
       .padding({ left: PAGE_GUTTER, right: PAGE_GUTTER })
@@ -205,6 +294,19 @@ export struct DashboardServices {
       .scrollBar(BarState.Off)
       .divider({ strokeWidth: 0.5, color: this.appStyle.palette.divider, startMargin: 64, endMargin: 16 })
       .enabled(!this.settings.saving && !this.settings.hasDraft)
+      Column()
+        .bindSheet($$this.adding, this.AddWebsite, {
+          height: SheetSize.FIT_CONTENT, preferType: SheetType.BOTTOM, showClose: false,
+          systemMaterial: this.appStyle.sheetMaterial(), scrollSizeMode: ScrollSizeMode.CONTINUOUS,
+          keyboardAvoidMode: SheetKeyboardAvoidMode.TRANSLATE_AND_RESIZE,
+          onWillDismiss: (action: DismissSheetAction): void => this.closeAdd((): void => action.dismiss())
+        })
+      Column()
+        .bindSheet($$this.removing, this.RemoveWebsite, {
+          height: SheetSize.FIT_CONTENT, preferType: SheetType.BOTTOM, showClose: false,
+          systemMaterial: this.appStyle.sheetMaterial(),
+          onWillDismiss: (action: DismissSheetAction): void => { if (!this.settings.saving) { action.dismiss(); } }
+        })
     }
     .width('100%')
     .alignItems(HorizontalAlign.Start)
@@ -250,7 +352,9 @@ export struct DashboardServices {
     Column({ space: 8 }) {
       Stack({ alignContent: Alignment.BottomEnd }) {
         Stack() {
-          if (serviceInfo(slot.id) !== undefined) {
+          if (isCustomService(slot)) {
+            VergaGlyph({ source: serviceIconResource(serviceSlotIcon(slot)), edge: 22, ink: this.appStyle.palette.brand })
+          } else if (serviceInfo(slot.id) !== undefined) {
             Image(serviceInfo(slot.id)?.icon)
               .width(22)
               .height(22)
@@ -262,7 +366,7 @@ export struct DashboardServices {
         .width(40)
         .height(40)
         .borderRadius(13)
-        .backgroundColor($r('app.color.service_icon_background'))
+        .backgroundColor(isCustomService(slot) ? this.appStyle.palette.brandSoft : $r('app.color.service_icon_background'))
         // 用带边框的圆角 Row 代替 Circle.fill，状态切换时颜色可平滑过渡。
         Row()
           .width(13)
@@ -315,7 +419,7 @@ export struct DashboardServices {
     }
     .width('25%')
     .padding({ left: 2, right: 2 })
-    .accessibilityText(uiResourceText(this.getUIContext(), serviceInfo(slot.id)?.name ?? slot.id))
+    .accessibilityText(uiResourceText(this.getUIContext(), serviceSlotName(slot)))
   }
 
   build() {
@@ -337,7 +441,7 @@ export struct DashboardServices {
     .bindSheet($$this.details, this.Details, {
       detents: [SheetSize.MEDIUM, SheetSize.LARGE], scrollSizeMode: ScrollSizeMode.CONTINUOUS, preferType: SheetType.BOTTOM,
       systemMaterial: this.appStyle.sheetMaterial(), showClose: false,
-      onDisappear: (): void => { this.managing = false; }
+      onDisappear: (): void => { this.adding = false; this.removing = false; this.removalTarget = undefined; }
     })
   }
 }
