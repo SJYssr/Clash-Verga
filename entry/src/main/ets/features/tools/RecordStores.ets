@@ -117,7 +117,10 @@ export class RecordHistory<T extends RecordHistoryItem> {
   }
 }
 
-// 没有 UI 计时器；重连完全交给 ControllerSocket 的有界策略。
+// 握手与首帧快照的兜底上限：避免内核无响应或回环半开时界面永久卡在「正在连接诊断流」。
+// 只在 connecting / open 且尚未收到首帧 snapshot 期间挂起，进入 retrying 后让位给 ControllerSocket 自己的有界重试定时器。
+const INITIAL_SYNC_TIMEOUT_MS = 6000;
+
 class RecordStreamSession {
   runtime: DiagnosticRuntime = { bootId: '', configRevision: 0 };
   visible: boolean = false;
@@ -130,6 +133,7 @@ class RecordStreamSession {
   sessionId: string = '';
   sequence: number = 0;
   filesDir: string = '';
+  private syncTimer: number = -1;
 
   get canAct(): boolean {
     return this.visible && this.ready && this.fresh && this.state === 'open' && this.filesDir !== '';
@@ -152,9 +156,30 @@ class RecordStreamSession {
     return changed;
   }
 
+  clearSyncTimeout(): void {
+    if (this.syncTimer !== -1) {
+      clearTimeout(this.syncTimer);
+      this.syncTimer = -1;
+    }
+  }
+
+  armSyncTimeout(generation: number): void {
+    if (this.fresh || this.syncTimer !== -1 || !this.shouldStart) {
+      return;
+    }
+    this.syncTimer = setTimeout((): void => {
+      this.syncTimer = -1;
+      if (generation !== this.generation || this.fresh || !this.shouldStart) {
+        return;
+      }
+      this.socket?.fail('diagnostics_stream_failed');
+    }, INITIAL_SYNC_TIMEOUT_MS);
+  }
+
   stop(): void {
     ++this.generation;
     ++this.actionEpoch;
+    this.clearSyncTimeout();
     this.fresh = false;
     this.sessionId = '';
     this.sequence = 0;
@@ -180,13 +205,17 @@ class RecordStreamSession {
       this.invalid();
       return false;
     }
+    this.clearSyncTimeout();
     this.sessionId = session;
     this.sequence = sequence;
     this.fresh = true;
     return true;
   }
 
-  invalid(): void { this.socket?.fail('diagnostics_invalid_data'); }
+  invalid(): void {
+    this.clearSyncTimeout();
+    this.socket?.fail('diagnostics_invalid_data');
+  }
 }
 
 function recordWidthsCopy(widths: Record<string, number>): Record<string, number> {
@@ -529,8 +558,27 @@ export class ConnectionRecordsStore {
 
   private applyStreamState(state: ControllerSocketState, generation: number): void {
     if (generation !== this.session.generation) { return; }
+    // 仍处于订阅期却收到 closed（例如 runtime.json 缺失），直接转为失败态，避免界面无限停在「正在连接诊断流」。
+    if (state === 'closed' && this.session.shouldStart) {
+      this.session.clearSyncTimeout();
+      this.session.state = 'failed';
+      this.streamState = 'failed';
+      if (this.session.fresh) { ++this.interruptions; }
+      this.session.loseBaseline();
+      this.baselineReady = false;
+      this.actionPending = false;
+      this.clearLive();
+      this.error = 'diagnostics_stream_failed';
+      this.refresh();
+      return;
+    }
     this.session.state = state;
     this.streamState = state;
+    if (state === 'connecting' || state === 'open') {
+      this.session.armSyncTimeout(generation);
+    } else {
+      this.session.clearSyncTimeout();
+    }
     if (state !== 'open') {
       if (this.session.fresh) { ++this.interruptions; }
       this.session.loseBaseline();
@@ -963,7 +1011,24 @@ export class DnsRecordsStore {
 
   private applyStreamState(state: ControllerSocketState, generation: number): void {
     if (generation !== this.session.generation) { return; }
+    // 仍处于订阅期却收到 closed（例如 runtime.json 缺失），直接转为失败态，避免界面无限停在「正在连接诊断流」。
+    if (state === 'closed' && this.session.shouldStart) {
+      this.session.clearSyncTimeout();
+      this.session.state = 'failed';
+      this.streamState = 'failed';
+      if (this.session.fresh) { ++this.interruptions; }
+      this.session.loseBaseline();
+      this.actionPending = false;
+      this.baselineReady = false;
+      this.error = 'diagnostics_stream_failed';
+      return;
+    }
     this.session.state = state; this.streamState = state;
+    if (state === 'connecting' || state === 'open') {
+      this.session.armSyncTimeout(generation);
+    } else {
+      this.session.clearSyncTimeout();
+    }
     if (state !== 'open') {
       if (this.session.fresh) { ++this.interruptions; }
       this.session.loseBaseline(); this.actionPending = false;

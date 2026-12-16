@@ -1,69 +1,47 @@
-import { AppearanceState, appAppearance } from './AppearanceState';
 import { EmptyAction, EmptyKind, IllustratedEmpty } from './IllustratedEmpty';
-import { SymbolIcon } from './SymbolIcon';
+import { VergaEmptyScene } from './VergaEmptyArt';
 
 /**
- * 没有内容时的占位，统一走设计规范的插画空状态（IllustratedEmpty）：
- * 空列表是一叠卡片、标题和说明；搜索无结果、读取失败换成单个图标块；有主操作时放一枚胶囊按钮。
- * icon 是页面自己的图标，画在最前那张卡里。
+ * 没有内容或正在建立诊断流时的统一占位：
+ * 空状态、连接中、无匹配与失败统一交由 IllustratedEmpty + VergaEmptyArt 渲染原创动效插画，
+ * 页面图标画在棱镜视窗内，有主操作时放一枚胶囊按钮。
  */
 @ComponentV2
 export struct EmptyState {
-  @Local private appStyle: AppearanceState = appAppearance;
   @Param icon: Resource = $r('sys.symbol.doc_text');
   @Param title: ResourceStr = '';
   @Param hint: ResourceStr = '';
   @Param actionIcon: Resource = $r('sys.symbol.xmark');
   @Param actionLabel: ResourceStr = '';
   @Param kind: EmptyKind = 'empty';
+  @Param scene: VergaEmptyScene | '' = '';
+  @Param motion: boolean = true;
+  @Param visible: boolean = true;
   @Event onAction: () => void = () => {};
-
-  @Builder
-  Bar(width: number, height: number, color: ResourceColor) {
-    Row().width(width).height(height).borderRadius(height / 2).backgroundColor(color)
-  }
-
-  // 插画最前面那张卡：页面图标、两道文字骨架和一枚灰色胶囊。
-  @Builder
-  FrontContent() {
-    Row({ space: 12 }) {
-      Stack() {
-        SymbolIcon({ symbol: this.icon, iconSize: 18, iconColor: this.appStyle.palette.brand })
-      }
-      .width(34)
-      .height(34)
-      .borderRadius(17)
-      .backgroundColor(this.appStyle.palette.brandSoft)
-      Column({ space: 6 }) {
-        this.Bar(86, 8, this.appStyle.palette.track)
-        this.Bar(52, 6, this.appStyle.palette.divider)
-      }
-      .layoutWeight(1)
-      .alignItems(HorizontalAlign.Start)
-      Row()
-        .width(40)
-        .height(20)
-        .borderRadius(10)
-        .backgroundColor(this.appStyle.palette.track)
-    }
-    .width('100%')
-    .height('100%')
-  }
 
   @Builder
   Actions() {
     if (this.actionLabel !== '') {
       EmptyAction({
         icon: this.kind === 'failed' ? $r('sys.symbol.arrow_clockwise') : this.actionIcon,
-        label: this.actionLabel, primary: true, onPress: (): void => this.onAction()
+        label: this.actionLabel,
+        primary: true,
+        motion: this.motion,
+        onPress: (): void => this.onAction()
       })
     }
   }
 
   build() {
     IllustratedEmpty({
-      kind: this.kind, heading: this.title, hint: this.hint, actionsForNoMatch: true,
-      front: (): void => { this.FrontContent(); },
+      kind: this.kind,
+      scene: this.scene,
+      icon: this.icon,
+      motion: this.motion,
+      visible: this.visible,
+      heading: this.title,
+      hint: this.hint,
+      actionsForNoMatch: true,
       actions: (): void => { this.Actions(); }
     })
       .width('100%')

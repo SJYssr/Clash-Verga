@@ -392,7 +392,7 @@ export struct ProxiesPage {
             } else {
               Column() {
                 ProxyEmpty({
-                  kind: this.emptyKind(), motion: this.motionEnabled(),
+                  kind: this.emptyKind(), motion: !this.reduceMotion, visible: this.visible,
                   available: !this.link.coreStarting,
                   onProfiles: (): void => this.onOpenProfiles(),
                   onStart: (): void => { this.browser.startCore(); },

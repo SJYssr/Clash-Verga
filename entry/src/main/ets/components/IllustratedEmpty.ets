@@ -1,52 +1,36 @@
-import { curves } from '@kit.ArkUI';
 import { AppearanceState, appAppearance } from './AppearanceState';
 import { ENTER_OFFSET, enterMotion, pressEffect } from './SheetParts';
 import { SymbolIcon } from './SymbolIcon';
+import { VergaEmptyArt, VergaEmptyScene } from './VergaEmptyArt';
 
-export type EmptyKind = 'empty' | 'noMatch' | 'failed';
+export type EmptyKind = 'empty' | 'noMatch' | 'failed' | 'connecting';
 
-// 插画里的三张卡从叠放处依次弹开；阻尼略低于区块入场，展开到位时带一点惯性，但不来回晃。
-const FAN_SPRING: ICurve = curves.springMotion(0.62, 0.8);
-const FAN_STAGGER_MS = 70;
-const ART_WIDTH = 232;
-const ART_HEIGHT = 156;
 const ACTION_HEIGHT = 44;
-
-interface ArtCardStyle {
-  width: number;
-  height: number;
-  lift: number;
-  scale: number;
-  opacity: number;
-}
-
-const FRONT: ArtCardStyle = { width: ART_WIDTH, height: 60, lift: 0, scale: 1, opacity: 1 };
-const MIDDLE: ArtCardStyle = { width: 208, height: 52, lift: -30, scale: 0.95, opacity: 0.82 };
-const BACK: ArtCardStyle = { width: 184, height: 46, lift: -58, scale: 0.9, opacity: 0.56 };
-// 大而重的投影在插画下方形成一团灰影，只保留贴边的轻阴影。
-const FRONT_SHADOW: ShadowOptions = { radius: 6, offsetY: 2, color: '#0D000000' };
-const BACK_SHADOW: ShadowOptions = { radius: 12, offsetY: 3, color: '#0A000000' };
 
 @Builder
 function noContent() {}
 
 /**
- * 列表页的占位：空列表时是一叠卡片插画、标题、一句说明和操作入口；
- * 搜索无结果和读取失败用同一套版式，插画换成单个图标块。
- * 最前那张卡的内容和操作按钮由页面提供，版式、尺寸和动效都在这里。
+ * 列表页与诊断页的统一空状态容器：
+ * 视觉插画由原创动效组件 VergaEmptyArt 呈现（空状态、连接中、无匹配、失败及代理/订阅专属场景），
+ * 各状态共用固定插画高度与标题间距，切换状态不产生纵向抖动。
  */
 @ComponentV2
 export struct IllustratedEmpty {
   @Local private appStyle: AppearanceState = appAppearance;
   @Param kind: EmptyKind = 'empty';
+  @Param scene: VergaEmptyScene | '' = '';
+  @Param icon?: Resource = undefined;
   @Param motion: boolean = true;
+  @Param visible: boolean = true;
   @Param @Require heading: ResourceStr;
   @Param hint: ResourceStr = '';
   // 搜索无结果时通常不放操作；EmptyState 有「清除筛选」这类入口时设为 true。
   @Param actionsForNoMatch: boolean = false;
-  // 插画最前那张卡里的内容，34 的圆形图标块、两道骨架条和一枚语义色胶囊。
+  // 调用方传入了 front 自定义卡面内容时置为 true。
+  @Param hasFront: boolean = false;
   @BuilderParam front: () => void = noContent;
-  // 操作按钮，用 EmptyAction；搜索无结果时不显示这一行。
+  // 操作按钮，用 EmptyAction；搜索无结果或连接中不显示这一行。
   @BuilderParam actions: () => void = noContent;
   @Local private entered: boolean = false;
 
@@ -54,92 +38,23 @@ export struct IllustratedEmpty {
     this.entered = !this.motion;
   }
 
-  private fan(order: number): AnimateParam {
-    return this.motion ? { curve: FAN_SPRING, delay: order * FAN_STAGGER_MS } : { duration: 0 };
-  }
-
-  /** 插画里的一张卡。后面两张只露出上沿，只画卡面，不画会被挡掉一半的内容。 */
-  @Builder
-  ArtCard(style: ArtCardStyle, order: number, front: boolean) {
-    Column() {
-      if (front) {
-        this.front()
-      }
+  private artScene(): VergaEmptyScene {
+    if (this.scene !== '') {
+      return this.scene as VergaEmptyScene;
     }
-    .width(style.width)
-    .height(style.height)
-    .padding({ left: 13, right: 14 })
-    .borderRadius(front ? 18 : 15)
-    .backgroundColor(this.appStyle.palette.cardBackground)
-    .shadow(front ? FRONT_SHADOW : BACK_SHADOW)
-    .scale({ x: style.scale, y: style.scale })
-    .opacity(this.entered ? style.opacity : 0)
-    .translate({ y: this.entered ? style.lift : (front ? ENTER_OFFSET : style.lift * 0.2) })
-    .animation(this.fan(order))
-  }
-
-  // 光晕和最前那张卡一起淡入，避免卡片出现前先剩一团色块。
-  @Builder
-  Glow(size: number, shiftY: number) {
-    Column()
-      .width(size)
-      .height(size)
-      .offset({ x: 0, y: shiftY })
-      .opacity(this.entered ? 1 : 0)
-      .animation(this.fan(0))
-      .radialGradient({
-        center: ['50%', '50%'],
-        radius: size / 2,
-        colors: [[this.appStyle.palette.brandSoft, 0], [Color.Transparent, 1]]
-      })
-  }
-
-  @Builder
-  CardStack() {
-    // 光晕比插画大，压在最前那张卡后面，超出部分不裁剪。
-    Stack() {
-      this.Glow(180, 8)
-      Stack({ alignContent: Alignment.Bottom }) {
-        this.ArtCard(BACK, 2, false)
-        this.ArtCard(MIDDLE, 1, false)
-        this.ArtCard(FRONT, 0, true)
-      }
-      .width(ART_WIDTH)
-      .height(ART_HEIGHT)
-    }
-    .width(ART_WIDTH)
-    .height(ART_HEIGHT)
-    .accessibilityLevel('no')
-  }
-
-  @Builder
-  Badge(icon: Resource, error: boolean) {
-    Stack() {
-      this.Glow(200, 0)
-      Stack() {
-        SymbolIcon({ symbol: icon, iconSize: 30, iconColor: error ? $r('app.color.status_error') : this.appStyle.palette.brand })
-      }
-      .width(72)
-      .height(72)
-      .borderRadius(24)
-      .backgroundColor(error ? $r('app.color.error_soft') : this.appStyle.palette.brandSoft)
-      .scale({ x: this.entered ? 1 : 0.86, y: this.entered ? 1 : 0.86 })
-      .opacity(this.entered ? 1 : 0)
-      .animation(this.fan(0))
-    }
-    .width(200)
-    .height(132)
-    .accessibilityLevel('no')
+    return this.kind;
   }
 
   build() {
     Column() {
-      if (this.kind === 'empty') {
-        this.CardStack()
-      } else {
-        this.Badge(this.kind === 'failed' ? $r('sys.symbol.exclamationmark_triangle') :
-          $r('sys.symbol.magnifyingglass'), this.kind === 'failed')
-      }
+      VergaEmptyArt({
+        scene: this.artScene(),
+        motion: this.motion,
+        visible: this.visible,
+        icon: this.icon,
+        hasCustomFront: this.hasFront && this.artScene() === 'empty',
+        customFront: (): void => { this.front(); }
+      })
       Column({ space: 8 }) {
         Text(this.heading)
           .fontFamily(this.appStyle.fontFamily)
@@ -158,15 +73,15 @@ export struct IllustratedEmpty {
             .constraintSize({ maxWidth: 300 })
         }
       }
-      .margin({ top: this.kind === 'empty' ? 28 : 12 })
+      .margin({ top: 18 })
       .opacity(this.entered ? 1 : 0)
       .translate({ y: this.entered ? 0 : ENTER_OFFSET })
       .animation(enterMotion(this.motion, 3))
-      if (this.kind !== 'noMatch' || this.actionsForNoMatch) {
+      if (this.kind !== 'connecting' && (this.kind !== 'noMatch' || this.actionsForNoMatch)) {
         Row({ space: 12 }) {
           this.actions()
         }
-        .margin({ top: 28 })
+        .margin({ top: 24 })
         .opacity(this.entered ? 1 : 0)
         .translate({ y: this.entered ? 0 : ENTER_OFFSET })
         .animation(enterMotion(this.motion, 4))
@@ -176,7 +91,7 @@ export struct IllustratedEmpty {
     .height('100%')
     .justifyContent(FlexAlign.Center)
     // 视觉重心略高于几何中心，下方多留一些。
-    .padding({ left: 32, right: 32, bottom: 96 })
+    .padding({ left: 32, right: 32, bottom: 88 })
     .onAppear((): void => { this.entered = true; })
   }
 }

@@ -587,6 +587,73 @@ test('DNS流独立、错误/无upstream保真，重复seq无重复，清缓存�
   assert.equal(store.visibleRecords, 1);
 }));
 
+test('runtime缺失时诊断流不卡在连接中，直接转失败态且无残留定时器', async () => toolsCase(async h => {
+  const { ConnectionRecordsStore, DnsRecordsStore } = h.load('features/tools/RecordStores.ets');
+  for (const kind of ['connections', 'dns']) {
+    h.controls.runtimeAvailable = false;
+    const store = h.track(kind === 'connections' ? new ConnectionRecordsStore() : new DnsRecordsStore());
+    store.setConnection(true, 'boot-a', 1, true);
+    store.setVisible(true);
+    await store.load(h.context);
+    await h.flush();
+    assert.equal(store.streamState, 'failed');
+    assert.equal(store.error, 'diagnostics_stream_failed');
+    assert.equal(store.synced, false);
+    assert.equal(h.timers.size, 0);
+
+    h.controls.runtimeAvailable = true;
+    store.retry();
+    await h.flush();
+    const socket = h.sockets.at(-1);
+    assert.ok(socket);
+    socket.open();
+    socket.emit(toolFrame(kind, 'snapshot', 1));
+    assert.equal(store.synced, true);
+    assert.equal(store.error, '');
+    assert.equal(h.timers.size, 0);
+    store.setVisible(false);
+  }
+}));
+
+test('握手或首帧快照超时6秒后自动退出连接中，收到首帧后清除看门狗', async () => toolsCase(async h => {
+  const { ConnectionRecordsStore, DnsRecordsStore } = h.load('features/tools/RecordStores.ets');
+  for (const kind of ['connections', 'dns']) {
+    const store = h.track(kind === 'connections' ? new ConnectionRecordsStore() : new DnsRecordsStore());
+    store.setConnection(true, 'boot-a', 1, true);
+    store.setVisible(true);
+    await store.load(h.context);
+    await h.flush();
+    // 一直停在 connecting 未收到 open
+    assert.equal(store.streamState, 'connecting');
+    assert.equal(h.timers.size, 1);
+    await h.advance(6000);
+    assert.equal(store.streamState, 'failed');
+    assert.equal(store.error, 'diagnostics_stream_failed');
+    assert.equal(h.timers.size, 0);
+
+    // 握手已 open 但未收到首帧 snapshot
+    store.retry();
+    await h.flush();
+    h.sockets.at(-1).open();
+    assert.equal(store.streamState, 'open');
+    assert.equal(store.synced, false);
+    assert.equal(h.timers.size, 1);
+    await h.advance(6000);
+    assert.equal(store.streamState, 'failed');
+    assert.equal(store.error, 'diagnostics_stream_failed');
+    assert.equal(h.timers.size, 0);
+
+    // 正常收到首帧后立即清除看门狗定时器
+    store.retry();
+    await h.flush();
+    h.sockets.at(-1).open();
+    h.sockets.at(-1).emit(toolFrame(kind, 'snapshot', 1));
+    assert.equal(store.synced, true);
+    assert.equal(h.timers.size, 0);
+    store.setVisible(false);
+  }
+}));
+
 test('DNS面板的多项选择只在应用时刷新一次，取消和重置保留查询关键词', async () => toolsCase(async h => {
   const { store, socket } = await onlineTools(h, 'dns');
   const { recordFacetsAfterToggle } = h.load('features/tools/RecordLogic.ets');

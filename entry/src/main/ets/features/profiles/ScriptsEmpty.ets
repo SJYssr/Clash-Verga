@@ -89,6 +89,7 @@ export struct ScriptsEmpty {
       kind: this.kind, motion: this.motion,
       heading: this.kind === 'failed' ? $r('app.string.script_err_store') : $r('app.string.script_no_items'),
       hint: this.kind === 'empty' ? $r('app.string.script_empty_hint') : '',
+      hasFront: true,
       front: (): void => { this.FrontContent(); },
       actions: (): void => { this.Actions(); }
     })

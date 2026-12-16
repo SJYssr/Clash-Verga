@@ -17,6 +17,7 @@ import {
 } from '../../components/HeaderMenu';
 import { HeaderSearch } from '../../components/HeaderSearch';
 import { EmptyState } from '../../components/EmptyState';
+import { EmptyKind } from '../../components/IllustratedEmpty';
 import { KeyedListSource } from '../../components/KeyedListSource';
 import { uiResourceText } from '../../components/ResourceText';
 import { ScrollControls } from '../../components/ScrollControls';
@@ -38,6 +39,8 @@ import { menuIcon, menuSymbol } from '../../components/MenuIcon';
 
 const LOG_SEGMENT_LEVELS: string[] = ['', 'error', 'warning', 'info'];
 const LOG_GAP_TOAST_COOLDOWN_MS = 15000;
+// 握手与首帧日志快照的超时上限，防止回环半开时一直停在「正在连接日志流」。
+const LOG_CONNECT_TIMEOUT_MS = 6000;
 // 连接状态连续变化时合并为一次重读，单次最多读 6 个 64 KiB 文件。
 const EVENT_RELOAD_DELAY_MS = 400;
 // core = 内核实时日志（经 controller），events = 落盘运行事件（内核未运行时也可读）。
@@ -83,6 +86,7 @@ export struct LogsPage {
   @Local private settings: GeneralSettingsState = generalSettingsState;
   @Local private shown: boolean = false;
   @Local private streamState: ControllerSocketState = 'closed';
+  @Local private streamSynced: boolean = false;
   @Local private searchShown: boolean = false;
   @Local private query: string = '';
   @Local private levelFilters: string[] = [];
@@ -103,6 +107,8 @@ export struct LogsPage {
   @Local private eventsLoaded: boolean = false;
   @Local private menuState: RecordMenuState = new RecordMenuState();
   private socket?: ControllerSocket;
+  private connectTimer: number = -1;
+  private recheckTriggered: boolean = false;
   private boot: string = '';
   private session: string = '';
   private seq: number = 0;
@@ -195,12 +201,32 @@ export struct LogsPage {
     if (!this.conn.coreReady) { return $r('app.string.logs_core_offline'); }
     if (!this.settings.saved.captureLogs) { return $r('app.string.logs_capture_off'); }
     if (this.settings.saved.logLevel === 'silent') { return $r('app.string.logs_silent'); }
-    if (!this.conn.coreReady || this.streamState === 'failed' || this.streamState === 'retrying') {
+    if (this.streamState === 'failed' || this.streamState === 'retrying') {
       return $r('app.string.logs_disconnected');
     }
-    if (this.streamState === 'connecting') { return $r('app.string.logs_connecting'); }
+    if (this.streamState === 'connecting' ||
+      (this.streamState === 'open' && !this.streamSynced && this.recordCount === 0)) {
+      return $r('app.string.logs_connecting');
+    }
     if (this.recordCount > 0) { return $r('app.string.logs_no_matches'); }
     return $r('app.string.logs_empty');
+  }
+
+  private emptyKind(): EmptyKind {
+    if (this.logView === 'events') {
+      return this.recordCount > 0 ? 'noMatch' : 'empty';
+    }
+    if (!this.conn.coreReady || !this.settings.saved.captureLogs || this.settings.saved.logLevel === 'silent') {
+      return 'empty';
+    }
+    if (this.streamState === 'failed') {
+      return 'failed';
+    }
+    if (this.streamState === 'connecting' || this.streamState === 'retrying' ||
+      (this.streamState === 'open' && !this.streamSynced && this.recordCount === 0)) {
+      return 'connecting';
+    }
+    return this.recordCount > 0 ? 'noMatch' : 'empty';
   }
 
   private emptyHint(): ResourceStr {
@@ -211,10 +237,13 @@ export struct LogsPage {
     if (!this.conn.coreReady) { return $r('app.string.logs_core_offline_hint'); }
     if (!this.settings.saved.captureLogs) { return $r('app.string.logs_capture_off_hint'); }
     if (this.settings.saved.logLevel === 'silent') { return $r('app.string.logs_silent_hint'); }
-    if (!this.conn.coreReady || this.streamState === 'failed' || this.streamState === 'retrying') {
+    if (this.streamState === 'failed' || this.streamState === 'retrying') {
       return $r('app.string.logs_disconnected_hint');
     }
-    if (this.streamState === 'connecting') { return ''; }
+    if (this.streamState === 'connecting' ||
+      (this.streamState === 'open' && !this.streamSynced && this.recordCount === 0)) {
+      return '';
+    }
     if (this.recordCount > 0) { return $r('app.string.diagnostics_adjust_filters'); }
     const levelText = uiResourceText(this.getUIContext(), logLevelLabel(this.settings.saved.logLevel));
     return $r('app.string.logs_empty_hint', levelText);
@@ -288,13 +317,38 @@ export struct LogsPage {
       this.coreRedaction = redact;
     }
     if (this.socket === undefined) {
-      this.socket = logStream(this.boot,
+      this.recheckTriggered = false;
+      this.streamSynced = false;
+      const socket = logStream(this.boot,
         (frame: LogFrame): void => this.receive(frame),
         (state: ControllerSocketState): void => {
+          if (this.socket !== socket) {
+            return;
+          }
+          // 订阅期意外收到 closed（例如 runtime.json 缺失）直接转为失败态，避免卡在连接中。
+          if (state === 'closed') {
+            this.clearConnectTimeout();
+            this.streamSynced = false;
+            this.streamState = 'failed';
+            this.triggerRuntimeRecheck();
+            return;
+          }
           this.streamState = state;
+          if (state === 'connecting' || (state === 'open' && !this.streamSynced)) {
+            this.armConnectTimeout(socket);
+          } else {
+            this.clearConnectTimeout();
+          }
+          if (state !== 'open') {
+            this.streamSynced = false;
+          }
+          if (state === 'retrying' || state === 'failed') {
+            this.triggerRuntimeRecheck();
+          }
         });
+      this.socket = socket;
       const context = this.getUIContext().getHostContext() as common.UIAbilityContext;
-      this.socket.start(context.filesDir);
+      socket.start(context.filesDir);
     }
   }
 
@@ -360,9 +414,50 @@ export struct LogsPage {
     this.actionRow = undefined;
   }
 
+  private clearConnectTimeout(): void {
+    if (this.connectTimer !== -1) {
+      clearTimeout(this.connectTimer);
+      this.connectTimer = -1;
+    }
+  }
+
+  private armConnectTimeout(socket: ControllerSocket): void {
+    if (this.connectTimer !== -1 || this.socket !== socket) {
+      return;
+    }
+    this.connectTimer = setTimeout((): void => {
+      this.connectTimer = -1;
+      if (this.socket !== socket || !this.active || this.streamSynced) {
+        return;
+      }
+      socket.fail('log_connect_timeout');
+    }, LOG_CONNECT_TIMEOUT_MS);
+  }
+
+  private triggerRuntimeRecheck(): void {
+    if (this.recheckTriggered || !this.active) {
+      return;
+    }
+    this.recheckTriggered = true;
+    const context = this.getUIContext().getHostContext() as common.UIAbilityContext | undefined;
+    if (context !== undefined) {
+      this.conn.recheck(context).catch((): boolean => false);
+    }
+  }
+
+  private retryStream(): void {
+    this.stop();
+    this.sync();
+    this.triggerRuntimeRecheck();
+  }
+
   private stop(): void {
-    this.socket?.stop();
+    this.clearConnectTimeout();
+    const socket = this.socket;
     this.socket = undefined;
+    socket?.stop();
+    this.streamState = 'closed';
+    this.streamSynced = false;
     this.session = '';
     this.seq = 0;
   }
@@ -397,6 +492,9 @@ export struct LogsPage {
   }
 
   private receive(frame: LogFrame): void {
+    this.clearConnectTimeout();
+    this.streamSynced = true;
+    this.recheckTriggered = false;
     const newSession = frame.kind === 'snapshot' && frame.seq === 1 && frame.sessionId !== this.session;
     if (frame.kind === 'snapshot' && frame.seq === 1) {
       const previousDropped = this.seenDropped;
@@ -718,8 +816,7 @@ export struct LogsPage {
       return;
     }
     if (this.conn.coreReady && this.streamState === 'failed' && this.recordCount === 0) {
-      this.stop();
-      this.sync();
+      this.retryStream();
       return;
     }
     if (this.recordCount > 0) {
@@ -928,7 +1025,7 @@ export struct LogsPage {
               .stateEffect(false).attributeModifier(this.appStyle.buttonLight())
               .fontFamily(this.appStyle.fontFamily)
               .buttonStyle(ButtonStyleMode.NORMAL)
-              .onClick((): void => { this.stop(); this.sync(); })
+              .onClick((): void => { this.retryStream(); })
           }
         }
         .width('100%')
@@ -998,6 +1095,9 @@ export struct LogsPage {
             Scroll() {
               EmptyState({
                 icon: $r('sys.symbol.doc_text'),
+                kind: this.emptyKind(),
+                motion: !this.reduceMotion,
+                visible: this.active,
                 title: this.emptyTitle(),
                 hint: this.emptyHint(),
                 actionLabel: this.emptyAction(),

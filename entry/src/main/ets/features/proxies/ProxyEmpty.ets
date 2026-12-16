@@ -1,15 +1,14 @@
-import { AppearanceState, appAppearance } from '../../components/AppearanceState';
 import { EmptyAction, IllustratedEmpty } from '../../components/IllustratedEmpty';
-import { SymbolIcon } from '../../components/SymbolIcon';
+import { VergaEmptyScene } from '../../components/VergaEmptyArt';
 
 export type ProxyEmptyKind = 'noProfile' | 'coreIdle' | 'noMatch' | 'failed' | 'noGroups';
 
 /** 代理页没有分组可列时的占位。 */
 @ComponentV2
 export struct ProxyEmpty {
-  @Local private appStyle: AppearanceState = appAppearance;
   @Param kind: ProxyEmptyKind = 'noGroups';
   @Param motion: boolean = true;
+  @Param visible: boolean = true;
   @Param available: boolean = true;
   @Event onProfiles: () => void = (): void => {};
   @Event onStart: () => void = (): void => {};
@@ -35,39 +34,14 @@ export struct ProxyEmpty {
     }
   }
 
-  @Builder
-  private Bar(barWidth: number, barHeight: number, color: ResourceColor) {
-    Row().width(barWidth).height(barHeight).borderRadius(barHeight / 2).backgroundColor(color)
-  }
-
-  /** 插画最前面的分组卡：图标、两道文字骨架和绿色的延迟胶囊。 */
-  @Builder
-  private FrontContent() {
-    Row({ space: 12 }) {
-      Stack() {
-        SymbolIcon({ symbol: $r('sys.symbol.paperplane'), iconSize: 18, iconColor: this.appStyle.palette.brand })
-      }
-      .width(34)
-      .height(34)
-      .borderRadius(17)
-      .backgroundColor(this.appStyle.palette.brandSoft)
-      Column({ space: 6 }) {
-        this.Bar(86, 8, this.appStyle.palette.track)
-        this.Bar(52, 6, this.appStyle.palette.divider)
-      }
-      .layoutWeight(1)
-      .alignItems(HorizontalAlign.Start)
-      Row() {
-        Circle({ width: 6, height: 6 }).fill($r('app.color.status_connected'))
-      }
-      .width(40)
-      .height(20)
-      .borderRadius(10)
-      .justifyContent(FlexAlign.Center)
-      .backgroundColor($r('app.color.success_soft'))
+  private artScene(): VergaEmptyScene {
+    if (this.kind === 'noMatch') {
+      return 'noMatch';
     }
-    .width('100%')
-    .height('100%')
+    if (this.kind === 'failed') {
+      return 'failed';
+    }
+    return 'proxy';
   }
 
   @Builder
@@ -87,8 +61,11 @@ export struct ProxyEmpty {
   build() {
     IllustratedEmpty({
       kind: this.kind === 'noMatch' ? 'noMatch' : this.kind === 'failed' ? 'failed' : 'empty',
-      motion: this.motion, heading: this.heading(), hint: this.hint(),
-      front: (): void => this.FrontContent(),
+      scene: this.artScene(),
+      motion: this.motion,
+      visible: this.visible,
+      heading: this.heading(),
+      hint: this.hint(),
       actions: (): void => this.Actions()
     })
   }

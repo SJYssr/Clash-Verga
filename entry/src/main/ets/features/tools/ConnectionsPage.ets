@@ -55,6 +55,7 @@ export struct ConnectionsPage {
   private runtimeBoot: string = '';
   private runtimeRevision: number = 0;
   private runtimeReady: boolean = false;
+  private recheckTriggered: boolean = false;
   private readonly reduceMotionChanged = (enabled: boolean): void => { this.reduceMotion = enabled; };
   private readonly emptyTransition: TransitionEffect = recordListTransition();
 
@@ -81,6 +82,7 @@ export struct ConnectionsPage {
     if (visible !== this.active || changed || ready !== this.runtimeReady) { ++this.generation; }
     this.active = visible;
     this.runtimeReady = ready;
+    if (entering || changed || !ready) { this.recheckTriggered = false; }
     if (changed) { this.runtimeBoot = this.conn.bootId; this.runtimeRevision = this.conn.configRevision; }
     if (!forwardingReady && this.confirmKind === 'closeAll') { this.confirmShown = false; }
     if (!visible || changed) {
@@ -147,6 +149,34 @@ export struct ConnectionsPage {
     if (this.store.selected === undefined) { this.detailsShown = false; }
   }
 
+  // 诊断流首次重试或失败时主动复核内核状态，避免 bootId/configRevision 过期或内核已停时久等。
+  @Monitor('store.streamState', 'store.version')
+  syncStreamRecovery(): void {
+    if (this.store.synced) {
+      this.recheckTriggered = false;
+      return;
+    }
+    if (!this.active || this.recheckTriggered || !this.store.ready) {
+      return;
+    }
+    if (this.store.streamState === 'retrying' || this.store.streamState === 'failed') {
+      this.recheckTriggered = true;
+      const context = this.getUIContext().getHostContext() as common.UIAbilityContext | undefined;
+      if (context !== undefined) {
+        this.conn.recheck(context).catch((): boolean => false);
+      }
+    }
+  }
+
+  private retryStream(): void {
+    this.recheckTriggered = true;
+    const context = this.getUIContext().getHostContext() as common.UIAbilityContext | undefined;
+    if (context !== undefined) {
+      this.conn.recheck(context).catch((): boolean => false);
+    }
+    this.store.retry();
+  }
+
   private isLive(): boolean {
     return this.initialFeed === 'live';
   }
@@ -172,6 +202,7 @@ export struct ConnectionsPage {
   @Computed
   get emptyKind(): EmptyKind {
     if (this.store.ready && (this.store.error !== '' || this.store.streamState === 'failed')) { return 'failed'; }
+    if (this.store.ready && !this.store.synced) { return 'connecting'; }
     return this.store.ready && this.store.synced && this.store.totalRecords > 0 ? 'noMatch' : 'empty';
   }
 
@@ -555,7 +586,7 @@ export struct ConnectionsPage {
             .fontColor($r('app.color.status_error')).layoutWeight(1)
           Button($r('app.string.diagnostics_retry')).stateEffect(false).attributeModifier(this.appStyle.buttonLight())
               .fontFamily(this.appStyle.fontFamily).buttonStyle(ButtonStyleMode.NORMAL)
-            .onClick((): void => { this.store.retry(); })
+            .onClick((): void => { this.retryStream(); })
         }
         .padding({ left: PAGE_GUTTER, right: PAGE_GUTTER, bottom: 6 })
       } else if (this.store.streamState === 'retrying') {
@@ -622,12 +653,14 @@ export struct ConnectionsPage {
               EmptyState({
                 icon: $r('sys.symbol.connection'),
                 kind: this.emptyKind,
+                motion: !this.reduceMotion,
+                visible: this.shown && this.foreground,
                 title: this.emptyTitle,
                 hint: this.emptyHint,
                 actionLabel: this.emptyAction,
                 onAction: (): void => {
                   if (this.store.error !== '' || this.store.streamState === 'failed') {
-                    this.store.retry();
+                    this.retryStream();
                   } else {
                     this.store.clearFacets();
                   }

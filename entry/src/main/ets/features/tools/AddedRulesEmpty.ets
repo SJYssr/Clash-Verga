@@ -74,6 +74,7 @@ export struct AddedRulesEmpty {
     IllustratedEmpty({
       kind: this.kind, motion: this.motion, heading: this.title(),
       hint: this.kind === 'empty' ? $r('app.string.added_rules_empty_hint') : '',
+      hasFront: true,
       front: (): void => { this.FrontContent(); },
       actions: (): void => { this.Actions(); }
     })
