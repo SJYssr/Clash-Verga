@@ -6482,7 +6482,7 @@
     },
     {
       "name": "tools_group_daily",
-      "value": "日常"
+      "value": "常用与同步"
     },
     {
       "name": "tools_group_rules",
@@ -7883,6 +7883,322 @@
     {
       "name": "profile_detail_kind_rule",
       "value": "规则"
+    },
+    {
+      "name": "account_signed_out",
+      "value": "未登录华为账号"
+    },
+    {
+      "name": "account_login",
+      "value": "登录华为账号"
+    },
+    {
+      "name": "account_login_desc",
+      "value": "登录后自动同步云备份"
+    },
+    {
+      "name": "account_logout",
+      "value": "退出登录"
+    },
+    {
+      "name": "account_sync_section",
+      "value": "自动云同步"
+    },
+    {
+      "name": "account_sync_signed_in",
+      "value": "已登录：%s"
+    },
+    {
+      "name": "account_sync_signed_out",
+      "value": "登录华为账号后开启自动同步"
+    },
+    {
+      "name": "account_sync_syncing",
+      "value": "正在同步…"
+    },
+    {
+      "name": "account_sync_synced",
+      "value": "已同步 %s"
+    },
+    {
+      "name": "account_sync_never",
+      "value": "尚未同步"
+    },
+    {
+      "name": "account_login_err_cancel",
+      "value": "已取消授权"
+    },
+    {
+      "name": "account_login_err_login_out",
+      "value": "请先在系统设置中登录华为账号"
+    },
+    {
+      "name": "account_login_err_network",
+      "value": "网络异常，请重试"
+    },
+    {
+      "name": "account_login_err_general",
+      "value": "登录失败，请重试"
+    },
+    {
+      "name": "account_sync_err_restore",
+      "value": "恢复云端备份失败"
+    },
+    {
+      "name": "account_sync_err_general",
+      "value": "自动同步失败，请稍后重试"
+    },
+    {
+      "name": "account_profile_loading",
+      "value": "正在获取账号资料…"
+    },
+    {
+      "name": "account_profile_failed",
+      "value": "账号资料获取失败"
+    },
+    {
+      "name": "account_profile_failed_hint",
+      "value": "已保留脱敏账号标识，重新登录可重试获取头像、昵称和手机号"
+    },
+    {
+      "name": "account_profile_retry",
+      "value": "重新获取账号资料"
+    },
+    {
+      "name": "account_profile_err_network",
+      "value": "网络异常，账号资料获取失败"
+    },
+    {
+      "name": "account_profile_err_auth",
+      "value": "未获得头像昵称或手机号授权"
+    },
+    {
+      "name": "account_profile_err_cloud",
+      "value": "账号资料服务暂不可用"
+    },
+    {
+      "name": "account_profile_err_empty",
+      "value": "未获取到账号资料"
+    },
+    {
+      "name": "account_profile_no_nickname",
+      "value": "华为账号用户"
+    },
+    {
+      "name": "account_profile_no_phone",
+      "value": "未获取手机号"
+    },
+    {
+      "name": "account_avatar_content",
+      "value": "账号头像"
+    },
+    {
+      "name": "account_signed_in_masked",
+      "value": "已登录：%s"
+    },
+    {
+      "name": "account_huawei_title",
+      "value": "华为账号"
+    },
+    {
+      "name": "account_official_badge",
+      "value": "云同步"
+    },
+    {
+      "name": "account_card_signed_out_desc",
+      "value": "登录华为账号，跨设备自动同步订阅、规则与设置"
+    },
+    {
+      "name": "account_login_err_fingerprint",
+      "value": "应用签名指纹校验失败，请检查配置"
+    },
+    {
+      "name": "account_sync_btn_busy",
+      "value": "同步中"
+    },
+    {
+      "name": "account_sync_synced_with_count",
+      "value": "已同步 %s · %d 个订阅"
+    },
+    {
+      "name": "account_sync_ready_count",
+      "value": "本地 %d 个订阅，等待云同步"
+    },
+    {
+      "name": "account_sync_restored",
+      "value": "已从华为云空间恢复同步数据"
+    },
+    {
+      "name": "account_sync_restored_count",
+      "value": "已从华为云空间加载 %d 个订阅"
+    },
+    {
+      "name": "account_authorize_profile_short",
+      "value": "授权资料"
+    },
+    {
+      "name": "account_profile_updated",
+      "value": "已更新华为账号头像与昵称"
+    },
+    {
+      "name": "account_logged_out",
+      "value": "已退出华为账号"
+    },
+    {
+      "name": "account_revoked",
+      "value": "已撤销华为账号授权"
+    },
+    {
+      "name": "account_action_sync_now",
+      "value": "立即与云端同步"
+    },
+    {
+      "name": "account_action_sync_desc",
+      "value": "拉取华为云空间最新归档并自动加载订阅与规则"
+    },
+    {
+      "name": "account_action_authorize_profile",
+      "value": "授权头像与昵称"
+    },
+    {
+      "name": "account_action_refresh_profile",
+      "value": "更新头像与昵称"
+    },
+    {
+      "name": "account_action_profile_desc",
+      "value": "通过 Account Kit 官方弹窗获取华为账号资料"
+    },
+    {
+      "name": "account_action_permissions",
+      "value": "授权与权限检查"
+    },
+    {
+      "name": "account_action_permissions_desc",
+      "value": "查看并申请通知、云空间与 VPN 权限"
+    },
+    {
+      "name": "account_action_backup_desc",
+      "value": "管理云端备份归档与本地导入导出"
+    },
+    {
+      "name": "account_action_revoke",
+      "value": "撤销华为账号授权"
+    },
+    {
+      "name": "account_action_revoke_desc",
+      "value": "退出登录并撤销本应用的 Account Kit 授权记录"
+    },
+    {
+      "name": "onboarding_welcome_title",
+      "value": "欢迎使用 Clash Verga"
+    },
+    {
+      "name": "onboarding_welcome_subtitle",
+      "value": "完成华为账号授权与基础权限配置，自动恢复云端订阅"
+    },
+    {
+      "name": "onboarding_account_title",
+      "value": "华为账号登录与授权"
+    },
+    {
+      "name": "onboarding_account_subtitle",
+      "value": "Account Kit 官方认证"
+    },
+    {
+      "name": "onboarding_badge_authorized",
+      "value": "已授权"
+    },
+    {
+      "name": "onboarding_badge_pending",
+      "value": "待登录"
+    },
+    {
+      "name": "onboarding_account_scope_profile",
+      "value": "通过系统官方授权页获取头像、昵称与账号标识"
+    },
+    {
+      "name": "onboarding_account_scope_cloud",
+      "value": "自动从华为云空间拉取并加载订阅、规则与偏好"
+    },
+    {
+      "name": "onboarding_syncing_profiles",
+      "value": "正在从华为云空间加载订阅…"
+    },
+    {
+      "name": "onboarding_synced_profiles",
+      "value": "已同步 · 已加载 %d 个订阅"
+    },
+    {
+      "name": "onboarding_synced_ready",
+      "value": "已登录 · 云同步已就绪"
+    },
+    {
+      "name": "onboarding_perm_title",
+      "value": "应用权限申请"
+    },
+    {
+      "name": "onboarding_perm_subtitle",
+      "value": "按需通过系统官方弹窗申请，拒绝不影响基本使用"
+    },
+    {
+      "name": "onboarding_perm_notify_title",
+      "value": "通知权限"
+    },
+    {
+      "name": "onboarding_perm_notify_desc",
+      "value": "用于后台保活长时任务与连接状态实况窗"
+    },
+    {
+      "name": "onboarding_perm_grant",
+      "value": "去授权"
+    },
+    {
+      "name": "onboarding_perm_granted",
+      "value": "已允许"
+    },
+    {
+      "name": "onboarding_perm_cloud_title",
+      "value": "华为云空间同步"
+    },
+    {
+      "name": "onboarding_perm_cloud_desc",
+      "value": "跨鸿蒙设备自动同步订阅、规则与偏好设置"
+    },
+    {
+      "name": "onboarding_perm_cloud_ready",
+      "value": "云空间同步已就绪，可随时恢复订阅"
+    },
+    {
+      "name": "onboarding_perm_cloud_off",
+      "value": "请前往华为云空间开启本应用的数据同步开关"
+    },
+    {
+      "name": "onboarding_perm_ready",
+      "value": "已就绪"
+    },
+    {
+      "name": "onboarding_perm_open_settings",
+      "value": "去设置"
+    },
+    {
+      "name": "onboarding_perm_vpn_title",
+      "value": "VPN 隧道权限"
+    },
+    {
+      "name": "onboarding_perm_vpn_desc",
+      "value": "首次点击连接时由系统弹出官方授权确认"
+    },
+    {
+      "name": "onboarding_perm_on_demand",
+      "value": "连接时申请"
+    },
+    {
+      "name": "onboarding_start_use",
+      "value": "开始使用"
+    },
+    {
+      "name": "onboarding_continue_later",
+      "value": "先进入应用"
     }
   ]
 }

@@ -84,9 +84,10 @@ class BackupWorkspace {
 }
 
 async function waitingForFirstHost(home: string): Promise<boolean> {
-  // 授权框或预热等待期间，扩展必须先写实例证据才能接管流量。
+  // 授权框或预热等待期间，扩展必须先写实例证据才能接管流量；全新安装尚无 runtime.json 时同样视为未启动。
   const runtime = await readRuntime(home);
-  return !connection.busy && !connection.connected && runtime?.vpnIntent === 'stopped' &&
+  return !connection.busy && !connection.connected &&
+    (runtime === undefined || runtime.vpnIntent === 'stopped') &&
     !(await fs.access(`${home}/runtime-instance.json`));
 }
 

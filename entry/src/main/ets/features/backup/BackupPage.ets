@@ -2,7 +2,10 @@ import { common } from '@kit.AbilityKit';
 import { BusinessError } from '@kit.BasicServicesKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { CloudBackupState, cloudBackupState, CloudSyncErrorKey } from '../../client/CloudBackup';
+import { appAccount, HuaweiAccountState } from '../../client/HuaweiAccount';
+import { accountSyncErrorLabel } from '../../components/AccountLabels';
 import { appAppearance, AppearanceState } from '../../components/AppearanceState';
+import { uiResourceText } from '../../components/ResourceText';
 import { CapsuleSeg, CapsuleSegOption } from '../../components/CapsuleSeg';
 import { DestinationTitle } from '../../components/DestinationTitle';
 import { formatBytes, formatUpdatedAgo } from '../../components/Format';
@@ -15,6 +18,7 @@ import { CARD_RADIUS, PAGE_GUTTER } from '../../components/Theme';
 import {
   backupDateName, BackupPhase, BackupPlan, BackupPolicy, BackupScope, BackupSettings
 } from '../../shared/backup/BackupModel';
+import { maskAccountId } from '../../shared/account/AccountModel';
 import {
   applySavedBackup, BackupControl, chooseBackupFile, chooseBackupTarget, exportBackup,
   readBackupSettings, restoreBackup, writeBackupSettings
@@ -37,6 +41,7 @@ export struct BackupPage {
   @Event onChanged: () => void = (): void => {};
   @Local private appStyle: AppearanceState = appAppearance;
   @Local private cloud: CloudBackupState = cloudBackupState;
+  @Local private account: HuaweiAccountState = appAccount;
   @Local private settings: BackupSettings = cachedBackupSettings ?? { policy: 'merge' };
   @Local private configReady: boolean = cachedBackupSettings !== undefined;
   @Local private busy: boolean = false;
@@ -92,6 +97,8 @@ export struct BackupPage {
       await writeBackupSettings(this.context().filesDir, next);
       cachedBackupSettings = next;
       this.settings = next;
+      // 备份策略属于备份数据，修改后调度一次自动同步。
+      appAccount.scheduleAutoSync(this.context());
     } catch (error) {
       this.notify(this.errorText((error as Error).message));
     } finally { this.busy = false; }
@@ -149,7 +156,7 @@ export struct BackupPage {
           file = await chooseBackupFile(context);
         } else {
           this.operationPhase = 'transfer';
-          file = await this.cloud.prepareRestoreFile(context);
+          file = await this.cloud.prepareRestoreFile(context, true);
         }
         if (file === undefined) { return; }
         const outcome = await restoreBackup(context, scope, policy, file, control,
@@ -163,6 +170,12 @@ export struct BackupPage {
         this.onChanged();
         await this.load();
         await this.cloud.refresh(context);
+        // 本地文件导入改变了备份数据，登录状态下触发自动上传；从云空间恢复不再重复回写。
+        if (operation === 'restore') {
+          appAccount.scheduleAutoSync(context);
+        } else {
+          await this.cloud.markSyncedAfterRestore(context);
+        }
         this.notify(this.pendingApply ? $r('app.string.backup_restore_pending') : $r('app.string.backup_restored'));
       } else {
         const saved = await exportBackup(context, scope, control,
@@ -269,6 +282,14 @@ export struct BackupPage {
     }
   }
 
+  @Monitor('account.restoreEpoch')
+  onCloudRestored(): void {
+    if (this.account.restoreEpoch > 0 && this.visible) {
+      this.load().catch((): void => {});
+      this.cloud.refresh(this.context()).catch((): void => {});
+    }
+  }
+
   private async triggerCloudSync(): Promise<void> {
     if (this.busy || this.cloud.busy) {
       return;
@@ -277,15 +298,63 @@ export struct BackupPage {
     this.busy = true;
     this.restoring = false;
     this.operationPhase = 'idle';
+    const context = this.context();
     const control: BackupControl = {
       phase: (current: BackupPhase): void => { this.operationPhase = current; },
       canceled: (): boolean => this.canceled
     };
     try {
-      const ok = await this.cloud.syncNow(this.context(), 'all', control);
+      // 先拉取华为云空间最新目录元数据，避免新设备本地为空时直接覆盖云端已有订阅备份。
+      const pullErr = await this.cloud.pullFromCloud(context);
+      if (pullErr === 'switch_off') {
+        this.notify($r('app.string.backup_cloud_err_switch_off'));
+        await this.openCloudSpace();
+        return;
+      }
+      if (pullErr !== '' && !this.cloud.archiveExists) {
+        this.notify(this.cloudErrorText(pullErr));
+        return;
+      }
+
+      const localEmpty = this.cloud.profilesCount === 0 && this.cloud.rulesCount === 0;
+      const cloudHasNewer = this.cloud.archiveExists &&
+        (localEmpty || this.cloud.lastSyncedAt === 0 || this.cloud.archiveUpdatedAt > this.cloud.lastSyncedAt);
+      let restoredAny = false;
+
+      if (cloudHasNewer) {
+        this.restoring = true;
+        this.operationPhase = 'transfer';
+        const file = await this.cloud.prepareRestoreFile(context);
+        const outcome = await restoreBackup(context, 'all', this.settings.policy, file, control,
+          (plan: BackupPlan): Promise<boolean> => this.confirmOverwrite(plan));
+        if (outcome.canceled) {
+          return;
+        }
+        if (outcome.plan?.changes === true || outcome.plan?.settings === true) {
+          restoredAny = true;
+          this.pendingApply = outcome.pendingApply;
+          this.onChanged();
+          await this.load();
+          await this.cloud.refresh(context);
+        }
+        this.restoring = false;
+      }
+
+      // 本地原本为空且云端已有备份并已恢复时，直接标记已同步，不把刚拉下来的归档重复上传。
+      if (localEmpty && this.cloud.archiveExists) {
+        await this.cloud.markSyncedAfterRestore(context);
+        this.notify(restoredAny ?
+          (this.pendingApply ? $r('app.string.backup_restore_pending') : $r('app.string.backup_restored')) :
+          $r('app.string.backup_cloud_synced'));
+        return;
+      }
+
+      const ok = await this.cloud.syncNow(context, 'all', control);
       if (ok) {
-        this.notify(this.cloud.status === 'synced' ?
-          $r('app.string.backup_cloud_synced') : $r('app.string.backup_cloud_waiting'));
+        this.notify(restoredAny ?
+          (this.pendingApply ? $r('app.string.backup_restore_pending') : $r('app.string.backup_restored')) :
+          (this.cloud.status === 'synced' ?
+            $r('app.string.backup_cloud_synced') : $r('app.string.backup_cloud_waiting')));
       } else if (!this.canceled) {
         if (this.cloud.lastError === 'switch_off') {
           this.notify($r('app.string.backup_cloud_err_switch_off'));
@@ -294,8 +363,13 @@ export struct BackupPage {
           this.notify(this.cloudErrorText(this.cloud.lastError));
         }
       }
+    } catch (error) {
+      if ((error as Error).message !== 'backup_canceled') {
+        this.notify(this.errorText((error as Error).message));
+      }
     } finally {
       this.busy = false;
+      this.restoring = false;
       this.operationPhase = 'idle';
     }
   }
@@ -397,6 +471,55 @@ export struct BackupPage {
     .borderRadius(CARD_RADIUS)
     .clip(true)
     .backgroundColor(this.appStyle.palette.cardBackground)
+  }
+
+  private accountTitle(): ResourceStr {
+    if (!this.account.signedIn) {
+      return $r('app.string.account_sync_signed_out');
+    }
+    const label = this.account.nickName !== '' ? this.account.nickName : maskAccountId(this.account.accountId);
+    return $r('app.string.account_sync_signed_in', label);
+  }
+
+  private accountSyncSubtitle(): ResourceStr {
+    if (!this.account.signedIn) {
+      return '';
+    }
+    if (this.account.syncing) {
+      return $r('app.string.account_sync_syncing');
+    }
+    if (this.account.syncError !== '') {
+      return accountSyncErrorLabel(this.account.syncError);
+    }
+    if (this.account.lastSyncedAt > 0) {
+      const ago = uiResourceText(this.getUIContext(), formatUpdatedAgo(this.account.lastSyncedAt, Date.now()));
+      return $r('app.string.account_sync_synced', ago);
+    }
+    return $r('app.string.account_sync_never');
+  }
+
+  @Builder
+  AccountSyncCard() {
+    Column({ space: 8 }) {
+      this.Heading($r('app.string.account_sync_section'))
+      Column() {
+        ListRow({
+          icon: $r('sys.symbol.cloud'),
+          iconColor: this.account.signedIn && this.account.syncError !== '' ?
+            $r('app.color.status_error') : this.appStyle.palette.brand,
+          title: this.accountTitle(),
+          subtitle: this.accountSyncSubtitle(),
+          busy: this.account.syncing,
+          chevron: false
+        })
+      }
+      .width('100%')
+      .borderRadius(CARD_RADIUS)
+      .clip(true)
+      .backgroundColor(this.appStyle.palette.cardBackground)
+    }
+    .width('100%')
+    .alignItems(HorizontalAlign.Start)
   }
 
   @Builder
@@ -592,6 +715,7 @@ export struct BackupPage {
       Scroll() {
         Column({ space: 16 }) {
           this.CloudCard()
+          this.AccountSyncCard()
           if (this.cloud.archiveExists && (this.cloud.status === 'synced' || this.cloud.status === 'pending')) {
             this.CloudSummarySection()
           }

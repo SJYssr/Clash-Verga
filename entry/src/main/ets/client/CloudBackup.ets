@@ -104,8 +104,8 @@ export class CloudBackupState {
     return dir === '' ? '' : `${dir}/${CLOUD_ARCHIVE_NAME}`;
   }
 
-  /** 读取本地数量与云空间目录内真实归档状态，不在每次进页时无条件触发 FileSync.start() 避免高频调用。 */
-  async refresh(context: common.UIAbilityContext): Promise<void> {
+  /** 主动向华为云空间拉取最新目录元数据并刷新本地与云端归档状态，供登录/回前台/手动同步前检查。 */
+  async pullFromCloud(context: common.UIAbilityContext): Promise<CloudSyncErrorKey> {
     let enabled = false;
     try {
       this.prefs = await preferences.getPreferences(context, { name: 'settings' });
@@ -113,6 +113,62 @@ export class CloudBackupState {
       this.lastSyncedAt = await this.prefs.get(PREF_CLOUD_SYNCED_AT, 0) as number;
     } catch (_error) {}
 
+    await this.refreshLocalCounts(context);
+
+    const dir = resolveCloudDir(context);
+    if (!this.supported() || dir === '') {
+      this.clearArchiveState();
+      this.status = 'unavailable';
+      return 'switch_off';
+    }
+
+    try {
+      if (!(await fs.access(dir).catch((): boolean => false))) {
+        await fs.mkdir(dir);
+      }
+    } catch (_error) {
+      // 目录不可创建时仍继续由 FileSync.start 返回真实错误码。
+    }
+
+    const result = await this.runFileSync();
+    await this.inspectArchive(`${dir}/${CLOUD_ARCHIVE_NAME}`);
+    await this.refreshLocalCounts(context);
+
+    if (result.errorKey === 'switch_off') {
+      this.lastError = 'switch_off';
+      this.status = enabled ? 'pending' : 'disabled';
+      return 'switch_off';
+    }
+    if (result.errorKey !== '') {
+      this.lastError = result.errorKey;
+      this.status = this.archiveExists ? 'pending' : 'disabled';
+      return result.errorKey;
+    }
+    this.lastError = '';
+    if (!this.archiveExists) {
+      this.status = 'disabled';
+    } else if (!enabled) {
+      this.status = 'disabled';
+    } else {
+      this.status = this.archiveUploaded ? 'synced' : 'pending';
+    }
+    return '';
+  }
+
+  /** 从云端归档恢复完成后记录同步状态并刷新计数，避免全新设备仍停留在未同步提示。 */
+  async markSyncedAfterRestore(context: common.UIAbilityContext, stamp: number = 0): Promise<void> {
+    try {
+      this.prefs = this.prefs ?? await preferences.getPreferences(context, { name: 'settings' });
+      const now = Math.max(Date.now(), stamp, this.archiveUpdatedAt);
+      this.lastSyncedAt = now;
+      this.prefs.putSync(PREF_CLOUD_ENABLED, true);
+      this.prefs.putSync(PREF_CLOUD_SYNCED_AT, now);
+      await this.prefs.flush();
+    } catch (_error) {}
+    await this.refresh(context);
+  }
+
+  private async refreshLocalCounts(context: common.UIAbilityContext): Promise<void> {
     const counts: Promise<void>[] = [
       readListAsync(context.filesDir).then((list): void => {
         this.profilesCount = list.profiles.length;
@@ -122,6 +178,18 @@ export class CloudBackupState {
       }).catch((): void => {})
     ];
     await Promise.all(counts);
+  }
+
+  /** 读取本地数量与云空间目录内真实归档状态，不在每次进页时无条件触发 FileSync.start() 避免高频调用。 */
+  async refresh(context: common.UIAbilityContext): Promise<void> {
+    let enabled = false;
+    try {
+      this.prefs = await preferences.getPreferences(context, { name: 'settings' });
+      enabled = await this.prefs.get(PREF_CLOUD_ENABLED, false) as boolean;
+      this.lastSyncedAt = await this.prefs.get(PREF_CLOUD_SYNCED_AT, 0) as number;
+    } catch (_error) {}
+
+    await this.refreshLocalCounts(context);
 
     const dir = resolveCloudDir(context);
     if (!this.supported() || dir === '') {
@@ -227,15 +295,20 @@ export class CloudBackupState {
   }
 
   /** 确保云空间归档已存在于本地缓存并返回路径，供 BackupService.restoreBackup 原子恢复。 */
-  async prepareRestoreFile(context: common.UIAbilityContext): Promise<string> {
+  async prepareRestoreFile(context: common.UIAbilityContext, forceSync: boolean = false): Promise<string> {
     const dir = resolveCloudDir(context);
     if (!this.supported() || dir === '') {
       throw new Error('backup_cloud_unavailable');
     }
+    try {
+      if (!(await fs.access(dir).catch((): boolean => false))) {
+        await fs.mkdir(dir);
+      }
+    } catch (_error) {}
     const path = `${dir}/${CLOUD_ARCHIVE_NAME}`;
     await this.inspectArchive(path);
-    if (!this.archiveExists) {
-      // 刚在新设备启用同步时，尝试拉取一次元数据目录。
+    if (!this.archiveExists || forceSync) {
+      // 新设备首次恢复或强制刷新时先拉取云端元数据目录。
       await this.runFileSync();
       await this.inspectArchive(path);
     }

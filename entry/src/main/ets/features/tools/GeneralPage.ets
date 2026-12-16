@@ -1,5 +1,6 @@
 import { common } from '@kit.AbilityKit';
 import { util } from '@kit.ArkTS';
+import { appAccount } from '../../client/HuaweiAccount';
 import { GeneralSettingsState, generalSettingsState } from '../../client/GeneralSettings';
 import { Connection, connection } from '../../client/Connection';
 import { appAppearance, AppearanceState } from '../../components/AppearanceState';
@@ -216,6 +217,8 @@ export struct GeneralPage {
       if (this.availableCoreOverrides().length === 0) {
         this.corePickerOpen = false;
       }
+      // 设置属于备份范围，保存成功后调度一次防抖自动同步。
+      appAccount.scheduleAutoSync(this.context());
       if (this.mounted) {
         this.getUIContext().getPromptAction().showToast({ message: $r('app.string.general_saved') });
       }

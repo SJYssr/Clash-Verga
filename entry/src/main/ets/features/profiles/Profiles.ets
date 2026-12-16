@@ -54,11 +54,14 @@ export class ProfileStore {
   @Trace loaded: boolean = false;
   @Trace loadError: string = '';
   @Trace applyError: string = '';
+  // 本地新增、编辑、删除、排序或切换配置后递增，由页面层监听以触发云端自动同步。
+  @Trace localMutationEpoch: number = 0;
   private filesDir: string = '';
   private context?: common.UIAbilityContext;
   private foreground: boolean = true;
   private connectionKnown: boolean = false;
   private legacyMigrated: boolean = false;
+  private reloadQueued: boolean = false;
   private routeGeneration: number = 0;
   private refreshGeneration: number = 0;
   private summaryGeneration: number = 0;
@@ -89,6 +92,10 @@ export class ProfileStore {
         try { await this.recheckRoute(); } catch (e) { this.applyError = errorString(e as Object); }
         await this.refresh();
       }
+      while (this.reloadQueued) {
+        this.reloadQueued = false;
+        await this.refresh();
+      }
       this.syncLifecycle();
     } catch (e) {
       this.loadError = errorString(e as Object);
@@ -106,11 +113,31 @@ export class ProfileStore {
   }
 
   retryLoad(): void {
-    if (!this.loaded) { return; }
+    if (!this.loaded) {
+      this.reloadQueued = true;
+      return;
+    }
+    this.reloadQueued = false;
     this.scheduler?.stop(true);
     this.loadError = '';
     this.loaded = false;
     this.initialized = this.initialize();
+  }
+
+  /** 云端或本地备份恢复落盘后重新加载配置库；冷启动尚未 loaded 时入队，保证不会丢弃刷新。 */
+  reloadAfterRestore(): void {
+    if (this.filesDir === '') {
+      return;
+    }
+    if (!this.loaded) {
+      this.reloadQueued = true;
+      return;
+    }
+    this.retryLoad();
+  }
+
+  private markLocalMutation(): void {
+    this.localMutationEpoch++;
   }
 
   setCoreReady(coreReady: boolean, offlineWritable: boolean = false): void {
@@ -161,6 +188,7 @@ export class ProfileStore {
         });
       await this.refresh();
       this.notifyChanged();
+      if (outcome.ok) { this.markLocalMutation(); }
       return outcome.ok ? await this.activateCurrentIfEmpty() : outcome.error ?? 'network';
     } catch (e) { return errorString(e as Object); }
   }
@@ -204,6 +232,7 @@ export class ProfileStore {
       } finally { await removeProfileFile(candidate); }
       await this.refresh();
       this.notifyChanged();
+      this.markLocalMutation();
       return await this.activateCurrentIfEmpty();
     } catch (error) { return errorString(error as Object); }
   }
@@ -228,6 +257,7 @@ export class ProfileStore {
         });
       } finally { await removeProfileFile(candidate); }
       await this.refresh();
+      this.markLocalMutation();
       return await this.activateCurrentIfEmpty();
     } catch (e) { return errorString(e as Object); }
   }
@@ -260,6 +290,7 @@ export class ProfileStore {
       } finally { await removeProfileFile(candidate); }
       await this.refresh();
       this.notifyChanged();
+      this.markLocalMutation();
       if (canActivate) { this.applyError = (await this.activateCurrentIfEmpty()) ?? ''; }
       return undefined;
     } catch (error) { return errorString(error as Object); }
@@ -357,6 +388,7 @@ export class ProfileStore {
         await this.refreshRunning();
       }
       await this.refresh();
+      this.markLocalMutation();
       return undefined;
     } catch (e) {
       const failure = errorString(e as Object);
@@ -375,6 +407,7 @@ export class ProfileStore {
         (): boolean => this.businessWritable(generation));
       await this.refresh();
       this.notifyChanged();
+      this.markLocalMutation();
       if (sourceChanged) {
         const failure = await this.update(id);
         if (failure !== undefined) { return 'metadata_saved'; }
@@ -442,6 +475,7 @@ export class ProfileStore {
       });
       await this.refresh();
       this.notifyChanged();
+      this.markLocalMutation();
       return undefined;
     } catch (e) {
       const failure = errorString(e as Object);
@@ -458,6 +492,7 @@ export class ProfileStore {
       const generation = this.routeGeneration;
       await saveProfileOrder(this.filesDir, ids, (): boolean => this.businessWritable(generation));
       await this.refresh();
+      this.markLocalMutation();
       return undefined;
     }
     catch (e) { return errorString(e as Object); }

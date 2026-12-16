@@ -6502,7 +6502,7 @@
     },
     {
       "name": "tools_group_daily",
-      "value": "Daily"
+      "value": "General & Sync"
     },
     {
       "name": "tools_group_rules",
@@ -7903,6 +7903,322 @@
     {
       "name": "profile_detail_kind_rule",
       "value": "Rule"
+    },
+    {
+      "name": "account_signed_out",
+      "value": "Not signed in"
+    },
+    {
+      "name": "account_login",
+      "value": "Sign in with Huawei Account"
+    },
+    {
+      "name": "account_login_desc",
+      "value": "Sign in to enable automatic cloud backup sync"
+    },
+    {
+      "name": "account_logout",
+      "value": "Sign out"
+    },
+    {
+      "name": "account_sync_section",
+      "value": "Automatic cloud sync"
+    },
+    {
+      "name": "account_sync_signed_in",
+      "value": "Signed in as %s"
+    },
+    {
+      "name": "account_sync_signed_out",
+      "value": "Sign in with Huawei Account to enable automatic sync"
+    },
+    {
+      "name": "account_sync_syncing",
+      "value": "Syncing..."
+    },
+    {
+      "name": "account_sync_synced",
+      "value": "Synced %s"
+    },
+    {
+      "name": "account_sync_never",
+      "value": "Waiting for first sync"
+    },
+    {
+      "name": "account_login_err_cancel",
+      "value": "Authorization canceled"
+    },
+    {
+      "name": "account_login_err_login_out",
+      "value": "Please sign in to Huawei Account on this device first"
+    },
+    {
+      "name": "account_login_err_network",
+      "value": "Network error, please try again"
+    },
+    {
+      "name": "account_login_err_general",
+      "value": "Sign-in failed, please try again"
+    },
+    {
+      "name": "account_sync_err_restore",
+      "value": "Failed to restore cloud backup"
+    },
+    {
+      "name": "account_sync_err_general",
+      "value": "Automatic sync failed, please try again later"
+    },
+    {
+      "name": "account_profile_loading",
+      "value": "Loading account profile..."
+    },
+    {
+      "name": "account_profile_failed",
+      "value": "Failed to load account profile"
+    },
+    {
+      "name": "account_profile_failed_hint",
+      "value": "Masked account ID is shown. Sign in again to retry loading avatar, nickname and phone number."
+    },
+    {
+      "name": "account_profile_retry",
+      "value": "Retry loading account profile"
+    },
+    {
+      "name": "account_profile_err_network",
+      "value": "Network error, failed to load account profile"
+    },
+    {
+      "name": "account_profile_err_auth",
+      "value": "Avatar, nickname or phone permission not granted"
+    },
+    {
+      "name": "account_profile_err_cloud",
+      "value": "Account profile service unavailable"
+    },
+    {
+      "name": "account_profile_err_empty",
+      "value": "No account profile returned"
+    },
+    {
+      "name": "account_profile_no_nickname",
+      "value": "Huawei Account"
+    },
+    {
+      "name": "account_profile_no_phone",
+      "value": "Phone number unavailable"
+    },
+    {
+      "name": "account_avatar_content",
+      "value": "Account avatar"
+    },
+    {
+      "name": "account_signed_in_masked",
+      "value": "Signed in: %s"
+    },
+    {
+      "name": "account_huawei_title",
+      "value": "HUAWEI ID"
+    },
+    {
+      "name": "account_official_badge",
+      "value": "Cloud Sync"
+    },
+    {
+      "name": "account_card_signed_out_desc",
+      "value": "Sign in to sync subscriptions, rules, and preferences across devices"
+    },
+    {
+      "name": "account_login_err_fingerprint",
+      "value": "App signature fingerprint check failed"
+    },
+    {
+      "name": "account_sync_btn_busy",
+      "value": "Syncing"
+    },
+    {
+      "name": "account_sync_synced_with_count",
+      "value": "Synced %s · %d profiles"
+    },
+    {
+      "name": "account_sync_ready_count",
+      "value": "%d local profiles ready to sync"
+    },
+    {
+      "name": "account_sync_restored",
+      "value": "Synced data restored from Huawei Cloud"
+    },
+    {
+      "name": "account_sync_restored_count",
+      "value": "Synced %d profiles from Huawei Cloud"
+    },
+    {
+      "name": "account_authorize_profile_short",
+      "value": "Authorize"
+    },
+    {
+      "name": "account_profile_updated",
+      "value": "Profile avatar and nickname updated"
+    },
+    {
+      "name": "account_logged_out",
+      "value": "Signed out of HUAWEI ID"
+    },
+    {
+      "name": "account_revoked",
+      "value": "HUAWEI ID authorization revoked"
+    },
+    {
+      "name": "account_action_sync_now",
+      "value": "Sync with Cloud now"
+    },
+    {
+      "name": "account_action_sync_desc",
+      "value": "Pull latest cloud archive, restore profiles, and upload changes"
+    },
+    {
+      "name": "account_action_authorize_profile",
+      "value": "Authorize avatar & nickname"
+    },
+    {
+      "name": "account_action_refresh_profile",
+      "value": "Refresh avatar & nickname"
+    },
+    {
+      "name": "account_action_profile_desc",
+      "value": "Request official Account Kit profile authorization"
+    },
+    {
+      "name": "account_action_permissions",
+      "value": "Authorization & Permissions"
+    },
+    {
+      "name": "account_action_permissions_desc",
+      "value": "Review notifications, Huawei Cloud, and VPN permissions"
+    },
+    {
+      "name": "account_action_backup_desc",
+      "value": "Manage Huawei Cloud archives and local backup files"
+    },
+    {
+      "name": "account_action_revoke",
+      "value": "Revoke HUAWEI ID authorization"
+    },
+    {
+      "name": "account_action_revoke_desc",
+      "value": "Sign out and revoke Account Kit consent for this app"
+    },
+    {
+      "name": "onboarding_welcome_title",
+      "value": "Welcome to Clash Verga"
+    },
+    {
+      "name": "onboarding_welcome_subtitle",
+      "value": "Sign in with HUAWEI ID and grant recommended permissions to sync subscriptions"
+    },
+    {
+      "name": "onboarding_account_title",
+      "value": "HUAWEI ID Authorization"
+    },
+    {
+      "name": "onboarding_account_subtitle",
+      "value": "Official Account Kit Sign-In"
+    },
+    {
+      "name": "onboarding_badge_authorized",
+      "value": "Authorized"
+    },
+    {
+      "name": "onboarding_badge_pending",
+      "value": "Not signed in"
+    },
+    {
+      "name": "onboarding_account_scope_profile",
+      "value": "Official consent for avatar, nickname, and HUAWEI ID"
+    },
+    {
+      "name": "onboarding_account_scope_cloud",
+      "value": "Automatically restore subscriptions, rules, and preferences from Cloud"
+    },
+    {
+      "name": "onboarding_syncing_profiles",
+      "value": "Loading subscriptions from Huawei Cloud…"
+    },
+    {
+      "name": "onboarding_synced_profiles",
+      "value": "Synced · %d profiles loaded"
+    },
+    {
+      "name": "onboarding_synced_ready",
+      "value": "Signed in · Cloud sync enabled"
+    },
+    {
+      "name": "onboarding_perm_title",
+      "value": "Permissions"
+    },
+    {
+      "name": "onboarding_perm_subtitle",
+      "value": "Requested through official system dialogs; optional to skip"
+    },
+    {
+      "name": "onboarding_perm_notify_title",
+      "value": "Notifications"
+    },
+    {
+      "name": "onboarding_perm_notify_desc",
+      "value": "Keep proxy running in background with live status view"
+    },
+    {
+      "name": "onboarding_perm_grant",
+      "value": "Allow"
+    },
+    {
+      "name": "onboarding_perm_granted",
+      "value": "Allowed"
+    },
+    {
+      "name": "onboarding_perm_cloud_title",
+      "value": "Huawei Cloud Space"
+    },
+    {
+      "name": "onboarding_perm_cloud_desc",
+      "value": "Sync encrypted backup archive across your HarmonyOS devices"
+    },
+    {
+      "name": "onboarding_perm_cloud_ready",
+      "value": "Cloud sync ready for subscriptions and settings"
+    },
+    {
+      "name": "onboarding_perm_cloud_off",
+      "value": "Turn on app sync in Huawei Cloud Space to enable backup"
+    },
+    {
+      "name": "onboarding_perm_ready",
+      "value": "Ready"
+    },
+    {
+      "name": "onboarding_perm_open_settings",
+      "value": "Settings"
+    },
+    {
+      "name": "onboarding_perm_vpn_title",
+      "value": "VPN Network Tunnel"
+    },
+    {
+      "name": "onboarding_perm_vpn_desc",
+      "value": "Requested by the system when you connect for the first time"
+    },
+    {
+      "name": "onboarding_perm_on_demand",
+      "value": "On connect"
+    },
+    {
+      "name": "onboarding_start_use",
+      "value": "Get Started"
+    },
+    {
+      "name": "onboarding_continue_later",
+      "value": "Continue for Now"
     }
   ]
 }

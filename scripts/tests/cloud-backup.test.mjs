@@ -451,3 +451,239 @@ test('exportBackupToFile 在 rename 失败且覆写中途出错时恢复旧归�
   assert.equal(withoutOld.has('/cloud/arkclash-backup.zip'), false);
   assert.equal(withoutOld.has('/cloud/arkclash-backup.zip.tmp'), false);
 });
+
+test('pullFromCloud 在新设备目录为空时先拉取云端元数据并发现仅云端归档，markSyncedAfterRestore 标记已同步', async () => {
+  const target = '/data/storage/el2/cloud/arkclash-backup.zip';
+  const { state, env, context } = loadCloudBackup({
+    dirExists: false,
+    syncAction: async (emit, files) => {
+      emit({ state: 2, error: 0 });
+      files.set(target, { size: 12345, mtime: 1700000500, location: 2 });
+      emit({ state: 4, error: 0 });
+    }
+  });
+  const err = await state.pullFromCloud(context);
+  assert.equal(err, '');
+  assert.equal(env.dirExists, true);
+  assert.equal(env.syncStarts, 1);
+  assert.equal(state.archiveExists, true);
+  assert.equal(state.archiveCloudOnly, true);
+  assert.equal(state.archiveSize, 12345);
+
+  const file = await state.prepareRestoreFile(context);
+  assert.equal(file, target);
+  assert.equal(state.archiveCloudOnly, false);
+
+  await state.markSyncedAfterRestore(context, 1700000500000);
+  assert.equal(state.status, 'synced');
+  assert.equal(env.saved.cloudSyncUserEnabled, true);
+});
+
+test('applySavedBackup 在全新安装无 runtime.json 且宿主 unknown 时正常完成不抛 backup_apply', async () => {
+  const service = loadBackupService({
+    '@kit.AbilityKit': {},
+    '@kit.CoreFileKit': { fileIo: { async access() { return false; } }, picker: {} },
+    '@kit.NetworkKit': { http: { RequestMethod: { POST: 'POST' } } },
+    '@kit.PerformanceAnalysisKit': { hilog: { warn() {} } },
+    'libarkstore.so': {},
+    '../shared/backup/BackupModel': {},
+    '../shared/Runtime': { async readRuntime() { return undefined; } },
+    '../shared/profiles/Summary': {},
+    '../shared/profiles/Store': { readListAsync: async () => ({ current: 'p1', profiles: [{ id: 'p1' }] }) },
+    './BackupPreferences': { applyBackupPreferences: async () => true },
+    './Connection': { connection: { busy: false, connected: false, mode: 'rule', allowLan: false, restore() {} } },
+    './Controller': { call: async () => { assert.fail('host 未启动时不应调用 controller'); } },
+    './CoreClient': { readCoreHostStatus: async () => ({ state: 'unknown' }) }
+  });
+  await service.applySavedBackup({ filesDir: '/fresh-sandbox' });
+});
+
+function loadHuaweiAccount(options = {}) {
+  const accountModelFile = new URL('../../entry/src/main/ets/shared/account/AccountModel.ets', import.meta.url);
+  const accountModelCode = ts.transpileModule(readFileSync(accountModelFile, 'utf8'), {
+    fileName: 'AccountModel.ets',
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
+  }).outputText;
+  const accountModelMod = { exports: {} };
+  vm.runInNewContext(accountModelCode, {
+    JSON, Object, String, Number, Error, module: accountModelMod, exports: accountModelMod.exports
+  });
+
+  const file = new URL('../../entry/src/main/ets/client/HuaweiAccount.ets', import.meta.url);
+  const source = readFileSync(file, 'utf8')
+    .replace(/^\s*@ObservedV2\s*$/gm, '')
+    .replace(/@Trace\s+/g, '');
+  const code = ts.transpileModule(source, {
+    fileName: 'HuaweiAccount.ets',
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
+  }).outputText;
+
+  const env = {
+    saved: { ...(options.saved ?? {}) },
+    authRequests: [],
+    authHandler: options.authHandler,
+    pullCalls: 0,
+    uploadCalls: 0,
+    restoreCalls: 0,
+    markSyncedCalls: 0,
+    notificationEnabled: options.notificationEnabled ?? false,
+    notificationRequests: 0,
+    notificationSettingsOpened: 0,
+    cloud: {
+      busy: false,
+      archiveExists: options.archiveExists ?? false,
+      archiveUpdatedAt: options.archiveUpdatedAt ?? 0,
+      profilesCount: options.profilesCount ?? 0,
+      rulesCount: options.rulesCount ?? 0,
+      lastError: '',
+      async pullFromCloud() {
+        env.pullCalls++;
+        if (options.onPull) {
+          return await options.onPull(env.cloud);
+        }
+        return '';
+      },
+      async refresh() {
+        if (options.onRefresh) {
+          options.onRefresh(env.cloud);
+        }
+      },
+      async prepareRestoreFile() {
+        return '/data/storage/el2/cloud/arkclash-backup.zip';
+      },
+      async syncNow() {
+        env.uploadCalls++;
+        return true;
+      },
+      async markSyncedAfterRestore() {
+        env.markSyncedCalls++;
+      }
+    }
+  };
+
+  const prefs = {
+    async get(k, fb) { return k in env.saved ? env.saved[k] : fb; },
+    putSync(k, v) { env.saved[k] = v; },
+    async flush() {}
+  };
+
+  class AuthReq { constructor(kind) { this.kind = kind; } }
+  class HuaweiIDProvider {
+    createAuthorizationWithHuaweiIDRequest() { return new AuthReq('authorize'); }
+    createLoginWithHuaweiIDRequest() { return new AuthReq('login'); }
+    createCancelAuthorizationRequest() { return new AuthReq('cancel'); }
+  }
+  class AuthenticationController {
+    async executeRequest(req) {
+      env.authRequests.push(req);
+      if (env.authHandler) {
+        return await env.authHandler(req);
+      }
+      return { state: req.state, data: { openID: 'open-1', unionID: 'union-1', authorizationCode: 'code-1', nickName: '测试用户', avatarUri: '' } };
+    }
+  }
+
+  const mod = { exports: {} };
+  const bindings = {
+    '@kit.AbilityKit': {},
+    '@kit.AccountKit': { authentication: { HuaweiIDProvider, AuthenticationController }, loginComponentManager: {} },
+    '@kit.ArkData': { preferences: { async getPreferences() { return prefs; } } },
+    '@kit.ArkTS': { util: { generateRandomUUID: () => 'uuid-fixed-state' } },
+    '@kit.BasicServicesKit': {},
+    '@kit.CloudFoundationKit': { cloudFunction: { async call() { throw new Error('unused'); } } },
+    '@kit.CoreFileKit': {
+      fileIo: { async access() { return false; }, async unlink() {}, async open() { return { fd: 1 }; }, async write() {}, async close() {} },
+      fileUri: { getUriFromPath: (p) => `file://${p}` }
+    },
+    '@kit.NetworkKit': { http: { RequestMethod: { GET: 'GET' }, HttpDataType: { ARRAY_BUFFER: 1 }, createHttp: () => ({ async request() { return { responseCode: 404 }; }, destroy() {} }) } },
+    '@kit.NotificationKit': {
+      notificationManager: {
+        async requestEnableNotification() {
+          env.notificationRequests++;
+          if (options.denyNotification) throw Object.assign(new Error('denied'), { code: 1600004 });
+          env.notificationEnabled = true;
+        },
+        async openNotificationSettings() { env.notificationSettingsOpened++; }
+      }
+    },
+    '@kit.PerformanceAnalysisKit': { hilog: { info() {}, warn() {}, error() {} } },
+    '../shared/account/AccountModel': accountModelMod.exports,
+    '../shared/backup/BackupModel': {},
+    './BackgroundKeep': {
+      backgroundKeep: {
+        async refreshNotificationStatus() { return env.notificationEnabled; },
+        foreground() {}
+      }
+    },
+    './BackupService': {
+      async readBackupSettings() { return { policy: 'merge' }; },
+      async restoreBackup() {
+        env.restoreCalls++;
+        if (options.onRestore) {
+          return await options.onRestore(env.cloud);
+        }
+        env.cloud.profilesCount = 3;
+        return { plan: { changes: true, settings: true }, canceled: false, pendingApply: false };
+      }
+    },
+    './CloudBackup': { cloudBackupState: env.cloud }
+  };
+
+  vm.runInNewContext(code, {
+    Date, Promise, Error, Number, Math, String, setTimeout, clearTimeout,
+    require(name) {
+      if (name in bindings) return bindings[name];
+      assert.fail(`unexpected module ${name}`);
+    },
+    module: mod, exports: mod.exports
+  });
+
+  return { account: new mod.exports.HuaweiAccountState(), env, context: { filesDir: '/sandbox' } };
+}
+
+test('HuaweiAccount 新设备登录先拉取云端备份并恢复订阅，递增 restoreEpoch 且绝不上传空本地覆盖云端', async () => {
+  const { account, env, context } = loadHuaweiAccount({
+    profilesCount: 0,
+    rulesCount: 0,
+    onPull: async (cloud) => {
+      cloud.archiveExists = true;
+      cloud.archiveUpdatedAt = 1700000900000;
+      return '';
+    }
+  });
+  const ok = await account.login(context);
+  assert.equal(ok, true);
+  assert.equal(env.authRequests[0].kind, 'authorize');
+  assert.deepEqual([...env.authRequests[0].scopes], ['openid', 'profile']);
+  assert.equal(account.nickName, '测试用户');
+  assert.equal(account.profileAuthorized, true);
+  assert.equal(env.pullCalls, 1);
+  assert.equal(env.restoreCalls, 1);
+  assert.equal(account.restoreEpoch, 1);
+  assert.equal(account.restoredProfilesCount, 3);
+  assert.equal(env.uploadCalls, 0, '空本地恢复云端后绝不反手上传覆盖');
+  assert.equal(env.markSyncedCalls, 1);
+});
+
+test('HuaweiAccount 在 profile scope 不可用时自动降级基础登录，且权限申请拒绝后引导打开通知设置', async () => {
+  const { account, env, context } = loadHuaweiAccount({
+    denyNotification: true,
+    authHandler: async (req) => {
+      if (req.kind === 'authorize') {
+        throw Object.assign(new Error('scope missing'), { code: 1001502014 });
+      }
+      return { state: req.state, data: { openID: 'open-fallback', unionID: 'u2', authorizationCode: '' } };
+    }
+  });
+  const ok = await account.login(context);
+  assert.equal(ok, true);
+  assert.deepEqual(env.authRequests.map((r) => r.kind), ['authorize', 'login']);
+  assert.equal(account.signedIn, true);
+  assert.equal(account.accountId, 'open-fallback');
+  assert.equal(env.uploadCalls, 0, '本地为空且云端无归档时不上传空 zip');
+
+  const granted = await account.requestNotificationPermission(context, true);
+  assert.equal(granted, false);
+  assert.equal(env.notificationRequests, 1);
+  assert.equal(env.notificationSettingsOpened, 1);
+});
