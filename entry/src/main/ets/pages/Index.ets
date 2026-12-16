@@ -8,14 +8,19 @@ import { clearVpnNetworkSettingsCache } from '../client/VpnNetworkSettings';
 import { GeneralPage } from '../features/tools/GeneralPage';
 import { LogsPage } from '../features/tools/LogsPage';
 import { common } from '@kit.AbilityKit';
+import { loginComponentManager } from '@kit.AccountKit';
 import { accessibility } from '@kit.AccessibilityKit';
 import { AppStorageV2 } from '@kit.ArkUI';
+import { BusinessError } from '@kit.BasicServicesKit';
 import { HdsBarStyle, HdsTabs, HdsTabsBarChangeMode, HdsTabsController, HdsTabsFloatingStyle } from '@kit.UIDesignKit';
+import { cloudBackupState, CloudBackupState } from '../client/CloudBackup';
 import { connection, Connection } from '../client/Connection';
 import { DiagnosticFeedTarget } from '../client/Diagnostics';
 import { generalSettingsState } from '../client/GeneralSettings';
 import { traffic } from '../client/Traffic';
+import { accountLoginErrorLabel } from '../components/AccountLabels';
 import { AppearanceState, appAppearance } from '../components/AppearanceState';
+import { FirstLaunchSheet } from '../components/FirstLaunchSheet';
 import {
   ROW_EXPAND_TIMEOUT_MS, RowExpandController, RowExpandLayer, RowExpandRect, destinationMask,
   isRectVisibleInHost, measureRowRect
@@ -39,6 +44,7 @@ import { SpeedSubscriptionPage } from '../features/tools/SpeedSubscriptionPage';
 import { ToolRowGhost, ToolRowOrigin, ToolsEntry, toolRowCorners } from '../features/tools/ToolRowMeta';
 import { ToolRoute } from '../features/tools/ToolRoutes';
 import { ToolsPage } from '../features/tools/ToolsPage';
+import { toolsSummary } from '../features/tools/ToolsSummary';
 import { KernelResourcesPage } from '../features/resources/KernelResourcesPage';
 import { ResourcesPage, ResourcesScope } from '../features/resources/ResourcesPage';
 import { ConnectionsPage } from '../features/tools/ConnectionsPage';
@@ -61,6 +67,7 @@ import { IconSetPreviewPage, IconSetsPage } from '../features/tools/IconSetsPage
 import { TabGlyph } from '../components/TabGlyph';
 import { WindowInsets, windowInsets } from '../components/WindowInsets';
 import { DashboardTab } from './DashboardTab';
+import { appAccount, HuaweiAccountState } from '../client/HuaweiAccount';
 import lazy { syncDesktopWidgets } from './DesktopWidgets';
 
 enum Tab {
@@ -136,6 +143,10 @@ struct Index {
   @Local reduceMotion: boolean = true;
   @Local private rowTransition: RowExpandController = new RowExpandController();
   @Local private ghostEntry: ToolsEntry | undefined = undefined;
+  @Local private account: HuaweiAccountState = appAccount;
+  @Local private cloud: CloudBackupState = cloudBackupState;
+  @Local private setupShown: boolean = false;
+  @Local private requestingNotification: boolean = false;
   private pendingToolOrigin: ToolRowOrigin | undefined = undefined;
   private activeRootOrigin: ActiveToolOrigin | undefined = undefined;
   private reductionListener: (enabled: boolean) => void = (enabled: boolean): void => {
@@ -165,10 +176,17 @@ struct Index {
     this.profiles.load(this.context);
     this.conn.restore(this.context);
     applyBackupPreferences(this.context).then((changed: boolean): void => {
-      if (changed) { this.backupChanged(); }
+      if (changed) { this.reloadAfterRestore(); }
     }).catch((): void => {});
     this.conn.setDiagnosticsReceiverMounted(true);
     this.syncProfiles();
+    // 加载账号与云备份状态；首次启动尚未完成引导时弹出官方 Account Kit 授权与权限申请卡片，不阻塞首屏渲染。
+    this.cloud.refresh(this.context).catch((): void => {});
+    this.account.load(this.context).then((): void => {
+      if (!this.account.onboardingDone && !this.installShown) {
+        this.setupShown = true;
+      }
+    }).catch((): void => {});
     this.scrollers.forEach((scroller: Scroller, index: number) => this.tabs.bindScroller(index, scroller));
   }
 
@@ -221,12 +239,108 @@ struct Index {
     }
   }
 
-  private backupChanged(): void {
+  private reloadAfterRestore(): void {
     clearVpnNetworkSettingsCache();
-    this.profiles.retryLoad();
+    this.profiles.reloadAfterRestore();
     dashboardSettings.refresh(this.context).catch((): void => {});
+    generalSettingsState.load(this.context).catch((): void => {});
+    toolsSummary.refresh(this.context).catch((): void => {});
     this.conn.restore(this.context);
     this.appStyle.load(this.context).catch((): void => {});
+  }
+
+  private backupChanged(): void {
+    this.reloadAfterRestore();
+  }
+
+  @Monitor('account.restoreEpoch')
+  onAccountRestored(): void {
+    if (this.account.restoreEpoch <= 0) {
+      return;
+    }
+    this.reloadAfterRestore();
+    if (this.foreground) {
+      const count = this.account.restoredProfilesCount;
+      this.getUIContext().getPromptAction().showToast({
+        message: count > 0 ?
+          $r('app.string.account_sync_restored_count', count) : $r('app.string.account_sync_restored')
+      });
+    }
+  }
+
+  @Monitor('profiles.localMutationEpoch')
+  onProfilesMutated(): void {
+    if (this.profiles.localMutationEpoch > 0) {
+      this.account.scheduleAutoSync(this.context);
+    }
+  }
+
+  private openSetupSheet(): void {
+    this.account.refreshPermissions().catch((): void => {});
+    this.cloud.refresh(this.context).catch((): void => {});
+    this.setupShown = true;
+  }
+
+  private finishSetupSheet(): void {
+    this.setupShown = false;
+    if (!this.account.onboardingDone) {
+      this.account.completeOnboarding(this.context).catch((): void => {});
+    }
+  }
+
+  private handleSetupCredential(credential: loginComponentManager.HuaweiIDCredential): void {
+    this.account.completeButtonLogin(this.context, credential).then((ok: boolean): void => {
+      if (!ok && this.account.loginError !== '' && this.account.loginError !== 'cancel') {
+        this.getUIContext().getPromptAction().showToast({ message: accountLoginErrorLabel(this.account.loginError) });
+      }
+    }).catch((): void => {
+      this.getUIContext().getPromptAction().showToast({ message: $r('app.string.account_login_err_general') });
+    });
+  }
+
+  private handleSetupButtonError(error: BusinessError): void {
+    const key = this.account.handleButtonLoginError(error);
+    if (key !== 'cancel') {
+      this.getUIContext().getPromptAction().showToast({ message: accountLoginErrorLabel(key) });
+    }
+  }
+
+  private handleSetupFallbackLogin(): void {
+    this.account.login(this.context).then((ok: boolean): void => {
+      if (!ok && this.account.loginError !== '' && this.account.loginError !== 'cancel') {
+        this.getUIContext().getPromptAction().showToast({ message: accountLoginErrorLabel(this.account.loginError) });
+      }
+    }).catch((): void => {
+      this.getUIContext().getPromptAction().showToast({ message: $r('app.string.account_login_err_general') });
+    });
+  }
+
+  private handleSetupAuthorizeProfile(): void {
+    this.account.authorizeProfile(this.context).then((ok: boolean): void => {
+      if (ok) {
+        this.getUIContext().getPromptAction().showToast({ message: $r('app.string.account_profile_updated') });
+      } else if (this.account.loginError !== '' && this.account.loginError !== 'cancel') {
+        this.getUIContext().getPromptAction().showToast({ message: accountLoginErrorLabel(this.account.loginError) });
+      }
+    }).catch((): void => {});
+  }
+
+  private handleSetupNotification(): void {
+    if (this.requestingNotification) {
+      return;
+    }
+    this.requestingNotification = true;
+    this.account.requestNotificationPermission(this.context, true).finally((): void => {
+      this.requestingNotification = false;
+    });
+  }
+
+  private handleSetupOpenCloud(): void {
+    this.cloud.openCloudSettings(this.context).then((opened: boolean): void => {
+      if (!opened) {
+        this.getUIContext().getPromptAction().showToast({ message: $r('app.string.backup_cloud_open_failed') });
+      }
+    }).catch((): void => {});
   }
 
   private activeProfile(): ProfileItem | undefined {
@@ -285,6 +399,10 @@ struct Index {
   onPageShow(): void {
     this.foreground = true;
     this.scheduleProxiesPreload();
+    this.account.foreground(this.context);
+    if (this.setupShown) {
+      this.cloud.refresh(this.context).catch((): void => {});
+    }
   }
 
   onPageHide(): void {
@@ -674,6 +792,35 @@ struct Index {
   }
 
   @Builder
+  SetupSheet() {
+    FirstLaunchSheet({
+      signedIn: this.account.signedIn,
+      accountId: this.account.accountId,
+      nickName: this.account.nickName,
+      avatarSrc: this.account.displayAvatar,
+      profileAuthorized: this.account.profileAuthorized,
+      loggingIn: this.account.loggingIn,
+      loginErrorKey: this.account.loginError,
+      syncing: this.account.syncing || this.cloud.busy,
+      syncErrorKey: this.account.syncError !== '' ? this.account.syncError : this.cloud.lastError,
+      profilesCount: this.cloud.profilesCount,
+      notificationGranted: this.account.notificationGranted,
+      notificationBusy: this.requestingNotification,
+      cloudStatus: this.cloud.status,
+      cloudErrorKey: this.cloud.lastError,
+      reduceMotion: this.reduceMotion,
+      onButtonCredential: (credential: loginComponentManager.HuaweiIDCredential): void =>
+        this.handleSetupCredential(credential),
+      onButtonError: (error: BusinessError): void => this.handleSetupButtonError(error),
+      onFallbackLogin: (): void => this.handleSetupFallbackLogin(),
+      onAuthorizeProfile: (): void => this.handleSetupAuthorizeProfile(),
+      onRequestNotification: (): void => this.handleSetupNotification(),
+      onOpenCloudSettings: (): void => this.handleSetupOpenCloud(),
+      onFinish: (): void => this.finishSetupSheet()
+    })
+  }
+
+  @Builder
   InstallSheet() {
     ProfileImportSheet({ store: this.profiles, initialSource: this.installSource,
       onBusy: (busy: boolean): void => { this.installingProfile = busy; },
@@ -810,7 +957,8 @@ struct Index {
               transitionHostId: TRANSITION_HOST_ID,
               closeSearchSignal: this.closeToolsSearchSignal,
               onSearchingChanged: (searching: boolean): void => { this.toolsSearching = searching; },
-              onOpen: (route: ToolRoute, origin?: ToolRowOrigin): void => this.openToolRoute(route, origin)
+              onOpen: (route: ToolRoute, origin?: ToolRowOrigin): void => this.openToolRoute(route, origin),
+              onOpenSetup: (): void => this.openSetupSheet()
             })
           }
           .tabBar(this.TabItem('tools', $r('app.string.tab_tools'), Tab.Tools))
@@ -877,6 +1025,20 @@ struct Index {
           ghost: (): void => this.TransitionRowGhost()
         })
       }
+      Column()
+        .bindSheet($$this.setupShown, this.SetupSheet, {
+          scrollSizeMode: ScrollSizeMode.CONTINUOUS,
+          height: SheetSize.LARGE,
+          preferType: SheetType.BOTTOM,
+          showClose: false,
+          systemMaterial: this.appStyle.sheetMaterial(),
+          onWillDismiss: (action: DismissSheetAction): void => {
+            if (!this.account.loggingIn) {
+              action.dismiss();
+            }
+          },
+          onDisappear: (): void => this.finishSetupSheet()
+        })
     }
     .width('100%')
     .height('100%')
