@@ -4,6 +4,7 @@ import {
   HEADER_MENU_FONT, HEADER_MENU_RADIUS, HEADER_MENU_SUB_MODE, HEADER_MENU_WIDTH, HEADER_SUB_MENU_WIDTH
 } from '../../components/HeaderMenu';
 import { menuIcon, menuSymbol } from '../../components/MenuIcon';
+import { SymbolIcon } from '../../components/SymbolIcon';
 import { VergaGlyph } from '../../components/VergaGlyph';
 import { ProfileItem, ProfileStore } from './Profiles';
 import { ProfileCaption, ProfileSummaryCard } from './ProfileSummaryCard';
@@ -96,21 +97,75 @@ export struct ProfileCard {
     .enabled(!this.item.updating)
   }
 
+  private canQuickUse(): boolean {
+    return !this.applying && !this.item.updating && this.store.pending === '';
+  }
+
+  // 右侧向上箭头快捷切换槽位：点击直接启用对应订阅并移至「正在使用」；切换或更新时原地显示进度，布局不抖动。
+  @Builder
+  private QuickUseSlot() {
+    if (this.ghost) {
+      Stack() {
+        if (this.applying || this.item.updating) {
+          LoadingProgress().width(20).height(20).color(this.appStyle.palette.brand)
+        } else {
+          Stack() {
+            SymbolIcon({ symbol: $r('sys.symbol.arrow_up'), iconSize: 17, iconColor: this.appStyle.palette.brand })
+          }
+          .width(34)
+          .height(34)
+          .borderRadius(17)
+          .backgroundColor(this.appStyle.palette.brandSoft)
+        }
+      }
+      .width(34)
+      .height(34)
+    } else {
+      Stack() {
+        if (this.applying || this.item.updating) {
+          LoadingProgress().width(20).height(20).color(this.appStyle.palette.brand)
+        } else {
+          Button({ type: ButtonType.Circle }) {
+            SymbolIcon({ symbol: $r('sys.symbol.arrow_up'), iconSize: 17, iconColor: this.appStyle.palette.brand })
+          }
+          .stateEffect(false)
+          .attributeModifier(this.appStyle.buttonLight('inline'))
+          .width(34)
+          .height(34)
+          .padding(0)
+          .backgroundColor(this.appStyle.palette.brandSoft)
+          .opacity(this.canQuickUse() ? 1 : 0.45)
+          .clickEffect(this.motion ? { level: ClickEffectLevel.LIGHT, scale: 0.92 } : null)
+          .enabled(this.canQuickUse())
+          .responseRegion({ x: -5, y: -5, width: 44, height: 44 })
+          .id('profile-quick-use-' + this.item.id)
+          .accessibilityText($r('app.string.profile_overview_use'))
+          .onClick((): void => {
+            if (!this.contextMenuOpen && this.canQuickUse()) {
+              this.onSelect();
+            }
+          })
+        }
+      }
+      .width(34)
+      .height(34)
+      // 禁用态或切换中截住该区域点击，防止穿透到整行误开订阅详情。
+      .onClick((): void => {})
+    }
+  }
+
   @Builder
   AlternativeBody() {
     Row({ space: 12 }) {
       VergaTile({ name: this.item.isSubscription ? 'subscription' : 'profiles',
         source: this.item.isSubscription ? $r('app.media.sub_remote') : $r('app.media.sub_local') })
       ProfileCaption({ store: this.store, item: this.item, small: true }).layoutWeight(1)
-      if (this.applying || this.item.updating) {
-        LoadingProgress().width(20).height(20).color(this.appStyle.palette.brand)
-      } else {
-        if (this.running) {
-          Text($r('app.string.profile_running')).fontColor(this.appStyle.palette.brand).fontSize(12)
-        }
-        VergaGlyph({ source: $r('app.media.sub_forward'), edge: 16,
-          ink: this.appStyle.isDark ? $r('sys.color.icon_secondary') : '#8B90A5' })
+      if (!this.applying && !this.item.updating && this.running) {
+        Text($r('app.string.profile_running')).fontColor(this.appStyle.palette.brand).fontSize(12)
       }
+      this.QuickUseSlot()
+      VergaGlyph({ source: $r('app.media.sub_forward'), edge: 16,
+        ink: this.appStyle.isDark ? $r('sys.color.icon_secondary') : '#8B90A5' })
     }
     .width('100%').constraintSize({ minHeight: 78 })
     .padding({ left: 16, right: 16 })
@@ -122,11 +177,11 @@ export struct ProfileCard {
       if (this.ghost) {
         this.AlternativeBody()
       } else {
-        Button({ type: ButtonType.Normal }) {
+        Row() {
           this.AlternativeBody()
         }
-        .stateEffect(false).attributeModifier(this.appStyle.buttonLight('inline'))
-        .width('100%').padding(0).backgroundColor(Color.Transparent).borderRadius(0)
+        .width('100%')
+        .attributeModifier(this.appStyle.buttonLight('inline'))
         .clickEffect(this.motion ? { level: ClickEffectLevel.LIGHT, scale: 0.98 } : null)
         .onClick((): void => { if (!this.contextMenuOpen) { this.onOverview(); } })
       }
