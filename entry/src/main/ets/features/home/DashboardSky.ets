@@ -3,9 +3,8 @@ import { AppearanceState, appAppearance } from '../../components/AppearanceState
 import { alphaColor, clearColor, mixColor, MaskPower, skyColors, SkyColors } from './DashboardHeroColors';
 import { HeroScrollState, PARALLAX_SHRINK, parallaxProgress, parallaxShift } from './DashboardParallax';
 
-// 设计稿以 390 宽画板、首屏内容从 114 开始为基准，光晕位置都换算成相对首屏顶部的偏移。
-const SKY_HEIGHT = 446;
-const MASK_CENTER = 56 + 18 + 222 / 2; // 节点行、间距和连接开关半径。
+const SKY_HEIGHT = 354;
+const MASK_CENTER = 92;
 // 首屏淡没时天色保留四成，标题栏背后还留一点主题色。
 const SCROLL_FADE = 0.6;
 // 入场：光晕从 1.08 倍收回并淡入，像连接开关的光亮起来。
@@ -131,13 +130,13 @@ export struct DashboardSky {
     Stack({ alignContent: Alignment.TopStart }) {
       if (on) {
         // 几团小而软的色晕，散在左边缘 / 右上 / 右下，连接开关周围和大部分区域保持干净的底色（设计稿「流动晕染」）
-        SkyBloom({ centerX: 10, centerY: this.contentTop + 90, radius: 130, color: this.bloom(0), driftX: 130, driftY: 70,
+        SkyBloom({ centerX: this.skyWidth * 0.64, centerY: this.contentTop + 62, radius: 156, color: this.bloom(0), driftX: 130, driftY: 70,
           period: 9000, active: this.bloomsActive() })
         SkyBloom({ centerX: this.skyWidth - 30, centerY: this.contentTop - 10, radius: 125, color: this.bloom(1), driftX: -120, driftY: 80,
           period: 11000, active: this.bloomsActive() })
-        SkyBloom({ centerX: this.skyWidth - 60, centerY: this.contentTop + 330, radius: 135, color: this.bloom(2), driftX: -130, driftY: -70,
+        SkyBloom({ centerX: this.skyWidth - 60, centerY: this.contentTop + 195, radius: 135, color: this.bloom(2), driftX: -130, driftY: -70,
           period: 13000, active: this.bloomsActive() })
-        SkyBloom({ centerX: 40, centerY: this.contentTop + 340, radius: 110, color: this.bloom(3), driftX: 110, driftY: -55,
+        SkyBloom({ centerX: 40, centerY: this.contentTop + 220, radius: 110, color: this.bloom(3), driftX: 110, driftY: -55,
           period: 10000, active: this.bloomsActive() })
         SkyBloom({ centerX: this.skyWidth - 10, centerY: this.contentTop + 180, radius: 100, color: this.bloom(4), driftX: -100, driftY: 60,
           period: 12000, active: this.bloomsActive() })
@@ -145,7 +144,7 @@ export struct DashboardSky {
         // 未连接：珍珠白底上几乎看不见的冷蓝 / 淡紫 / 暖桃，静止不动
         SkyBloom({ centerX: 10, centerY: this.contentTop + 90, radius: 125, color: this.offBloom(0), active: false })
         SkyBloom({ centerX: this.skyWidth - 20, centerY: this.contentTop, radius: 120, color: this.offBloom(1), active: false })
-        SkyBloom({ centerX: this.skyWidth - 50, centerY: this.contentTop + 330, radius: 125, color: this.offBloom(2), active: false })
+        SkyBloom({ centerX: this.skyWidth - 50, centerY: this.contentTop + 195, radius: 125, color: this.offBloom(2), active: false })
       }
     }
     .width('100%')
@@ -177,6 +176,9 @@ export struct DashboardSky {
     Stack({ alignContent: Alignment.TopStart }) {
       this.Layer(false)
       this.Layer(true)
+      Image($r('app.media.verga_silk')).draggable(false).objectFit(ImageFit.Fill)
+        .width('100%').height(228).position({ x: 0, y: this.contentTop - 33 })
+        .opacity(this.power === 'on' ? (this.appStyle.isDark ? 0.25 : 0.44) : 0.15)
       // 卡片全部关闭时色晕底边直接露出；叠加底部淡出，避免漂移放大后在 SKY_HEIGHT 处被硬裁切。
       Column()
         .width('100%')

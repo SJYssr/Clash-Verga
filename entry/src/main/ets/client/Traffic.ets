@@ -13,6 +13,8 @@ interface TrafficMessage {
 }
 
 export interface TrafficSample {
+  // 短暂离开后曲线按相邻秒续接，查阅历史时仍需保留真实接收时间。
+  capturedAt?: number;
   timestamp: number;
   up: number;
   down: number;
@@ -28,7 +30,8 @@ export function appendTrafficSample(history: TrafficSample[], sample: TrafficSam
     gap += SAMPLE_MS) {
     points.push({ timestamp: gap, up: 0, down: 0, available: false });
   }
-  points.push({ timestamp: bucket, up: sample.up, down: sample.down, available: sample.available });
+  points.push({ timestamp: bucket, capturedAt: sample.capturedAt ?? sample.timestamp,
+    up: sample.up, down: sample.down, available: sample.available });
   return points.slice(-HISTORY_SIZE);
 }
 
@@ -152,7 +155,7 @@ export class Traffic {
         this.downTotal = message.downTotal;
       }
       this.samples = appendTrafficSample(this.samples, {
-        timestamp: timestamp, up: message.up, down: message.down, available: true
+        timestamp: timestamp, capturedAt: now, up: message.up, down: message.down, available: true
       });
       this.sampledAt = now;
       this.stale = false;

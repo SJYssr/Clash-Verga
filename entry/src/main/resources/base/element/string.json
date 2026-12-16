@@ -301,6 +301,26 @@
       "value": "Choose nodes and run delay tests here."
     },
     {
+      "name": "tools_usage_today",
+      "value": "Data today"
+    },
+    {
+      "name": "tools_active_connections",
+      "value": "Active"
+    },
+    {
+      "name": "verga_ready",
+      "value": "Ready to connect"
+    },
+    {
+      "name": "verga_waiting",
+      "value": "Waiting for subscription"
+    },
+    {
+      "name": "verga_records",
+      "value": "View transfer history"
+    },
+    {
       "name": "tools_connections",
       "value": "Connections"
     },
@@ -1214,7 +1234,7 @@
     },
     {
       "name": "dash_service_empty",
-      "value": "No services. Use + in the list to add a website."
+      "value": "No services yet. Tap + to add a website."
     },
     {
       "name": "dash_service_all_off",
@@ -1226,7 +1246,7 @@
     },
     {
       "name": "dash_service_count",
-      "value": "%d enabled · First 4 on home"
+      "value": "%d enabled"
     },
     {
       "name": "dash_service_url",

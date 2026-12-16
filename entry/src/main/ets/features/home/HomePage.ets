@@ -18,29 +18,25 @@ import { dashboardSettings, DashboardSettings } from './DashboardSettings';
 import { DashboardVpn } from './DashboardVpn';
 import { DashboardLiveStatus } from './DashboardLiveStatus';
 import { DashboardExit } from './DashboardExit';
-import { DashboardModeCard } from './DashboardModeCard';
-import { DashboardHero } from './DashboardHero';
+import { DashboardHero, HOME_GUTTER } from './DashboardHero';
 import { HeroScrollState } from './DashboardParallax';
 import { connectionPower, dashboardLink, DashboardLink } from './DashboardLink';
 import { DashboardSky } from './DashboardSky';
 import { DashboardMiniRate, heroPin } from './DashboardMiniRate';
 import { connection, Connection } from '../../client/Connection';
 import {
-  DASHBOARD_CARD, FLOATING_BAR_INSET, HEADER_ACTION, HEADER_GAP, HEADER_ICON_SIZE, PAGE_GUTTER, TAB_HEADER_HEIGHT,
-  TAB_TITLE_LINE_HEIGHT, TAB_TITLE_SIZE
+  DASHBOARD_CARD, FLOATING_BAR_INSET, HEADER_ACTION, HEADER_GAP, TAB_HEADER_HEIGHT
 } from '../../components/Theme';
-import { SymbolIcon } from '../../components/SymbolIcon';
+import { VergaGlyph } from '../../components/VergaGlyph';
 
 // 首屏视差在滚动 200vp 内完成，再往下只需记住已越过的位置，不再逐帧刷新首屏和天色。
 const HERO_SCROLL_LIMIT = 320;
-// 卡片面板顶部圆角，从首屏下方盖上来。
-const SHEET_RADIUS = 28;
 // 卡片之间的横纵间距，设计稿「首页」是 12。
 const CARD_GAP = 12;
 const PAGE_ID = 'dash_page';
 const CONTENT_MAX_WIDTH = 560;
-// 卡片面板顶边离标题栏不到这个距离时，眼罩已滚出视野，标题旁改显示实时速率。
-const HERO_PIN_MARGIN = 40;
+// 卡片面板顶边离标题栏不到这个距离时，速率图已滚出视野，标题旁改显示实时速率。
+const HERO_PIN_MARGIN = 152;
 // 入场动画总长约 0.9 秒；结束后把各属性的动画参数还原，不影响之后的状态过渡和滚动跟手。
 const ENTER_WINDOW = 1300;
 const ENTER_SHEET_CURVE = curves.cubicBezierCurve(0.2, 0.8, 0.2, 1);
@@ -127,7 +123,7 @@ export struct HomePage {
     accessibility.offAnimationReduceStateChange(this.reductionListener);
   }
 
-  // 天色和卡片隔帧跟上连接状态（DashboardLink），连接、断开那一帧只重算首屏和眼罩。
+  // 天色和卡片隔帧跟上连接状态（DashboardLink），连接、断开那一帧只重算首屏和连接开关。
   // 首页不可见时没有要保护的帧，直接对齐。
   @Monitor('conn.state', 'conn.coreReady', 'conn.forward', 'conn.vpnCreated', 'conn.tunAttached', 'visible')
   followLink(): void {
@@ -141,7 +137,8 @@ export struct HomePage {
 
   @Computed
   get displayedCards(): string[] {
-    return visibleDashboardCards(this.settings.cards);
+    // 出站模式已放入节点卡。保留磁盘上的布局顺序，避免升级时重复出现。
+    return visibleDashboardCards(this.settings.cards).filter((id: string): boolean => id !== 'mode');
   }
 
   @Monitor('settings.failure')
@@ -227,8 +224,6 @@ export struct HomePage {
         motionEnabled: this.visible && !this.reduceMotion, routeRevision: this.routeRevision })
     } else if (id === 'traffic') {
       DashboardUsage({ visible: this.visible })
-    } else if (id === 'mode') {
-      DashboardModeCard({ visible: this.visible, interactive: this.visible, motionEnabled: !this.reduceMotion })
     }
   }
 
@@ -244,7 +239,6 @@ export struct HomePage {
     }
   }
 
-  // 仅剩少数卡片时将面板底色一路撑到屏幕底边，避免天色色晕硬切或面板底沿阴影落在悬浮栏上方。
   private sheetMinHeight(): number {
     if (this.pageHeight <= 0) { return 0; }
     return Math.max(0, this.pageHeight - this.topInset - TAB_HEADER_HEIGHT - this.heroHeight);
@@ -270,7 +264,7 @@ export struct HomePage {
       })
         .width('100%')
         .constraintSize({ maxWidth: CONTENT_MAX_WIDTH })
-        .padding({ left: PAGE_GUTTER, right: PAGE_GUTTER })
+        .padding({ left: HOME_GUTTER, right: HOME_GUTTER })
         .onSizeChange((_previous: SizeOptions, current: SizeOptions): void => {
           const height = Number(current.height);
           if (height > 0) { this.heroHeight = height; }
@@ -280,12 +274,7 @@ export struct HomePage {
       }
       .width('100%')
       .constraintSize({ minHeight: this.sheetMinHeight() })
-      .padding({ left: PAGE_GUTTER, right: PAGE_GUTTER, top: PAGE_GUTTER, bottom: this.sheetBottomPadding() })
-      .borderRadius({ topLeft: SHEET_RADIUS, topRight: SHEET_RADIUS })
-      .backgroundColor(this.appStyle.palette.pageBackground)
-      // 卡片面板顶边只保留发丝线区分层级，不对整块长容器加 24vp 模糊阴影，避免滚动时整屏高开销合成。
-      .border({ width: { top: 0.5 },
-        color: this.appStyle.isDark ? '#0DFFFFFF' : '#0D141E3C' })
+      .padding({ left: HOME_GUTTER, right: HOME_GUTTER, top: CARD_GAP, bottom: this.sheetBottomPadding() })
       .opacity(this.sheetShown ? 1 : 0)
       .translate({ y: this.sheetShown ? 0 : 28 })
       .onAppear((): void => {
@@ -304,7 +293,7 @@ export struct HomePage {
 
   private skeletonHeight(id: string): number {
     if (dashboardCardHalf(id)) { return 138; }
-    if (id === 'mode') { return 56; }
+    if (id === 'services') { return 144; }
     if (id === 'exit') { return 138; }
     if (id === 'lan') { return 110; }
     if (id === 'connections') { return 188; }
@@ -395,32 +384,26 @@ export struct HomePage {
   @Builder
   HomeTitleBar() {
     Row({ space: HEADER_GAP }) {
-      Text($r('app.string.tab_home'))
-        .fontFamily(this.appStyle.fontFamily)
-        .fontSize(TAB_TITLE_SIZE).lineHeight(TAB_TITLE_LINE_HEIGHT)
-        .fontWeight(600).fontColor($r('sys.color.font_primary'))
-        .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
-        .flexShrink(1)
+      Text() {
+        Span('Clash ').fontColor(this.appStyle.isDark ? $r('sys.color.font_primary') : '#191B2E')
+        Span('Verga').fontColor(this.appStyle.palette.brand)
+      }
+      .fontFamily(this.appStyle.fontFamily).letterSpacing(-0.85).fontWeight(FontWeight.Bold)
+      .minFontSize(17).maxFontSize(27).lineHeight(36).maxLines(1).flexShrink(1)
       DashboardMiniRate({ motionEnabled: this.visible && !this.reduceMotion })
       Blank().layoutWeight(1)
       DashboardLiveStatus({ visible: this.visible, onOpenResources: (): void => this.onOpenResources() })
       Button({ type: ButtonType.Circle }) {
-        Stack() {
-          SymbolIcon({ symbol: $r('sys.symbol.waveform_path_ecg_square'),
-            iconSize: HEADER_ICON_SIZE, iconColor: $r('sys.color.icon_primary') })
-        }
-        .width('100%').height('100%')
-        .backgroundColor($r('sys.color.comp_background_tertiary'))
+        VergaGlyph({ source: $r('app.media.verga_activity'), edge: 21,
+          ink: this.appStyle.isDark ? $r('sys.color.icon_primary') : '#191B2E' })
       }
-      .attributeModifier(HEADER_ACTION)
-      .backgroundColor(Color.Transparent)
-      .clip(true)
-      .systemMaterial(this.appStyle.headerMaterial())
+      .attributeModifier(HEADER_ACTION).backgroundColor(this.appStyle.palette.cardBackground)
+      .id('verga-activity')
       .accessibilityText($r('app.string.dash_records'))
       .onClick((): void => { this.onOpenDiagnostic('live'); })
     }
     .width('100%').height(TAB_HEADER_HEIGHT)
-    .padding({ left: PAGE_GUTTER, right: PAGE_GUTTER })
+    .padding({ left: HOME_GUTTER, right: HOME_GUTTER })
   }
 
   build() {

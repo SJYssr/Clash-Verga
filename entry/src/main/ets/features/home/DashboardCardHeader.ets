@@ -11,15 +11,15 @@ export struct DashboardCardHeader {
   @Param chevronVisible: boolean = true;
 
   build() {
-    Row({ space: 6 }) {
-      AppGlyph({ name: this.glyph, iconSize: 16, iconColor: $r('sys.color.font_secondary') })
+    Row({ space: 7 }) {
+      AppGlyph({ name: this.glyph, iconSize: 17, iconColor: this.appStyle.palette.brand })
       Text(this.title)
         .fontFamily(this.appStyle.fontFamily)
-        .fontSize(13)
-        .lineHeight(18)
-        .height(18)
+        .fontSize(15)
+        .lineHeight(20)
+        .height(20)
         .fontWeight(600)
-        .fontColor($r('sys.color.font_secondary'))
+        .fontColor(this.appStyle.isDark ? $r('sys.color.font_primary') : '#191B2E')
         .maxLines(1)
         .textOverflow({ overflow: TextOverflow.Ellipsis })
         .layoutWeight(1)
@@ -29,6 +29,6 @@ export struct DashboardCardHeader {
       }
     }
     .width('100%')
-    .height(18)
+    .height(20)
   }
 }

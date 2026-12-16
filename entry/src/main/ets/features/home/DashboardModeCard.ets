@@ -1,9 +1,11 @@
 import { curves } from '@kit.ArkUI';
+import { DEFAULT_APPEARANCE_SEED } from '../../components/AppearancePalette';
 import { AppearanceState, appAppearance } from '../../components/AppearanceState';
 import { connection, Connection } from '../../client/Connection';
 import { OutboundMode } from '../../client/Controller';
 import { VergaGlyph } from '../../components/VergaGlyph';
 import { SymbolIcon } from '../../components/SymbolIcon';
+import { alphaColor } from './DashboardHeroColors';
 
 interface ModeSegmentOption {
   mode: OutboundMode;
@@ -20,9 +22,9 @@ const MODE_OPTIONS: ModeSegmentOption[] = [
   { mode: 'direct', symbol: $r('sys.symbol.arrow_right'),
     glyph: $r('app.media.verga_mode_direct'), label: $r('app.string.mode_direct') }
 ];
-const SEGMENT_HEIGHT = 42;
+const SEGMENT_HEIGHT = 38;
 const SEGMENT_GAP = 4;
-const INNER_RADIUS = SEGMENT_HEIGHT / 2;
+const INNER_RADIUS = 15;
 
 /**
  * 出站模式卡：规则 / 全局 / 直连。
@@ -33,6 +35,9 @@ export struct DashboardModeCard {
   @Local private appStyle: AppearanceState = appAppearance;
   @Local private conn: Connection = connection;
   @Local private trackWidth: number = 0;
+  @Local private dragPosition: number = -1;
+  @Local private pendingIndex: number = -1;
+  private dragOrigin: number = -1;
   @Param visible: boolean = false;
   @Param interactive: boolean = true;
   @Param motionEnabled: boolean = false;
@@ -51,20 +56,71 @@ export struct DashboardModeCard {
     return Math.max(0, (this.trackWidth - SEGMENT_GAP * (MODE_OPTIONS.length - 1)) / MODE_OPTIONS.length);
   }
 
+  private thumbPosition(): number {
+    if (this.dragPosition >= 0) { return this.dragPosition; }
+    return this.pendingIndex >= 0 ? this.pendingIndex : this.selectedIndex();
+  }
+
   private segmentColor(index: number): ResourceColor {
-    return this.selectedIndex() === index ? this.appStyle.palette.brand : this.appStyle.palette.controlMuted;
+    return this.trackWidth > 0 && Math.round(this.thumbPosition()) === index ?
+      Color.White : this.appStyle.palette.controlMuted;
+  }
+
+  private available(): boolean {
+    return this.visible && this.interactive && this.pendingIndex < 0 && !this.conn.modePending && !this.conn.busy;
+  }
+
+  @Monitor('visible', 'interactive', 'conn.state', 'conn.mode', 'conn.modePending')
+  cancelDrag(): void {
+    this.dragOrigin = -1;
+    this.dragPosition = -1;
+  }
+
+  aboutToDisappear(): void {
+    this.cancelDrag();
+  }
+
+  private startDrag(index: number, event: GestureEvent): void {
+    if (!this.available() || index !== this.selectedIndex() || this.thumbWidth() <= 0) { return; }
+    this.dragOrigin = index;
+    this.moveDrag(event);
+  }
+
+  private moveDrag(event: GestureEvent): void {
+    if (this.dragOrigin < 0) { return; }
+    if (!this.available() || this.dragOrigin !== this.selectedIndex() ||
+      Math.abs(event.offsetY) > SEGMENT_HEIGHT * 1.5 || !Number.isFinite(event.offsetX)) {
+      this.cancelDrag();
+      return;
+    }
+    // 位移相对于按下点，反向滑动和越界回拖都只取当前位置，不累加路过的格数。
+    const position = this.dragOrigin + event.offsetX / (this.thumbWidth() + SEGMENT_GAP);
+    this.dragPosition = Math.max(0, Math.min(MODE_OPTIONS.length - 1, position));
+  }
+
+  private finishDrag(event: GestureEvent): void {
+    this.moveDrag(event);
+    if (this.dragOrigin < 0) { return; }
+    const target = Math.round(this.dragPosition);
+    const moved = target !== this.dragOrigin;
+    this.cancelDrag();
+    if (moved) { this.choose(target); }
   }
 
   private async choose(index: number): Promise<void> {
     const option = MODE_OPTIONS[index];
-    if (!this.visible || !this.interactive || option === undefined || option.mode === this.conn.mode ||
-      this.conn.modePending || this.conn.busy) {
+    if (!this.available() || this.dragOrigin >= 0 || option === undefined || option.mode === this.conn.mode) {
       return;
     }
+    this.pendingIndex = index;
     try {
       await this.conn.changeMode(option.mode);
     } catch (e) {
-      this.getUIContext().getPromptAction().showToast({ message: $r('app.string.dash_mode_failed') });
+      if (this.visible) {
+        this.getUIContext().getPromptAction().showToast({ message: $r('app.string.dash_mode_failed') });
+      }
+    } finally {
+      this.pendingIndex = -1;
     }
   }
 
@@ -76,10 +132,12 @@ export struct DashboardModeCard {
             .width(this.thumbWidth())
             .height(SEGMENT_HEIGHT)
             .borderRadius(INNER_RADIUS)
-            .backgroundColor(this.appStyle.palette.cardBackground)
-            .shadow({ radius: 6, color: '#14384478', offsetY: 2 })
-            .translate({ x: (this.thumbWidth() + SEGMENT_GAP) * this.selectedIndex() })
-            .animation(this.motionEnabled ? { curve: curves.springMotion(0.32, 0.86) } : { duration: 0 })
+            .backgroundColor(DEFAULT_APPEARANCE_SEED)
+            .shadow({ radius: 6, color: alphaColor(DEFAULT_APPEARANCE_SEED, 0.19), offsetY: 2 })
+            .translate({ x: (this.thumbWidth() + SEGMENT_GAP) * this.thumbPosition() })
+            .animation(this.motionEnabled && this.dragPosition < 0 ?
+              { curve: curves.springMotion(0.32, 0.86) } : { duration: 0 })
+            .hitTestBehavior(HitTestMode.None)
         }
         Row({ space: SEGMENT_GAP }) {
           ForEach(MODE_OPTIONS, (option: ModeSegmentOption, index: number) => {
@@ -111,6 +169,13 @@ export struct DashboardModeCard {
             .accessibilityText(option.label)
             .accessibilitySelected(this.selectedIndex() === index)
             .onClick((): void => { this.choose(index); })
+            // 仅当前滑块识别横拖，其余位置保留页签滑动，纵向手势仍交给首页。
+            .gesture(PanGesture({ fingers: 1, distance: 8,
+              direction: this.selectedIndex() === index ? PanDirection.Horizontal : PanDirection.None })
+              .onActionStart((event: GestureEvent): void => this.startDrag(index, event))
+              .onActionUpdate((event: GestureEvent): void => this.moveDrag(event))
+              .onActionEnd((event: GestureEvent): void => this.finishDrag(event))
+              .onActionCancel((): void => this.cancelDrag()))
           }, (option: ModeSegmentOption): string => option.mode)
         }
         .width('100%')
@@ -118,19 +183,20 @@ export struct DashboardModeCard {
       }
       .width('100%')
       .height(SEGMENT_HEIGHT)
-      .enabled(!this.conn.modePending && !this.conn.busy)
+      .enabled(this.available())
       .hitTestBehavior(this.interactive ? HitTestMode.Default : HitTestMode.None)
       .accessibilityDescription(this.conn.modeError)
       .onSizeChange((_oldSize: SizeOptions, newSize: SizeOptions): void => {
         const width = Number(newSize.width ?? 0);
         if (Number.isFinite(width) && width > 0 && Math.abs(width - this.trackWidth) > 0.5) {
+          this.cancelDrag();
           this.trackWidth = width;
         }
       })
     }
     .width('100%')
-    .padding({ left: 6, right: 6, top: 4, bottom: 4 })
-    .borderRadius(25)
-    .backgroundColor(this.appStyle.palette.controlRail)
+    .padding(4)
+    .borderRadius(19)
+    .backgroundColor(this.appStyle.isDark ? this.appStyle.palette.controlRail : '#F2F0FA')
   }
 }

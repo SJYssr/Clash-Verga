@@ -5,6 +5,21 @@ export interface DashboardTrafficGraph {
   area: string;
 }
 
+// 折线的横轴固定为最近 30 秒。短历史靠右绘制，采样断档不向相邻时刻借值。
+export function trafficCursor(samples: TrafficSample[], fraction: number): number {
+  if (samples.length === 0 || !Number.isFinite(fraction)) { return -1; }
+  const last = samples[samples.length - 1].timestamp;
+  const windowSeconds = HISTORY_SIZE - 1;
+  const elapsed = Math.round(Math.max(0, Math.min(1, fraction)) * windowSeconds);
+  return Math.max(samples[0].timestamp, last - (windowSeconds - elapsed) * 1000);
+}
+
+export function trafficPosition(samples: TrafficSample[], timestamp: number): number {
+  if (samples.length === 0 || timestamp < 0) { return 0; }
+  const end = samples[samples.length - 1].timestamp;
+  return Math.max(0, Math.min(1, 1 - (end - timestamp) / ((HISTORY_SIZE - 1) * 1000)));
+}
+
 const DASHBOARD_TRAFFIC_KERNEL: number[] = [1, Math.exp(-1 / 4.5), Math.exp(-4 / 4.5),
   Math.exp(-9 / 4.5), Math.exp(-16 / 4.5)];
 

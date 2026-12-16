@@ -1,4 +1,4 @@
-// 仅在宿主执行真实数据层源码；系统接口替身用于故障注入，不进入 HAP。
+// 仅在宿主执行真实数据与交互逻辑；系统接口替身用于故障注入，不进入 HAP。
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import { readFileSync, existsSync } from 'node:fs';
@@ -278,6 +278,127 @@ function verifyDashboardOrbit() {
   });
 }
 
+// 跳过 ArkUI 声明式布局，保留常量、组件真实的手势回调和异步提交路径。
+function dashboardGesture(name, deps) {
+  const file = path.join(homeSource, name + '.ets');
+  const source = readFileSync(file, 'utf8');
+  const constants = source.slice(source.indexOf(';', source.lastIndexOf('import ')) + 1, source.indexOf('@ComponentV2'));
+  const begin = source.indexOf('export struct ' + name);
+  const end = source.indexOf('  build() {', begin);
+  assert.ok(begin > 0 && end > begin);
+  const logic = constants + source.slice(begin, end).replace('export struct ', 'class ')
+    .replace(/@(Local|Param|Event)\s+/g, '').replace(/@Monitor\([^)]+\)/g, '') + '}';
+  const compiled = ts.transpileModule(logic, {
+    compilerOptions: { target: ts.ScriptTarget.ES2021, module: ts.ModuleKind.CommonJS }, fileName: file + '.ts'
+  }).outputText;
+  const create = new vm.Script(`(function(${Object.keys(deps).join(',')}){${compiled}\nreturn new ${name}();})`,
+    { filename: file }).runInContext(context);
+  return create(...Object.values(deps));
+}
+
+function verifyTrafficInspection(chart) {
+  const traffic = { stale: false, samples: Array.from({ length: 30 }, (_, i) => ({ timestamp: (i + 1) * 1000 })) };
+  const TouchType = { Down: 0, Move: 1, Up: 2, Cancel: 3 };
+  const row = dashboardGesture('DashboardRates', { appAppearance: {}, traffic, TouchType, trafficCursor: chart.trafficCursor });
+  row.active = true;
+  row.connected = true;
+  row.chartWidth = 347;
+  const touch = (type, x) => row.touch({ type, touches: [{ x }] });
+  for (const x of [81, 266]) {
+    touch(TouchType.Down, x);
+    row.inspect();
+    assert.equal(row.cursor, 16000, '从左右图的相同位置进入，选中同一秒');
+    touch(TouchType.Move, x + 100);
+    assert.equal(row.cursor, 30000, '横拖越界后停在当前曲线末尾');
+    touch(TouchType.Cancel, x);
+    assert.equal(row.cursor, -1);
+    assert.equal(row.snapshot.length, 0);
+  }
+  touch(TouchType.Down, 6);
+  row.inspect();
+  traffic.samples.shift();
+  touch(TouchType.Move, 1);
+  assert.equal(row.cursor, 1000, '拖动中保留按下时的时间窗');
+  touch(TouchType.Up, 1);
+  assert.equal(row.cursor, -1);
+  traffic.stale = true;
+  row.inspect();
+  assert.equal(row.cursor, -1, '过期数据不接受长按');
+}
+
+async function verifyDashboardModeDrag() {
+  const changes = [];
+  const messages = [];
+  const conn = {
+    mode: 'rule', modePending: false, busy: false,
+    changeMode(mode) {
+      return new Promise((resolve, reject) => {
+        changes.push({ mode, commit: () => { this.mode = mode; resolve(); }, reject });
+      });
+    }
+  };
+  const card = dashboardGesture('DashboardModeCard', { appAppearance: {}, connection: conn });
+  card.visible = true;
+  card.trackWidth = 308;
+  card.getUIContext = () => ({ getPromptAction: () => ({ showToast: ({ message }) => messages.push(message) }) });
+  const drag = (offsetX, offsetY = 0) => ({ offsetX, offsetY });
+  const begin = () => card.startDrag(card.selectedIndex(), drag(8));
+
+  card.startDrag(1, drag(8));
+  card.finishDrag(drag(110));
+  begin();
+  card.finishDrag(drag(48));
+  begin();
+  card.moveDrag(drag(360));
+  assert.equal(card.thumbPosition(), 2);
+  assert.equal(card.selectedIndex(), 0, '跟手预览不提前改动实际模式');
+  card.moveDrag(drag(-200));
+  assert.equal(card.thumbPosition(), 0);
+  card.finishDrag(drag(0));
+  for (const cancel of [() => card.cancelDrag(), () => card.aboutToDisappear(), () => card.moveDrag(drag(120, 80))]) {
+    begin();
+    card.moveDrag(drag(120));
+    cancel();
+    card.finishDrag(drag(120));
+    assert.equal(card.thumbPosition(), 0);
+  }
+  for (const flag of ['busy', 'modePending']) {
+    begin();
+    conn[flag] = true;
+    card.finishDrag(drag(120));
+    void card.choose(1);
+    conn[flag] = false;
+  }
+  begin();
+  card.visible = false;
+  card.finishDrag(drag(200));
+  card.visible = true;
+  assert.equal(changes.length, 0, '未选中的起点、未过半格、反向拖回、取消、忙碌及离屏均不提交');
+
+  begin();
+  card.moveDrag(drag(210));
+  card.finishDrag(drag(80));
+  card.finishDrag(drag(160));
+  void card.choose(2);
+  assert.deepEqual(changes.map(change => change.mode), ['global'], '只按最后落点提交一次，等待期间忽略重复操作');
+  assert.equal(card.thumbPosition(), 1);
+  assert.equal(conn.mode, 'rule');
+  changes[0].commit();
+  await flush();
+  assert.equal(card.selectedIndex(), 1);
+  begin();
+  card.finishDrag(drag(-130));
+  assert.equal(changes[1].mode, 'rule');
+  changes[1].reject(new Error('injected mode change failure'));
+  await flush();
+  assert.equal(card.thumbPosition(), 1, '切换失败时滑块恢复实际模式');
+  assert.deepEqual(messages, ['app.string.dash_mode_failed']);
+  const tap = card.choose(2);
+  changes[2].commit();
+  await tap;
+  assert.equal(card.selectedIndex(), 2, '失败后仍可点击切换');
+}
+
 async function verifyServiceFavicons(services) {
   const { ServiceFaviconStore } = load(path.join(homeSource, 'ServiceIcons.ets'));
   const { filesDir } = await makeContext('service-icons');
@@ -479,6 +600,7 @@ try {
   assert.equal(runControls.homeRunFailureMessage('conflict', true, fallback), 'app.string.dash_cleanup_required');
   assert.equal(runControls.homeRunFailureMessage('unexpected error', false, fallback), fallback);
   verifyDashboardOrbit();
+  await verifyDashboardModeDrag();
   const layout = load(path.join(homeSource, 'DashboardLayout.ets'));
   const services = load(path.join(homeSource, 'Services.ets'));
   const { DashboardSettings } = load(path.join(homeSource, 'DashboardSettings.ets'));
@@ -703,6 +825,17 @@ try {
   socket.emit({ up: 7, down: 11 }); for (const callback of timers.values()) { callback(); }
   assert.ok(traffic.samples.some((sample) => !sample.available));
   const chart = load(path.join(homeSource, 'TrafficChart.ets'));
+  verifyTrafficInspection(chart);
+  const history = [{ timestamp: 1000 }, { timestamp: 30000 }];
+  assert.equal(chart.trafficCursor([], 0), -1);
+  assert.equal(chart.trafficCursor(history, Number.NaN), -1);
+  assert.equal(chart.trafficCursor(history, -0.1), 1000);
+  assert.equal(chart.trafficCursor(history, 0.5), 16000);
+  assert.equal(chart.trafficCursor(history, 1.1), 30000);
+  assert.equal(chart.trafficCursor(history.slice(1), 0.25), 30000);
+  assert.ok(Math.abs(chart.trafficPosition(history, 16000) - 15 / 29) < Number.EPSILON);
+  assert.equal(chart.trafficPosition(history, 30000), 1);
+  assert.equal(chart.trafficPosition([], 30000), 0);
   assert.ok((chart.dashboardTrafficPath(traffic.samples, true, 290, 56).match(/M/g) ?? []).length >= 2);
   traffic.stop('card'); assert.equal(socket.active, false); assert.equal(timers.size, 0);
   assert.equal(traffic.stale, false, '退订但未断开连接时保留最后速率，避免回前台闪成过期');
@@ -756,6 +889,11 @@ try {
   const resumedSecondSocket = sockets.at(-1);
   clock.now += 1000;
   resumedSecondSocket.emit({ up: 220, down: 350 });
+  const recent = resumedTraffic.samples.at(-1);
+  const previous = resumedTraffic.samples.at(-2);
+  assert.equal(recent.timestamp - previous.timestamp, 1000, '离开期间不延展曲线');
+  assert.equal(recent.capturedAt - previous.capturedAt, 9000, '长按查看的是实际采样时刻');
+  assert.equal(recent.capturedAt, clock.now);
   assert.equal(resumedTraffic.samples.length, 6, '短暂离开恢复订阅应无缝接续采样');
   assert.ok(resumedTraffic.samples.every((sample) => sample.available), '短暂离开恢复订阅不得插入空白断档');
   assert.equal((chart.dashboardTrafficGraph(resumedTraffic.samples, false, 290, 56).line.match(/M/g) ?? []).length, 1,

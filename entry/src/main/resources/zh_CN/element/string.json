@@ -281,6 +281,26 @@
       "value": "以后在这里选择节点、做延迟测试。"
     },
     {
+      "name": "tools_usage_today",
+      "value": "今日流量"
+    },
+    {
+      "name": "tools_active_connections",
+      "value": "活跃连接"
+    },
+    {
+      "name": "verga_ready",
+      "value": "点按图标连接"
+    },
+    {
+      "name": "verga_waiting",
+      "value": "等待添加订阅"
+    },
+    {
+      "name": "verga_records",
+      "value": "查看流量记录"
+    },
+    {
       "name": "tools_connections",
       "value": "连接"
     },
@@ -1194,7 +1214,7 @@
     },
     {
       "name": "dash_service_empty",
-      "value": "暂无服务，在列表中点＋添加网站"
+      "value": "暂无服务，点击 + 添加网站"
     },
     {
       "name": "dash_service_all_off",
@@ -1206,7 +1226,7 @@
     },
     {
       "name": "dash_service_count",
-      "value": "已启用 %d 项，前 4 项显示在首页"
+      "value": "已启用 %d 项"
     },
     {
       "name": "dash_service_url",
