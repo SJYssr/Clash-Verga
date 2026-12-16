@@ -256,7 +256,9 @@ export struct ProxiesPage {
       }
       if (this.primary !== undefined) {
         ListItem() {
-          PolicyCurrent({ group: this.primary, onOpen: (): void => this.browse(this.primary) })
+          PolicyCurrent({ group: this.primary, motion: this.motionEnabled(),
+            onOpen: (): void => this.browse(this.primary),
+            onSearch: (): void => this.browse(this.primary, true) })
         }
       }
       ListItem() {
@@ -265,7 +267,8 @@ export struct ProxiesPage {
       }
       LazyForEach(this.browser.source, (group: ProxyGroupView): void => {
         ListItem() {
-          PolicyGroupRow({ group: group, first: group.first, last: group.last, primary: this.primary === group,
+          PolicyGroupRow({ group: group, motion: this.motionEnabled(),
+            first: group.first, last: group.last, primary: this.primary === group,
             onOpen: (): void => this.browse(group) })
         }
       }, (group: ProxyGroupView): string => group.key)

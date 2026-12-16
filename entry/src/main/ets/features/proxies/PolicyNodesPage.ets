@@ -19,6 +19,7 @@ export struct PolicyNodesPage {
   @Param @Require browser: ProxyBrowser;
   @Param @Require target: PolicyTarget;
   @Param foreground: boolean = false;
+  @Param reduceMotion: boolean = false;
   @Event onClose: () => void = (): void => {};
   @Local private shown: boolean = false;
   @Local private actions: ProxyActionRequest = new ProxyActionRequest();
@@ -142,7 +143,8 @@ export struct PolicyNodesPage {
       }
       LazyForEach(group.rows, (row: ProxyNodeRow): void => {
         ListItem() {
-          PolicyNodeRow({ node: row.nodes[0], first: row.first, last: row.last,
+          PolicyNodeRow({ node: row.nodes[0], motion: this.shown && this.foreground && !this.reduceMotion,
+            first: row.first, last: row.last,
             onSelect: (): void => this.select(row.nodes[0]),
             onActions: (): void => this.actions.open(group.name, row.nodes[0].id),
             onTest: (): void => this.browser.test(group.name, row.nodes[0].id) })

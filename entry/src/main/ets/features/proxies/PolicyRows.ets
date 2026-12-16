@@ -1,3 +1,4 @@
+import { VergaSurface } from '../../components/VergaSurface';
 import { uiResourceText } from '../../components/ResourceText';
 import { AppearanceState, appAppearance } from '../../components/AppearanceState';
 import { LeafBadge } from '../../components/LeafBadge';
@@ -52,6 +53,7 @@ struct PolicyTitle {
 
 @ComponentV2
 struct PolicyReading {
+  @Param motion: boolean = false;
   @Local private ui: AppearanceState = appAppearance;
   @Param delayValue: number = 0;
   @Param testing: boolean = false;
@@ -82,7 +84,7 @@ struct PolicyReading {
   build() {
     Row() {
       if (this.testing) {
-        PulseDots({ motionEnabled: false })
+        PulseDots({ motionEnabled: this.motion })
       } else {
         Text(proxyDelayText(this.delayValue))
           .fontFamily(this.ui.fontFamily).fontSize(this.chip ? 12 : 13).lineHeight(18)
@@ -99,34 +101,43 @@ struct PolicyReading {
 
 @ComponentV2
 export struct PolicyCurrent {
+  @Event onSearch: () => void = (): void => {};
+  @Param motion: boolean = false;
   @Local private ui: AppearanceState = appAppearance;
   @Param @Require group: ProxyGroupView;
   @Event onOpen: () => void = (): void => {};
 
   build() {
     Button({ type: ButtonType.Normal }) {
-      Row({ space: 13 }) {
-        LeafBadge({ code: policyCode(this.group.currentName),
-          glyph: this.group.currentNested || this.group.currentName === '' ? 'bolt' : '' })
-        PolicyTitle({
-          heading: policyName(this.group.currentName || this.group.name),
-          caption: this.group.currentName !== '' ? $r('app.string.policy_current_group', policyName(this.group.name)) :
-            proxyTypeLabel(this.group.type),
-          large: true
-        }).layoutWeight(1)
-        PolicyReading({ delayValue: this.group.delay, testing: this.group.phase !== 'idle', chip: true })
-      }
-      .width('100%').padding({ left: 18, right: 18 })
+      Stack() {
+        VergaSurface({ heightVp: 102 })
+        Row({ space: 13 }) {
+          LeafBadge({ code: policyCode(this.group.currentName),
+            glyph: this.group.currentNested || this.group.currentName === '' ? 'bolt' : '' })
+          PolicyTitle({
+            heading: policyName(this.group.currentName || this.group.name),
+            caption: this.group.currentName !== '' ? $r('app.string.policy_current_group', policyName(this.group.name)) :
+              proxyTypeLabel(this.group.type),
+            large: true
+          }).layoutWeight(1)
+          PolicyReading({ delayValue: this.group.delay, testing: this.group.phase !== 'idle',
+            motion: this.motion && this.group.phase === 'running', chip: true })
+        }
+        .width('100%').padding({ left: 18, right: 18 })
+      }.width('100%').height(102)
     }
-    .id('policy-current').width('100%').height(102).padding(0).borderRadius(24)
+    .id('policy-current').width('100%').height(102).padding(0).borderRadius(26).clip(true)
     .backgroundColor(this.ui.palette.cardBackground)
+    .clickEffect(this.motion ? { level: ClickEffectLevel.LIGHT, scale: 0.98 } : null)
     .onClick((): void => this.onOpen())
+    .gesture(LongPressGesture().onAction((): void => this.onSearch()))
   }
 }
 
 @ComponentV2
 @ReusableV2
 export struct PolicyGroupRow {
+  @Param motion: boolean = false;
   @Local private ui: AppearanceState = appAppearance;
   @Param @Require group: ProxyGroupView;
   @Param primary: boolean = false;
@@ -166,7 +177,9 @@ export struct PolicyGroupRow {
         .width('100%').padding({ left: 16, right: 16 })
       }
       .id('policy-group').width('100%').height(ROW_HEIGHT).padding(0)
-      .backgroundColor(Color.Transparent).borderRadius(0).onClick((): void => this.onOpen())
+      .backgroundColor(Color.Transparent).borderRadius(0)
+      .clickEffect(this.motion ? { level: ClickEffectLevel.LIGHT, scale: 0.98 } : null)
+      .onClick((): void => this.onOpen())
       if (!this.last) {
         Divider().strokeWidth(1).margin({ left: 19, right: 19 })
           .color(this.ui.isDark ? this.ui.palette.divider : '#ECEEF5')
@@ -181,6 +194,7 @@ export struct PolicyGroupRow {
 @ComponentV2
 @ReusableV2
 export struct PolicyNodeRow {
+  @Param motion: boolean = false;
   @Local private ui: AppearanceState = appAppearance;
   @Param @Require node: ProxyNodeView;
   @Param first: boolean = false;
@@ -218,11 +232,14 @@ export struct PolicyNodeRow {
   @Builder
   DelayButton() {
     Button({ type: ButtonType.Normal }) {
-      PolicyReading({ delayValue: this.node.delay, testing: this.node.phase !== 'idle' })
+      PolicyReading({ delayValue: this.node.delay, testing: this.node.phase !== 'idle',
+        motion: this.motion && this.node.phase === 'running' })
     }
     .id('policy-delay').width(READING_WIDTH).height(48).padding(0).borderRadius(12)
     .margin({ right: 16 + MARK_SIZE + NODE_GAP }).backgroundColor(Color.Transparent)
     .accessibilityText($r('app.string.proxy_test_node')).accessibilityDescription(uiResourceText(this.getUIContext(), this.delayStatus()))
+    .clickEffect(this.motion && this.node.testable && this.node.phase === 'idle' ?
+      { level: ClickEffectLevel.LIGHT, scale: 0.94 } : null)
     .stateEffect(this.node.testable && this.node.phase === 'idle')
     .onClick((): void => {
       if (this.node.testable && this.node.phase === 'idle') { this.onTest(); }
@@ -250,6 +267,7 @@ export struct PolicyNodeRow {
         .width('100%').height(ROW_HEIGHT).padding(0).borderRadius(0).backgroundColor(Color.Transparent)
         .accessibilityText(this.node.name).accessibilityDescription(uiResourceText(this.getUIContext(), this.protocol()))
         .accessibilitySelected(this.node.selected).enabled(this.node.selectable && !this.node.pending)
+        .clickEffect(this.motion ? { level: ClickEffectLevel.LIGHT, scale: 0.98 } : null)
         .onClick((): void => this.onSelect())
         // 测速与整行选择是同级按钮，让测速区域独立接收点击，避免同时切换节点。
         if (this.node.testable || this.node.phase !== 'idle' || this.node.delay !== 0) {

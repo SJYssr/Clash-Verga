@@ -599,6 +599,7 @@ struct Index {
         onClose: (): void => { this.stack.pop(); } })
     } else if (name === ToolRoute.PolicyNodes) {
       PolicyNodesPage({ browser: this.proxyBrowser, target: param as PolicyTarget, foreground: this.foreground,
+        reduceMotion: this.reduceMotion,
         onClose: (): void => { this.stack.pop(); } })
     } else if (name === ToolRoute.ProfileImport) {
       ProfileImportPage({ store: this.profiles, initialSource: param as string, reduceMotion: this.reduceMotion,
