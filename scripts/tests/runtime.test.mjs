@@ -26,7 +26,6 @@ const hostBinding = { binds: [], releases: 0, listener: undefined,
   async release() { this.releases++; } };
 // 后台保持只暴露是否持有长时任务；任务申请由真机验证。
 const keep = { running: false, wanted: false, restore() {}, foreground() {}, pressureDelayMs() { return 0; },
-  statusVisible: false, setStatusVisible(visible) { this.statusVisible = visible; },
   syncs: [], sync(wanted) { this.wanted = wanted; this.syncs.push(wanted); } };
 // 落盘事件日志的替身：只记录调用，断言关键事件是否写出。
 const eventLog = { events: [], initEventLog() {}, async flushEventLog() {}, newEventRun: () => 'run.fixture',
@@ -904,22 +903,6 @@ async function connectedConsumers() {
   return consumers;
 }
 
-test('后台图标随已确认的隧道与页面可见性变化，断开或连接失败时不显示', async () => {
-  const { connection, context: localContext } = await connectedConsumers();
-  assert.equal(keep.statusVisible, false);
-  connection.observe(localContext, false);
-  assert.equal(keep.statusVisible, true);
-  connection.observe(localContext, true);
-  assert.equal(keep.statusVisible, false);
-  connection.observe(localContext, false);
-  assert.equal(keep.statusVisible, true);
-  await connection.disconnect(localContext);
-  assert.equal(keep.statusVisible, false);
-  state.commandError = new Error('fixture platform refused');
-  await assert.rejects(connection.connect(localContext));
-  assert.equal(keep.statusVisible, false);
-});
-
 test('绑定断开且宿主没有停止回执时，前台立即恢复连接并重新绑定新宿主', async () => {
   const { fixture, connection } = await connectedConsumers();
   assert.deepEqual(hostBinding.binds, ['boot.1']);
@@ -971,14 +954,11 @@ test('后台保持持有长时任务时，界面在后台也立即恢复连接�
   const { fixture, connection, context: localContext } = await connectedConsumers();
   assert.equal(keep.wanted, true);
   connection.observe(localContext, false);
-  assert.equal(keep.statusVisible, true);
   keep.running = true;
   try {
     reclaimHost(fixture, 'boot.2');
     hostBinding.listener('boot.1');
-    assert.equal(keep.statusVisible, false);
     await settle(() => connection.connected && connection.bootId === 'boot.2');
-    assert.equal(keep.statusVisible, true);
     assert.equal(fixture.starts, 2);
     assert.equal(keep.wanted, true);
     await connection.disconnect(localContext);

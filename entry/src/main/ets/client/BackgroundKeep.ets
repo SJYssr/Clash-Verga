@@ -10,16 +10,16 @@ const DOMAIN = 0x0A11;
 const TAG = 'BackgroundKeep';
 const PREF_KEEP = 'backgroundKeep';
 const TUN_NAME = 'vpn-tun';
-// 系统接管实况窗的 ID。状态栏提醒单独使用固定的 ID 和标签，防止撤销时影响传输任务。
-const STATUS_ID = 0x5647;
-const STATUS_LABEL = 'verga.connection';
+// 旧版额外发布的状态栏通知 ID 与标签，启动时做一次性清理避免升级后残留重复通知。
+const LEGACY_STATUS_ID = 0x5647;
+const LEGACY_STATUS_LABEL = 'verga.connection';
 const NOTIFICATION_NOT_FOUND = 1600007;
 // API 23 起可写。NotificationKit 未导出 NotificationFlagStatus.TYPE_CLOSE。
 const REMINDER_OFF = 2;
-// 数据传输长时任务必须在 10 分钟内更新实况窗进度，否则系统取消任务。
+// 数据传输长时任务必须在 10 分钟内更新实况窗通知，否则系统取消任务。
 const PROGRESS_INTERVAL_MS = 5 * 60 * 1000;
-// 进度条按隧道累计流量循环，每 64 MiB 一圈。
-const PROGRESS_WINDOW_BYTES = 64 * 1024 * 1024;
+// downloadTemplate 规范：progressValue >= 100 时隐藏右侧进度环，仅保留图标与标题流量文本。
+const HIDE_PROGRESS_RING = 100;
 // 刚收到严重内存压力时推迟恢复，避免新宿主启动峰值再次触发回收。
 const PRESSURE_DELAY_MS = 30000;
 const PRESSURE_LEVELS: AbilityConstant.MemoryLevel[] = [
@@ -52,7 +52,6 @@ export class BackgroundKeep {
   @Trace notificationAllowed: boolean = false;
   @Trace suspendReason: number = 0;
   @Trace lastTrafficText: string = '';
-  @Trace lastProgress: number = 0;
   private context?: common.UIAbilityContext;
   private prefs?: preferences.Preferences;
   private wanted: boolean = false;
@@ -62,8 +61,6 @@ export class BackgroundKeep {
   private agent?: WantAgent;
   private timer: number = -1;
   private work: Promise<void> = Promise.resolve();
-  private statusVisible: boolean = false;
-  private statusPublished?: boolean;
   private listening: boolean = false;
   private pressureUntil: number = 0;
 
@@ -83,8 +80,10 @@ export class BackgroundKeep {
     this.context = context;
     this.channel = this.detectChannel();
     this.prefs = preferences.getPreferencesSync(context, { name: 'settings' });
-    this.enabled = this.prefs.getSync(PREF_KEEP, false) as boolean;
+    // 全新安装默认开启后台保活；已保存的用户关闭选择仍按 false 保留。
+    this.enabled = this.prefs.getSync(PREF_KEEP, true) as boolean;
     this.listen(context);
+    this.clearLegacyStatusNotification();
     this.refreshNotificationStatus().then((): void => { this.reconcile(); }).catch((): void => {});
     this.reconcile();
   }
@@ -112,12 +111,6 @@ export class BackgroundKeep {
     this.reconcile();
   }
 
-  setStatusVisible(visible: boolean): void {
-    if (visible === this.statusVisible) { return; }
-    this.statusVisible = visible;
-    this.queueStatusNotification();
-  }
-
   foreground(): void {
     this.refreshNotificationStatus().then((): void => {
       if (this.enabled && (this.state === 'stopped' || this.state === 'failed' || this.permissionMissing)) {
@@ -142,7 +135,6 @@ export class BackgroundKeep {
       }
       await this.apply();
     }).catch((): void => {});
-    this.queueStatusNotification();
   }
 
   async refreshNotificationStatus(): Promise<boolean> {
@@ -187,56 +179,20 @@ export class BackgroundKeep {
 
   private reconcile(): void {
     this.work = this.work.then((): Promise<void> => this.apply()).catch((): void => {});
-    this.queueStatusNotification();
   }
 
-  // 进出后台与任务启停共用队列，避免迟到的发布回调在断开后留下图标。
-  private queueStatusNotification(): void {
-    this.work = this.work.then((): Promise<void> => this.updateStatusNotification());
-  }
-
-  private async updateStatusNotification(): Promise<void> {
-    const visible = this.statusVisible && this.desired() && this.running && this.notificationAllowed &&
-      this.activeChannel === 'dataTransfer';
-    if (visible === this.statusPublished) { return; }
-    try {
-      if (!visible) {
-        // 首次进入时也清理进程异常退出前可能遗留的通知。
-        await notificationManager.cancel(STATUS_ID, STATUS_LABEL);
-        this.statusPublished = false;
-        return;
-      }
-      const context = this.context;
-      if (context === undefined || this.agent === undefined) { return; }
-      // 沿用应用的分层图标，系统实况窗仍按原来的周期更新流量。
-      await notificationManager.publish({
-        id: STATUS_ID,
-        label: STATUS_LABEL,
-        notificationSlotType: notificationManager.SlotType.SERVICE_INFORMATION,
-        notificationFlags: {
-          soundEnabled: REMINDER_OFF, vibrationEnabled: REMINDER_OFF,
-          bannerEnabled: REMINDER_OFF, lockScreenEnabled: REMINDER_OFF
-        },
-        isAlertOnce: true,
-        tapDismissed: false,
-        wantAgent: this.agent,
-        content: {
-          notificationContentType: notificationManager.ContentType.NOTIFICATION_CONTENT_BASIC_TEXT,
-          normal: {
-            title: context.resourceManager.getStringByNameSync('keep_notification_title'),
-            text: context.resourceManager.getStringByNameSync('keep_status_text')
-          }
+  // 仅清理旧版本可能遗留在通知栏里的独立状态通知，不再发送第二条常驻通知。
+  private clearLegacyStatusNotification(): void {
+    this.work = this.work.then(async (): Promise<void> => {
+      try {
+        await notificationManager.cancel(LEGACY_STATUS_ID, LEGACY_STATUS_LABEL);
+      } catch (error) {
+        const code = (error as BusinessError).code ?? -1;
+        if (code !== NOTIFICATION_NOT_FOUND) {
+          hilog.warn(DOMAIN, TAG, 'legacy status cleanup failed %{public}d', code);
         }
-      });
-      this.statusPublished = true;
-    } catch (error) {
-      const code = (error as BusinessError).code ?? -1;
-      if (!visible && code === NOTIFICATION_NOT_FOUND) {
-        this.statusPublished = false;
-        return;
       }
-      hilog.warn(DOMAIN, TAG, 'status icon update failed %{public}d', code);
-    }
+    });
   }
 
   private desired(): boolean {
@@ -324,7 +280,6 @@ export class BackgroundKeep {
     this.task = undefined;
     this.activeChannel = undefined;
     this.lastTrafficText = '';
-    this.lastProgress = 0;
     this.suspendReason = 0;
   }
 
@@ -350,11 +305,10 @@ export class BackgroundKeep {
     const text = context.resourceManager.getStringByNameSync('keep_notification_text', formatBytes(sent),
       formatBytes(received));
     this.lastTrafficText = text;
-    this.lastProgress = Math.floor(((received + sent) % PROGRESS_WINDOW_BYTES) * 100 / PROGRESS_WINDOW_BYTES);
     return text;
   }
 
-  // 实况窗显示隧道累计流量，进度随流量前进，满足数据传输任务的进度更新要求。
+  // 常驻实况窗显示隧道累计流量并定时刷新保活；progressValue 固定 100 隐藏右侧进度圈并保持静默。
   private async publish(): Promise<void> {
     const task = this.task;
     const context = this.context;
@@ -366,11 +320,14 @@ export class BackgroundKeep {
       return;
     }
     const title = context.resourceManager.getStringByNameSync('keep_notification_title');
-    const progress = this.lastProgress;
     try {
       await notificationManager.publish({
         id: task.notificationId,
         notificationSlotType: notificationManager.SlotType.LIVE_VIEW,
+        notificationFlags: {
+          soundEnabled: REMINDER_OFF, vibrationEnabled: REMINDER_OFF,
+          bannerEnabled: REMINDER_OFF, lockScreenEnabled: REMINDER_OFF
+        },
         isAlertOnce: true,
         tapDismissed: false,
         wantAgent: this.agent,
@@ -378,7 +335,7 @@ export class BackgroundKeep {
           notificationContentType: notificationManager.ContentType.NOTIFICATION_CONTENT_SYSTEM_LIVE_VIEW,
           systemLiveView: { typeCode: 8, title: title, text: text }
         },
-        template: { name: 'downloadTemplate', data: { title: title, fileName: text, progressValue: progress } }
+        template: { name: 'downloadTemplate', data: { title: title, fileName: text, progressValue: HIDE_PROGRESS_RING } }
       });
     } catch (error) {
       hilog.warn(DOMAIN, TAG, 'progress update failed %{public}d', (error as BusinessError).code ?? -1);
@@ -400,7 +357,6 @@ export class BackgroundKeep {
           info.reason === backgroundTaskManager.ContinuousTaskCancelReason.USER_CANCEL_REMOVE_NOTIFICATION;
         this.removedByUser = byUser;
         this.state = byUser ? 'removed' : 'stopped';
-        this.queueStatusNotification();
         hilog.info(DOMAIN, TAG, 'continuous task cancelled %{public}d/%{public}d', info.reason,
           info.detailedReason ?? -1);
       });
@@ -409,7 +365,6 @@ export class BackgroundKeep {
           if (this.task !== undefined && info.continuousTaskId === this.task.continuousTaskId) {
             this.suspendReason = info.suspendReason;
             this.state = 'suspended';
-            this.queueStatusNotification();
             hilog.info(DOMAIN, TAG, 'continuous task suspended %{public}d', info.suspendReason);
           }
         });
@@ -417,7 +372,6 @@ export class BackgroundKeep {
         if (this.task !== undefined && info.id === this.task.continuousTaskId) {
           this.suspendReason = 0;
           this.state = 'active';
-          this.queueStatusNotification();
           hilog.info(DOMAIN, TAG, 'continuous task active');
         }
       });

@@ -83,7 +83,6 @@ function createKeepFixture(options = {}) {
       getStringByNameSync(name, ...args) {
         if (name === 'keep_notification_title') return 'Clash verga 已连接';
         if (name === 'keep_notification_text') return `↑ ${args[0]}  ↓ ${args[1]}`;
-        if (name === 'keep_status_text') return '正在后台运行，点按返回首页';
         return name;
       }
     },
@@ -187,85 +186,70 @@ function createKeepFixture(options = {}) {
   return { env, keep, context: abilityContext };
 }
 
-test('通知保活只在已连接且退到后台时发静音状态通知，实况窗刷新不重发，回前台和断开时撤销', async () => {
+test('通知保活仅维持单条静默常驻实况窗并隐藏右侧进度环，不再发第二条重复通知', async () => {
   const { env, keep } = createKeepFixture({ saved: { backgroundKeep: true } });
   keep.sync(true);
   await flushQueue();
   assert.equal(env.published.length, 1);
+  assert.equal(statusRequests(env).length, 0);
   const [live] = env.published;
   assert.equal(live.notificationSlotType, SlotType.LIVE_VIEW);
   assert.equal(live.id, env.nextTaskId + 100);
   assert.equal(live.content.notificationContentType, ContentType.NOTIFICATION_CONTENT_SYSTEM_LIVE_VIEW);
-  assert.equal(live.template.name, 'downloadTemplate');
-
-  keep.setStatusVisible(true);
-  await flushQueue();
-  assert.equal(statusRequests(env).length, 1);
-  const [status] = statusRequests(env);
-  assert.ok(Number.isInteger(status.id));
-  assert.notEqual(status.id, live.id);
-  assert.equal(status.content.notificationContentType, ContentType.NOTIFICATION_CONTENT_BASIC_TEXT);
-  assert.equal(status.content.normal.title, 'Clash verga 已连接');
-  assert.equal(status.content.normal.text, '正在后台运行，点按返回首页');
-  assert.equal(status.isAlertOnce, true);
-  assert.equal(status.tapDismissed, false);
-  assert.deepEqual({ ...status.notificationFlags }, {
+  assert.equal(live.isAlertOnce, true);
+  assert.equal(live.tapDismissed, false);
+  assert.deepEqual({ ...live.notificationFlags }, {
     soundEnabled: 2, vibrationEnabled: 2, bannerEnabled: 2, lockScreenEnabled: 2
   });
-  const want = status.wantAgent.info.wants[0];
+  assert.equal(live.template.name, 'downloadTemplate');
+  assert.equal(live.template.data.progressValue, 100);
+  const want = live.wantAgent.info.wants[0];
   assert.equal(want.bundleName, 'io.verge.harmony.client');
   assert.equal(want.abilityName, 'EntryAbility');
-  assert.ok(env.activeNotifications.has(status.id));
 
-  keep.setStatusVisible(true);
-  keep.sync(true);
   assert.equal(env.intervals.length, 1);
   env.intervals[0].fn();
   await flushQueue();
-  assert.equal(statusRequests(env).length, 1);
+  assert.equal(statusRequests(env).length, 0);
   assert.equal(env.published.filter(request => request.id === live.id).length, 2);
-  keep.setStatusVisible(false);
-  await flushQueue();
-  assert.equal(env.activeNotifications.has(status.id), false);
-  assert.ok(env.activeNotifications.has(live.id));
-  assert.equal(keep.running, true);
+  assert.equal(env.published[1].template.data.progressValue, 100);
 
-  keep.setStatusVisible(true);
-  await flushQueue();
-  assert.deepEqual(statusRequests(env).map(request => request.id), [status.id, status.id]);
-  assert.ok(env.activeNotifications.has(status.id));
   keep.sync(false);
   await flushQueue();
-  assert.equal(env.activeNotifications.has(status.id), false);
   assert.equal(keep.running, false);
 });
 
-test('长时任务暂停和取消时撤销状态通知，恢复活跃后只补发一次', async () => {
-  const { env, keep } = createKeepFixture({ saved: { backgroundKeep: true } });
-  keep.sync(true);
-  keep.setStatusVisible(true);
+test('启动恢复时仅清理旧版遗留的独立状态通知，不影响其他通知', async () => {
+  const legacy = { id: 0x5647, label: 'verga.connection' };
+  const unrelated = { id: 0x5648, label: 'other' };
+  const restart = createKeepFixture({ notifications: [legacy, unrelated] });
   await flushQueue();
-  const [status] = statusRequests(env);
-  const id = env.nextTaskId;
-  assert.ok(env.activeNotifications.has(status.id));
-  env.listeners.get('continuousTaskSuspend')({ continuousTaskId: id, suspendReason: 4 });
-  await flushQueue();
-  assert.equal(env.activeNotifications.has(status.id), false);
-  env.listeners.get('continuousTaskActive')({ id });
-  env.listeners.get('continuousTaskActive')({ id });
-  await flushQueue();
-  assert.ok(env.activeNotifications.has(status.id));
-  assert.equal(statusRequests(env).length, 2);
-  env.listeners.get('continuousTaskCancel')({ id, reason: 2 });
-  await flushQueue();
-  assert.equal(env.activeNotifications.has(status.id), false);
-  assert.equal(keep.state, 'removed');
+  assert.deepEqual([...restart.env.activeNotifications.keys()], [unrelated.id]);
 });
 
-test('用户拒绝通知后不强跳系统设置，重新开启保活可再次申请并恢复状态图标', async () => {
+test('长时任务暂停、恢复与取消时准确更新运行状态', async () => {
+  const { env, keep } = createKeepFixture({ saved: { backgroundKeep: true } });
+  keep.sync(true);
+  await flushQueue();
+  const id = env.nextTaskId;
+  assert.equal(keep.running, true);
+  env.listeners.get('continuousTaskSuspend')({ continuousTaskId: id, suspendReason: 4 });
+  await flushQueue();
+  assert.equal(keep.state, 'suspended');
+  assert.equal(keep.running, false);
+  env.listeners.get('continuousTaskActive')({ id });
+  await flushQueue();
+  assert.equal(keep.state, 'active');
+  assert.equal(keep.running, true);
+  env.listeners.get('continuousTaskCancel')({ id, reason: 2 });
+  await flushQueue();
+  assert.equal(keep.state, 'removed');
+  assert.equal(keep.running, false);
+});
+
+test('用户拒绝通知后不强跳系统设置，重新开启保活可再次申请并只发布单条常驻通知', async () => {
   const { env, keep, context } = createKeepFixture({ notificationEnabled: false });
   keep.sync(true);
-  keep.setStatusVisible(true);
   await keep.setEnabled(context, true);
   await flushQueue();
   assert.equal(keep.enabled, true);
@@ -288,57 +272,14 @@ test('用户拒绝通知后不强跳系统设置，重新开启保活可再次�
   assert.equal(keep.permissionMissing, false);
   assert.equal(keep.running, true);
   assert.deepEqual(env.startedModes, [['dataTransfer']]);
-  assert.equal(statusRequests(env).length, 1);
-  const [status] = statusRequests(env);
-  assert.ok(env.activeNotifications.has(status.id));
+  assert.equal(env.published.length, 1);
+  assert.equal(statusRequests(env).length, 0);
   await keep.setEnabled(context, false);
   await flushQueue();
-  assert.equal(env.activeNotifications.has(status.id), false);
   assert.ok(env.clearedIntervals.includes(env.intervals[0].id));
 });
 
-test('状态通知发布期间已回前台，迟到的发布结果不残留，重启也只清理自己的状态通知', async () => {
-  let release;
-  const gate = new Promise(resolve => { release = resolve; });
-  const { env, keep } = createKeepFixture({ saved: { backgroundKeep: true }, onStatusPublish: () => gate });
-  keep.sync(true);
-  keep.setStatusVisible(true);
-  await flushQueue();
-  assert.equal(statusRequests(env).length, 1);
-  const [status] = statusRequests(env);
-  keep.setStatusVisible(false);
-  await flushQueue();
-  release();
-  await flushQueue();
-  assert.equal(env.activeNotifications.has(status.id), false);
-  assert.equal(keep.running, true);
-
-  const unrelated = { ...status, id: status.id + 1 };
-  const restart = createKeepFixture({ notifications: [status, unrelated] });
-  await flushQueue();
-  assert.deepEqual([...restart.env.activeNotifications.keys()], [unrelated.id]);
-});
-
-test('系统拒绝状态通知不会中断后台任务与原有实况窗进度', async () => {
-  const { env, keep } = createKeepFixture({
-    saved: { backgroundKeep: true },
-    onStatusPublish() { throw Object.assign(new Error('refused'), { code: 1600004 }); }
-  });
-  keep.sync(true);
-  await flushQueue();
-  keep.setStatusVisible(true);
-  await flushQueue();
-  assert.equal(statusRequests(env).length, 1);
-  assert.equal(keep.running, true);
-  assert.equal(env.stopCount, 0);
-  assert.equal(env.intervals.length, 1);
-  env.intervals[0].fn();
-  await flushQueue();
-  assert.equal(env.published.filter(request => request.notificationSlotType === SlotType.LIVE_VIEW).length, 2);
-  assert.equal(keep.running, true);
-});
-
-test('支持计算任务时无需通知权限，授权后也不额外发状态通知', async () => {
+test('支持计算任务时无需通知权限，授权后也不额外发通知', async () => {
   for (const notificationEnabled of [false, true]) {
     const { env, keep, context } = createKeepFixture({ taskKeepingSupported: true, notificationEnabled });
     await flushQueue();
@@ -346,7 +287,6 @@ test('支持计算任务时无需通知权限，授权后也不额外发状态�
     assert.equal(keep.needsNotification, false);
     await keep.setEnabled(context, true);
     keep.sync(true);
-    keep.setStatusVisible(true);
     await flushQueue();
     assert.deepEqual(env.startedModes, [['taskKeeping']]);
     assert.equal(keep.running, true);
@@ -462,31 +402,29 @@ test('手机忽略旧版保活方式和按需运行偏好，统一按总开关�
       saved: { backgroundKeep: true, backgroundKeepMode: mode, trustedWifiEnabled: true, trustedWifiSsids: '["Home"]' }
     });
     keep.sync(true);
-    keep.setStatusVisible(true);
     await flushQueue();
     assert.equal(keep.needsNotification, true);
     assert.equal(keep.running, true);
     assert.deepEqual(env.startedModes, [['dataTransfer']]);
-    assert.equal(statusRequests(env).length, 1);
+    assert.equal(statusRequests(env).length, 0);
     assert.deepEqual(env.preferenceReads.filter(key => retired.includes(key)), []);
   }
 
   const disabled = createKeepFixture({ saved: { backgroundKeep: false, backgroundKeepMode: 'pip' } });
   disabled.keep.sync(true);
-  disabled.keep.setStatusVisible(true);
   await flushQueue();
   assert.equal(disabled.keep.state, 'off');
   assert.equal(disabled.env.startedModes.length, 0);
   assert.equal(disabled.env.published.length, 0);
 });
 
-test('后台保活与连接流程不再监听 Wi-Fi，也不再提供保活方式和单独授权入口', () => {
+test('后台保活与连接流程不再监听 Wi-Fi，也不再提供保活方式、单独授权入口或右侧进度环', () => {
   for (const file of ['client/Connection', 'client/BackgroundKeep']) {
     const source = readFileSync(new URL(`../../entry/src/main/ets/${file}.ets`, import.meta.url), 'utf8');
     assert.doesNotMatch(source, /trustedWifi|wifiManager\.on\(|wifiConnectionChange/i, file);
   }
   const page = readFileSync(new URL('../../entry/src/main/ets/features/tools/RunPage.ets', import.meta.url), 'utf8');
-  assert.doesNotMatch(page, /run_keep_mode|run_permission|run_section_on_demand|trustedWifi|requestNotificationPermission/i);
+  assert.doesNotMatch(page, /run_keep_mode|run_permission|run_section_on_demand|trustedWifi|requestNotificationPermission|ProgressType\.Ring/i);
   const manifest = readFileSync(new URL('../../entry/src/main/module.json5', import.meta.url), 'utf8');
   assert.doesNotMatch(manifest, /ohos\.permission\.(?:LOCATION|APPROXIMATELY_LOCATION|LOCATION_IN_BACKGROUND|MICROPHONE)\b/);
 });

@@ -179,17 +179,6 @@ export struct RunPage {
           }
           .alignItems(HorizontalAlign.Start)
           .layoutWeight(1)
-          if (this.keep.needsNotification) {
-            Progress({
-              value: this.conn.connected && this.keep.running ? this.keep.lastProgress : 0,
-              total: 100, type: ProgressType.Ring
-            })
-              .width(38)
-              .height(38)
-              .style({ strokeWidth: 5 })
-              .color(this.appStyle.palette.brand)
-              .backgroundColor(this.appStyle.palette.track)
-          }
         }
         .width('100%')
         .alignItems(VerticalAlign.Center)
