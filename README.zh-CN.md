@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="entry/src/main/resources/base/media/startIcon.png" width="100" height="100" alt="Clash Verga">
+  <img src="entry/src/main/resources/base/media/startIcon.png" width="84" height="84" alt="Clash Verga">
 </p>
 
 <h1 align="center">Clash Verga</h1>
@@ -9,17 +9,27 @@
 </p>
 
 <p align="center">
+  <a href="#从源码安装">从源码安装</a> ·
   <a href="#首次连接">首次连接</a> ·
   <a href="#选择出站模式">出站模式</a> ·
-  <a href="#从源码安装">从源码安装</a> ·
   <a href="#排查连接问题">排查连接问题</a>
 </p>
 
-Clash Verga 通过 HarmonyOS 的系统 VPN 转发流量。你可以在首页连接、切换节点、查看延迟和出口地址，也可以在「代理」页逐组选择节点。每份配置会单独保存节点选择，切换订阅时可以沿用上次的设置。
+Clash Verga 通过 HarmonyOS 系统 VPN 转发流量。你可以在首页切换节点、查看实时速率和出口地址，也可以在「代理」页为不同策略组选择节点。每份配置都会记住上次的节点选择。
 
-应用不提供节点或订阅。使用前请准备自己的订阅链接或兼容 Mihomo 的 YAML 配置文件。还没有安装应用时，请先看[从源码安装](#从源码安装)。
+## 宣传片
+
+https://github.com/user-attachments/assets/2c1b2803-95e2-49b2-824e-a001f7e54762
+
+<p align="center">
+  36 秒 · 60 fps　｜　下载原片　
+  <a href="https://github.com/SJYssr/Clash-Verga/releases/download/media-v2/Clash-Verga-V2-4K.mp4">4K 横屏</a> ·
+  <a href="https://github.com/SJYssr/Clash-Verga/releases/download/media-v2/Clash-Verga-V2-Vertical.mp4">1080p 竖屏</a>
+</p>
 
 ## 首次连接
+
+应用不提供节点或订阅。请先[从源码安装](#从源码安装)，并准备自己的订阅链接或兼容 Mihomo 的 YAML 配置文件。
 
 1. 打开「订阅」，点右上角的 **＋**，粘贴订阅链接或从本地选择 YAML 文件。支持扫码的设备也可以识别二维码。
 2. 选中要使用的配置，进入「代理」页选择节点。回到首页后，点顶部的节点名也能打开节点列表。
