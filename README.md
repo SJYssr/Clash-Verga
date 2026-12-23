@@ -11,6 +11,7 @@
 <p align="center">
   <a href="#从源码安装">从源码安装</a> ·
   <a href="#首次连接">首次连接</a> ·
+  <a href="#figma-界面原稿">界面原稿</a> ·
   <a href="#选择出站模式">出站模式</a> ·
   <a href="#排查连接问题">排查连接问题</a>
 </p>
@@ -26,6 +27,22 @@ https://github.com/user-attachments/assets/2c1b2803-95e2-49b2-824e-a001f7e54762
   <a href="https://github.com/SJYssr/Clash-Verga/releases/download/media-v2/Clash-Verga-V2-4K.mp4">4K 横屏</a> ·
   <a href="https://github.com/SJYssr/Clash-Verga/releases/download/media-v2/Clash-Verga-V2-Vertical.mp4">1080p 竖屏</a>
 </p>
+
+## Figma 界面原稿
+
+<p align="center">
+  <img src="docs/assets/figma-home.png" width="32%" alt="首页 · 已连接，显示节点延迟、实时流量和服务状态">
+  <img src="docs/assets/figma-proxy.png" width="32%" alt="代理 · 当前节点和各策略组的选择">
+  <img src="docs/assets/figma-subscriptions.png" width="32%" alt="订阅 · 用量、到期日和三种导入方式">
+</p>
+
+<p align="center">
+  <img src="docs/assets/figma-home-dark.png" width="32%" alt="深色首页 · 连接动效与紫色导航栏">
+  <img src="docs/assets/figma-traffic.png" width="32%" alt="流量统计 · 分时用量及各出口的流量分布">
+  <img src="docs/assets/figma-settings.png" width="32%" alt="设置 · 活跃连接、后台保活和备份与恢复">
+</p>
+
+<p align="center"><sub>宣传片与设计稿中的节点、延迟和流量均为演示数据。</sub></p>
 
 ## 首次连接
 
