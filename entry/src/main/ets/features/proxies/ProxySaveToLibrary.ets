@@ -1,5 +1,6 @@
 import { common } from '@kit.AbilityKit';
 import { fetchRuntimeProxyDefinition, validateProxyDefinitions } from '../../client/LocalProxyCore';
+import { notifyBackupDataChanged } from '../../client/SyncTrigger';
 import {
   checkProxyName, LocalProxy, LocalProxySnapshot, localProxyName, localProxyProblem
 } from '../../shared/profiles/LocalProxies';
@@ -86,6 +87,7 @@ export async function prepareSaveRuntimeProxy(context: common.UIAbilityContext, 
   const duplicate = checkProxyName(snapshot, definition, '');
   if (duplicate === '') {
     await saveLocalProxy(context.filesDir, snapshot, '', definition, []);
+    notifyBackupDataChanged(context);
     return { status: 'saved', savedName: name };
   }
   const existing = snapshot.proxies.find((item: LocalProxy): boolean => localProxyName(item) === name);
@@ -114,6 +116,7 @@ export async function resolveSaveProxyConflict(context: common.UIAbilityContext,
       throw new Error(checks[0] || 'local_proxy_rejected');
     }
     await saveLocalProxy(context.filesDir, latest, targetId, conflict.definition, []);
+    notifyBackupDataChanged(context);
     return conflict.existingName;
   }
   const nextName = (customName ?? suggestUniqueProxyName(latest, conflict.existingName)).trim();
@@ -131,5 +134,6 @@ export async function resolveSaveProxyConflict(context: common.UIAbilityContext,
     throw new Error(checks[0] || 'local_proxy_rejected');
   }
   await saveLocalProxy(context.filesDir, latest, '', renamed, []);
+  notifyBackupDataChanged(context);
   return nextName;
 }

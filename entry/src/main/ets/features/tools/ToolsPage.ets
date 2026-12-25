@@ -7,7 +7,7 @@ import { CloudBackupState, cloudBackupState } from '../../client/CloudBackup';
 import { Connection, connection } from '../../client/Connection';
 import { DiagnosticStats, diagnosticStats } from '../../client/Diagnostics';
 import { GeneralSettingsState, generalSettingsState } from '../../client/GeneralSettings';
-import { appAccount, HuaweiAccountState } from '../../client/HuaweiAccount';
+import { appAccount, HuaweiAccountState, ManualSyncOutcome } from '../../client/HuaweiAccount';
 import { TrafficUsage, trafficUsage } from '../../client/TrafficUsage';
 import { accountLoginErrorLabel, accountSyncErrorLabel } from '../../components/AccountLabels';
 import { AppearanceState, appAppearance } from '../../components/AppearanceState';
@@ -179,17 +179,21 @@ export struct ToolsPage {
 
   private handleManualSync(): void {
     const context = this.hostContext();
-    if (context === undefined || this.account.syncing) {
+    if (context === undefined || this.account.syncing || this.cloud.busy) {
       return;
     }
-    this.account.syncManual(context).then((ok: boolean): void => {
-      if (ok) {
+    this.account.syncManual(context).then((outcome: ManualSyncOutcome): void => {
+      if (outcome === 'synced') {
         this.toast($r('app.string.backup_cloud_synced'));
-      } else if (this.account.syncError === 'switch_off') {
-        this.toast($r('app.string.backup_cloud_err_switch_off'));
-        this.cloud.openCloudSettings(context).catch((): void => {});
-      } else if (this.account.syncError !== '') {
-        this.toast(accountSyncErrorLabel(this.account.syncError));
+      } else if (outcome === 'pending') {
+        this.toast($r('app.string.backup_cloud_waiting'));
+      } else if (outcome === 'failed') {
+        if (this.account.syncError === 'switch_off') {
+          this.toast($r('app.string.backup_cloud_err_switch_off'));
+          this.cloud.openCloudSettings(context).catch((): void => {});
+        } else if (this.account.syncError !== '') {
+          this.toast(accountSyncErrorLabel(this.account.syncError));
+        }
       }
     }).catch((): void => {
       this.toast($r('app.string.account_sync_err_general'));
@@ -255,9 +259,9 @@ export struct ToolsPage {
     }
     if (key === 'revoke') {
       this.accountActionBusy = true;
-      this.account.revokeAuthorization(context).then((): void => {
+      this.account.revokeAuthorization(context).then((revoked: boolean): void => {
         this.accountSheetOpen = false;
-        this.toast($r('app.string.account_revoked'));
+        this.toast(revoked ? $r('app.string.account_revoked') : $r('app.string.account_revoke_local_only'));
       }).catch((): void => {
         this.toast($r('app.string.account_login_err_general'));
       }).finally((): void => {
@@ -523,6 +527,7 @@ export struct ToolsPage {
           loggingIn: this.account.loggingIn,
           loginErrorKey: this.account.loginError,
           syncing: this.account.syncing || this.cloud.busy,
+          syncPending: this.cloud.status === 'pending',
           syncErrorKey: this.account.syncError !== '' ? this.account.syncError : this.cloud.lastError,
           lastSyncedAt: Math.max(this.account.lastSyncedAt, this.cloud.lastSyncedAt),
           profilesCount: this.cloud.profilesCount,

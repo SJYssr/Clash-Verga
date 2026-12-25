@@ -9,6 +9,7 @@ import { profileDataPath, withProfileStorage } from '../shared/profiles/Store';
 import { call } from './Controller';
 import { readCoreHostStatus } from './CoreClient';
 import { profileSettingsRequestJson, VersionedProfileSettings } from './ProfileSettingsProtocol';
+import { notifyBackupDataChanged } from './SyncTrigger';
 
 export type { VersionedProfileSettings } from './ProfileSettingsProtocol';
 
@@ -59,6 +60,7 @@ export async function saveProfileSettings<T extends VersionedProfileSettings>(co
         throw error as Error;
       }
     }
+    notifyBackupDataChanged(context);
     return settings;
   }
   if (host.state !== 'stopped') {
@@ -73,6 +75,7 @@ export async function saveProfileSettings<T extends VersionedProfileSettings>(co
     } catch (_error) {
       throw new Error(`${storage.errorPrefix}_io`);
     }
+    notifyBackupDataChanged(context);
     return settings;
   });
 }

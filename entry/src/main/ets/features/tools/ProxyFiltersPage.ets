@@ -2,6 +2,7 @@ import { ScrollControls } from '../../components/ScrollControls';
 import { common } from '@kit.AbilityKit';
 import { pasteboard } from '@kit.BasicServicesKit';
 import { checkProxyFilter } from '../../client/ProxyFilterValidation';
+import { notifyBackupDataChanged } from '../../client/SyncTrigger';
 import { ObjectActionSheet, SheetActionItem, SheetObjectHeader } from '../../components/ActionSheet';
 import { AppearanceState, appAppearance } from '../../components/AppearanceState';
 import { DestinationTitle } from '../../components/DestinationTitle';
@@ -177,6 +178,7 @@ export struct ProxyFiltersPage {
         }
       }
       this.publish(await commitProxyFilters(this.context().filesDir, this.snapshot.revision, next));
+      notifyBackupDataChanged(this.context());
       this.sheetShown = false;
       this.toast($r('app.string.proxy_filter_saved'));
     } catch (error) {
@@ -216,6 +218,7 @@ export struct ProxyFiltersPage {
     this.saving = true;
     try {
       this.publish(await commitProxyFilters(this.context().filesDir, this.snapshot.revision, presets));
+      notifyBackupDataChanged(this.context());
       this.sheetShown = false;
       if (this.count === 0) { this.managing = false; }
       this.toast($r('app.string.proxy_filter_saved'));

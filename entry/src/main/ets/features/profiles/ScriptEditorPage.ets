@@ -1,6 +1,7 @@
 import { accessibility } from '@kit.AccessibilityKit';
 import { common } from '@kit.AbilityKit';
 import { applyConfigScript } from '../../shared/profiles/ScriptApply';
+import { notifyBackupDataChanged } from '../../client/SyncTrigger';
 import { AppearanceState, appAppearance } from '../../components/AppearanceState';
 import { DestinationTitle } from '../../components/DestinationTitle';
 import { uiResourceText } from '../../components/ResourceText';
@@ -96,6 +97,7 @@ export struct ScriptEditorPage {
       const source = await this.editorController.readText();
       const store = await saveConfigScript(this.context.filesDir, this.record, this.scriptName, source,
         this.record?.url ?? '');
+      notifyBackupDataChanged(this.context);
       let feedback: ResourceStr = $r('app.string.script_saved');
       if (this.record !== undefined) {
         try {

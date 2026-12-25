@@ -7373,6 +7373,10 @@
       "value": "Cloud Space service unavailable"
     },
     {
+      "name": "backup_cloud_err_upload_failed",
+      "value": "Failed to upload backup to Huawei Cloud Space"
+    },
+    {
       "name": "backup_cloud_err_empty",
       "value": "No backup found in Cloud Space"
     },
@@ -8063,6 +8067,10 @@
     {
       "name": "account_revoked",
       "value": "HUAWEI ID authorization revoked"
+    },
+    {
+      "name": "account_revoke_local_only",
+      "value": "Signed out locally, but revoking HUAWEI ID authorization failed"
     },
     {
       "name": "account_action_sync_now",

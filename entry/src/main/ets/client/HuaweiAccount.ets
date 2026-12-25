@@ -11,11 +11,14 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 import {
   CloudProfileResult, parseCloudProfileResult, ProfileState
 } from '../shared/account/AccountModel';
-import { BackupPlan, BackupSettings } from '../shared/backup/BackupModel';
+import { BackupPlan, BackupPolicy, BackupSettings } from '../shared/backup/BackupModel';
 import { backgroundKeep } from './BackgroundKeep';
 import { BackupControl, readBackupSettings, restoreBackup } from './BackupService';
 import { checkCameraPermission, requestCameraPermission as requestSystemCameraPermission } from './CameraPermission';
 import { cloudBackupState } from './CloudBackup';
+import { registerAutoSyncHandler } from './SyncTrigger';
+
+export type ManualSyncOutcome = 'synced' | 'pending' | 'busy' | 'failed';
 
 const DOMAIN = 0xD000;
 const TAG = 'HuaweiAccount';
@@ -589,18 +592,21 @@ export class HuaweiAccountState {
     }
   }
 
-  /** 撤销 Account Kit 官方授权并退出本地登录态，下次登录会再次弹出官方授权确认页。 */
-  async revokeAuthorization(context: common.UIAbilityContext): Promise<void> {
+  /** 撤销 Account Kit 官方授权并退出本地登录态，返回云端撤销是否成功。 */
+  async revokeAuthorization(context: common.UIAbilityContext): Promise<boolean> {
+    let revoked = false;
     try {
       const provider = new authentication.HuaweiIDProvider();
       const request = provider.createCancelAuthorizationRequest();
       request.state = util.generateRandomUUID();
       const controller = new authentication.AuthenticationController(context);
       await controller.executeRequest(request);
+      revoked = true;
     } catch (error) {
       hilog.warn(DOMAIN, TAG, 'cancel authorization failed %{public}d', (error as BusinessError).code ?? -1);
     }
     await this.logout(context);
+    return revoked;
   }
 
   /** 退出登录：清空会话与头像/昵称/手机号缓存并停止自动同步，不删除本地订阅与云端备份。 */
@@ -621,6 +627,7 @@ export class HuaweiAccountState {
     this.syncing = false;
     this.syncError = '';
     this.loginError = '';
+    cloudBackupState.resetOnSignOut();
     await fs.unlink(`${context.filesDir}/${LOCAL_AVATAR_FILE}`).catch((): void => {});
     try {
       const prefs = await this.ensurePrefs(context);
@@ -651,44 +658,68 @@ export class HuaweiAccountState {
   }
 
   /** 用户手动点击「立即同步」：完整执行拉取云端元数据 → 恢复合并 → 必要时上传。 */
-  async syncManual(context: common.UIAbilityContext): Promise<boolean> {
+  async syncManual(context: common.UIAbilityContext): Promise<ManualSyncOutcome> {
     if (!this.signedIn) {
-      return false;
+      return 'failed';
     }
-    await this.syncNow(context, 'manual');
-    return this.syncError === '';
+    if (this.syncing || cloudBackupState.busy) {
+      return 'busy';
+    }
+    return await this.syncNow(context, 'manual');
   }
 
-  /** 本地备份数据变更后防抖调度自动同步；未登录时为空操作。 */
-  scheduleAutoSync(context: common.UIAbilityContext): void {
+  /** 将 BackupPage 主动触发的端云同步结果同步到账号卡片状态，消除同屏两张卡片的状态分裂。 */
+  async syncFromCloudBackup(context: common.UIAbilityContext): Promise<void> {
     if (!this.signedIn) {
       return;
     }
-    this.context = context;
+    if (cloudBackupState.lastError !== '') {
+      this.syncError = cloudBackupState.lastError;
+      return;
+    }
+    this.syncError = '';
+    if (cloudBackupState.status === 'synced' && cloudBackupState.lastSyncedAt > 0) {
+      const stamp = Math.max(this.lastSyncedAt, cloudBackupState.lastSyncedAt);
+      this.lastSyncedAt = stamp;
+      await this.persistSyncedAt(context, stamp);
+    }
+  }
+
+  /** 本地备份数据变更后防抖调度自动同步；未登录时为空操作。 */
+  scheduleAutoSync(context?: common.UIAbilityContext): void {
+    if (!this.signedIn) {
+      return;
+    }
+    const target = context ?? this.context;
+    if (target === undefined) {
+      return;
+    }
+    this.context = target;
     this.cancelScheduledSync();
     this.syncTimer = setTimeout((): void => {
       this.syncTimer = -1;
       if (!this.signedIn) {
         return;
       }
-      const runContext = this.context ?? context;
+      const runContext = this.context ?? target;
       this.syncNow(runContext, 'change').catch((): void => {});
     }, AUTO_SYNC_DEBOUNCE_MS);
   }
 
   /**
    * 执行“拉取云端目录 → 必要时下载并恢复合并 → 通知界面重载 → 必要时上传”双向同步，带并发互斥。
-   * 关键不变量：绝不在未先拉取云端元数据时用全新安装的空本地数据覆盖云端归档。
+   * 关键不变量：绝不在未先拉取云端元数据时用全新安装的空本地数据覆盖云端归档；
+   * 后台无交互确认时绝不按 replace 策略静默删除本地已有配置或规则。
    */
-  async syncNow(context: common.UIAbilityContext, reason: SyncReason): Promise<void> {
+  async syncNow(context: common.UIAbilityContext, reason: SyncReason): Promise<ManualSyncOutcome> {
     if (!this.signedIn) {
-      return;
+      return 'failed';
     }
     if (this.syncing || cloudBackupState.busy) {
       if (reason === 'change') {
         this.syncQueued = true;
       }
-      return;
+      return 'busy';
     }
     this.syncing = true;
     this.syncError = '';
@@ -700,19 +731,19 @@ export class HuaweiAccountState {
         // 登录、回前台、手动同步必须先触发 FileSync.start 拉取云空间目录元数据，否则新设备看不到云端归档。
         const pullErr = await cloudBackupState.pullFromCloud(context);
         if (!this.signedIn) {
-          return;
+          return 'failed';
         }
         if (pullErr === 'switch_off') {
           this.syncError = 'switch_off';
-          return;
+          return 'failed';
         }
         if (pullErr !== '' && !cloudBackupState.archiveExists) {
           this.syncError = pullErr;
-          return;
+          return 'failed';
         }
       }
       if (!this.signedIn) {
-        return;
+        return 'failed';
       }
 
       const archiveExists = cloudBackupState.archiveExists;
@@ -724,9 +755,10 @@ export class HuaweiAccountState {
       if (archiveExists && (reason === 'login' || reason === 'manual' ||
         (reason === 'foreground' && (cloudNewer || localEmptyBefore)))) {
         const settings: BackupSettings = await readBackupSettings(context.filesDir);
+        const effectivePolicy: BackupPolicy = localEmptyBefore ? settings.policy : 'merge';
         const file = await cloudBackupState.prepareRestoreFile(context);
-        const outcome = await restoreBackup(context, 'all', settings.policy, file, this.control(),
-          (_plan: BackupPlan): Promise<boolean> => Promise.resolve(true));
+        const outcome = await restoreBackup(context, 'all', effectivePolicy, file, this.control(),
+          (plan: BackupPlan): Promise<boolean> => Promise.resolve(plan.removed === 0));
         if (outcome.plan?.changes === true || outcome.plan?.settings === true) {
           restoredChanged = true;
           await cloudBackupState.refresh(context);
@@ -736,7 +768,7 @@ export class HuaweiAccountState {
       }
 
       if (!this.signedIn) {
-        return;
+        return 'failed';
       }
 
       let uploadNeeded = false;
@@ -757,29 +789,49 @@ export class HuaweiAccountState {
         const ok = await cloudBackupState.syncNow(context, 'all');
         if (!ok) {
           this.syncError = cloudBackupState.lastError !== '' ? cloudBackupState.lastError : 'io';
-          return;
+          return 'failed';
         }
-        const now = Date.now();
-        this.lastSyncedAt = now;
+        if (cloudBackupState.status === 'synced') {
+          const now = Math.max(Date.now(), cloudBackupState.lastSyncedAt);
+          this.lastSyncedAt = now;
+          this.syncError = '';
+          await this.persistSyncedAt(context, now);
+          return 'synced';
+        }
         this.syncError = '';
-        await this.persistSyncedAt(context, now);
+        return 'pending';
       } else if (archiveExists) {
         const stamp = Math.max(Date.now(), cloudBackupState.archiveUpdatedAt);
         await cloudBackupState.markSyncedAfterRestore(context, stamp);
-        this.lastSyncedAt = stamp;
+        if (cloudBackupState.lastError !== '') {
+          this.syncError = cloudBackupState.lastError;
+          return 'failed';
+        }
+        if (cloudBackupState.status === 'synced') {
+          this.lastSyncedAt = stamp;
+          this.syncError = '';
+          await this.persistSyncedAt(context, stamp);
+          return 'synced';
+        }
         this.syncError = '';
-        await this.persistSyncedAt(context, stamp);
+        return 'pending';
       }
+      return 'synced';
     } catch (error) {
       const message = (error as Error).message;
       if (message === 'backup_cloud_empty') {
         if (cloudBackupState.profilesCount > 0 || cloudBackupState.rulesCount > 0) {
           const ok = await cloudBackupState.syncNow(context, 'all');
           if (ok) {
-            const now = Date.now();
-            this.lastSyncedAt = now;
+            if (cloudBackupState.status === 'synced') {
+              const now = Math.max(Date.now(), cloudBackupState.lastSyncedAt);
+              this.lastSyncedAt = now;
+              this.syncError = '';
+              await this.persistSyncedAt(context, now);
+              return 'synced';
+            }
             this.syncError = '';
-            await this.persistSyncedAt(context, now);
+            return 'pending';
           } else {
             this.syncError = cloudBackupState.lastError !== '' ? cloudBackupState.lastError : 'io';
           }
@@ -794,6 +846,7 @@ export class HuaweiAccountState {
         hilog.warn(DOMAIN, TAG, 'auto sync failed %{public}d', (error as BusinessError).code ?? -1);
         this.syncError = 'io';
       }
+      return 'failed';
     } finally {
       this.syncing = false;
       if (this.syncQueued && this.signedIn) {
@@ -880,3 +933,6 @@ export class HuaweiAccountState {
 }
 
 export const appAccount: HuaweiAccountState = new HuaweiAccountState();
+registerAutoSyncHandler((context?: common.UIAbilityContext): void => {
+  appAccount.scheduleAutoSync(context);
+});

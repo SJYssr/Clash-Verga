@@ -543,11 +543,22 @@ function loadHuaweiAccount(options = {}) {
     cameraGrantOnSetting: options.cameraGrantOnSetting ?? false,
     cloud: {
       busy: false,
+      status: options.cloudStatus ?? 'synced',
+      lastSyncedAt: options.cloudLastSyncedAt ?? 0,
       archiveExists: options.archiveExists ?? false,
       archiveUpdatedAt: options.archiveUpdatedAt ?? 0,
       profilesCount: options.profilesCount ?? 0,
       rulesCount: options.rulesCount ?? 0,
       lastError: '',
+      resetCount: 0,
+      resetOnSignOut() {
+        this.resetCount++;
+        this.lastError = '';
+        this.lastSyncedAt = 0;
+        if (this.status === 'synced' || this.status === 'pending') {
+          this.status = 'disabled';
+        }
+      },
       async pullFromCloud() {
         env.pullCalls++;
         if (options.onPull) {
@@ -565,10 +576,16 @@ function loadHuaweiAccount(options = {}) {
       },
       async syncNow() {
         env.uploadCalls++;
+        if (options.onSyncNow) {
+          return await options.onSyncNow(env.cloud);
+        }
+        this.status = 'synced';
+        this.lastSyncedAt = Date.now();
         return true;
       },
       async markSyncedAfterRestore() {
         env.markSyncedCalls++;
+        this.status = 'synced';
       }
     }
   };
@@ -675,18 +692,21 @@ function loadHuaweiAccount(options = {}) {
       }
     },
     './BackupService': {
-      async readBackupSettings() { return { policy: 'merge' }; },
-      async restoreBackup() {
+      async readBackupSettings() { return { policy: options.backupPolicy ?? 'merge' }; },
+      async restoreBackup(_ctx, _scope, policy, _file, _ctrl, confirm) {
         env.restoreCalls++;
+        env.lastRestorePolicy = policy;
+        env.lastConfirm = confirm;
         if (options.onRestore) {
-          return await options.onRestore(env.cloud);
+          return await options.onRestore(env.cloud, policy, confirm);
         }
         env.cloud.profilesCount = 3;
         return { plan: { changes: true, settings: true }, canceled: false, pendingApply: false };
       }
     },
     './CameraPermission': cameraPermMod.exports,
-    './CloudBackup': { cloudBackupState: env.cloud }
+    './CloudBackup': { cloudBackupState: env.cloud },
+    './SyncTrigger': { registerAutoSyncHandler() {} }
   };
 
   vm.runInNewContext(code, {
@@ -771,4 +791,63 @@ test('HuaweiAccount 相机权限首次申请拒绝不强弹设置，再次触发
   assert.equal(await retry.account.requestCameraPermission(retry.context, true), true);
   assert.equal(retry.env.cameraRequests, 1);
   assert.equal(retry.env.cameraSettingRequests, 1);
+});
+
+test('CloudBackup 在 FileSync 返回 COMPLETED 但文件为 UPLOAD_FAILURE(5) 时绝不伪造 synced', async () => {
+  const { state, env, context } = loadCloudBackup({
+    fileSyncState: () => 5,
+    syncAction: async (emit) => {
+      emit({ state: 0, error: 0 });
+      emit({ state: 4, error: 0 });
+    }
+  });
+  const ok = await state.syncNow(context);
+  assert.equal(ok, false);
+  assert.equal(state.status, 'pending');
+  assert.equal(state.lastError, 'upload_failed');
+  assert.equal(env.saved.cloudLastSyncedAt, undefined);
+
+  await state.refresh(context);
+  assert.equal(state.status, 'pending');
+  assert.equal(state.lastError, 'upload_failed');
+});
+
+test('HuaweiAccount 同步闭环：replace 策略不静默删本地、busy 返回 busy、pending 不伪造时间戳、退出重置云状态', async () => {
+  // 1) replace 策略在本地非空时降级为 merge 且拒绝静默删除（plan.removed > 0）。
+  const safe = loadHuaweiAccount({
+    backupPolicy: 'replace',
+    profilesCount: 2,
+    rulesCount: 1,
+    archiveExists: true,
+    archiveUpdatedAt: 1700000900000,
+    onSyncNow: async (cloud) => {
+      cloud.status = 'pending';
+      cloud.lastError = '';
+      return true;
+    }
+  });
+  await safe.account.login(safe.context);
+  assert.equal(safe.env.lastRestorePolicy, 'merge');
+  assert.equal(await safe.env.lastConfirm({ removed: 2 }), false);
+  assert.equal(await safe.env.lastConfirm({ removed: 0 }), true);
+
+  // 2) 上传返回 pending 时不写入 lastSyncedAt，且 syncManual 返回 pending。
+  const outcome = await safe.account.syncManual(safe.context);
+  assert.equal(outcome, 'pending');
+  assert.equal(safe.account.lastSyncedAt, 0);
+
+  // 3) 云同步并发忙时 syncManual 返回 busy，不误报 synced。
+  safe.env.cloud.busy = true;
+  assert.equal(await safe.account.syncManual(safe.context), 'busy');
+  safe.env.cloud.busy = false;
+
+  // 4) revokeAuthorization 在服务端失败时返回 false 但仍退出本地并重置 cloudBackupState。
+  safe.env.authHandler = async (req) => {
+    if (req.kind === 'cancel') throw Object.assign(new Error('network'), { code: 1001502005 });
+    return { state: req.state, data: { openID: 'open-1' } };
+  };
+  const revoked = await safe.account.revokeAuthorization(safe.context);
+  assert.equal(revoked, false);
+  assert.equal(safe.account.signedIn, false);
+  assert.equal(safe.env.cloud.resetCount, 1);
 });

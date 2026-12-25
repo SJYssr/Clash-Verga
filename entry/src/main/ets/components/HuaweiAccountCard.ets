@@ -29,6 +29,7 @@ export struct HuaweiAccountCard {
   @Param loggingIn: boolean = false;
   @Param loginErrorKey: string = '';
   @Param syncing: boolean = false;
+  @Param syncPending: boolean = false;
   @Param syncErrorKey: string = '';
   @Param lastSyncedAt: number = 0;
   @Param profilesCount: number = 0;
@@ -67,6 +68,9 @@ export struct HuaweiAccountCard {
     if (this.syncErrorKey !== '') {
       return accountSyncErrorLabel(this.syncErrorKey);
     }
+    if (this.syncPending) {
+      return $r('app.string.backup_cloud_waiting');
+    }
     if (this.lastSyncedAt > 0) {
       const ago = uiResourceText(this.getUIContext(), formatUpdatedAgo(this.lastSyncedAt, Date.now()));
       if (this.profilesCount > 0) {
@@ -86,6 +90,9 @@ export struct HuaweiAccountCard {
     }
     if (this.syncErrorKey !== '') {
       return $r('app.color.status_error');
+    }
+    if (this.syncPending) {
+      return $r('app.color.warning');
     }
     if (this.lastSyncedAt > 0) {
       return $r('app.color.status_connected');

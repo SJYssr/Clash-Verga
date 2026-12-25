@@ -56,6 +56,12 @@ export struct BackupPage {
   private afterSheet?: () => void;
   private answerOverwrite?: (choice: boolean) => void;
 
+  aboutToDisappear(): void {
+    this.visible = false;
+    this.canceled = true;
+    this.finishOverwrite(false);
+  }
+
   private context(): common.UIAbilityContext {
     return this.getUIContext().getHostContext() as common.UIAbilityContext;
   }
@@ -238,6 +244,7 @@ export struct BackupPage {
       case 'local_full': return $r('app.string.backup_cloud_err_local_full');
       case 'overheat': return $r('app.string.backup_cloud_err_overheat');
       case 'server': return $r('app.string.backup_cloud_err_server');
+      case 'upload_failed': return $r('app.string.backup_cloud_err_upload_failed');
       default: return $r('app.string.backup_error_io');
     }
   }
@@ -342,6 +349,7 @@ export struct BackupPage {
       // 本地原本为空且云端已有备份并已恢复时，直接标记已同步，不把刚拉下来的归档重复上传。
       if (localEmpty && this.cloud.archiveExists) {
         await this.cloud.markSyncedAfterRestore(context);
+        await appAccount.syncFromCloudBackup(context);
         this.notify(restoredAny ?
           (this.pendingApply ? $r('app.string.backup_restore_pending') : $r('app.string.backup_restored')) :
           $r('app.string.backup_cloud_synced'));
@@ -349,6 +357,7 @@ export struct BackupPage {
       }
 
       const ok = await this.cloud.syncNow(context, 'all', control);
+      await appAccount.syncFromCloudBackup(context);
       if (ok) {
         this.notify(restoredAny ?
           (this.pendingApply ? $r('app.string.backup_restore_pending') : $r('app.string.backup_restored')) :
@@ -483,14 +492,19 @@ export struct BackupPage {
     if (!this.account.signedIn) {
       return '';
     }
-    if (this.account.syncing) {
+    if (this.account.syncing || this.cloud.busy) {
       return $r('app.string.account_sync_syncing');
     }
-    if (this.account.syncError !== '') {
-      return accountSyncErrorLabel(this.account.syncError);
+    const err = this.account.syncError !== '' ? this.account.syncError : this.cloud.lastError;
+    if (err !== '') {
+      return accountSyncErrorLabel(err);
     }
-    if (this.account.lastSyncedAt > 0) {
-      const ago = uiResourceText(this.getUIContext(), formatUpdatedAgo(this.account.lastSyncedAt, Date.now()));
+    if (this.cloud.status === 'pending') {
+      return $r('app.string.backup_cloud_waiting');
+    }
+    const stamp = Math.max(this.account.lastSyncedAt, this.cloud.lastSyncedAt);
+    if (stamp > 0) {
+      const ago = uiResourceText(this.getUIContext(), formatUpdatedAgo(stamp, Date.now()));
       return $r('app.string.account_sync_synced', ago);
     }
     return $r('app.string.account_sync_never');

@@ -8,6 +8,7 @@ export function accountSyncErrorLabel(key: string): ResourceStr {
     case 'local_full': return $r('app.string.backup_cloud_err_local_full');
     case 'overheat': return $r('app.string.backup_cloud_err_overheat');
     case 'server': return $r('app.string.backup_cloud_err_server');
+    case 'upload_failed': return $r('app.string.backup_cloud_err_upload_failed');
     case 'switch_off': return $r('app.string.backup_cloud_err_switch_off');
     case 'restore': return $r('app.string.account_sync_err_restore');
     default: return $r('app.string.account_sync_err_general');

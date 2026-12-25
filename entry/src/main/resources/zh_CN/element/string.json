@@ -7353,6 +7353,10 @@
       "value": "云空间服务暂时异常，请稍后重试"
     },
     {
+      "name": "backup_cloud_err_upload_failed",
+      "value": "上传至华为云空间失败，请检查网络或云空间设置后重试"
+    },
+    {
       "name": "backup_cloud_err_empty",
       "value": "云空间中暂无可用备份"
     },
@@ -8043,6 +8047,10 @@
     {
       "name": "account_revoked",
       "value": "已撤销华为账号授权"
+    },
+    {
+      "name": "account_revoke_local_only",
+      "value": "已退出本地账号，但云端撤销授权未完成，请稍后重试"
     },
     {
       "name": "account_action_sync_now",

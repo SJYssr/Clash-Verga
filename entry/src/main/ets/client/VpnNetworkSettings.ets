@@ -1,6 +1,7 @@
 import { common } from '@kit.AbilityKit';
 import { preferences } from '@kit.ArkData';
 import { normalizeVpnNetworkSettings, VpnNetworkSettings, VpnNetworkSnapshot } from '../shared/VpnNetwork';
+import { notifyBackupDataChanged } from './SyncTrigger';
 
 const STORE = 'vpn_network';
 const KEY = 'settings';
@@ -34,6 +35,7 @@ export function saveVpnNetworkSettings(context: common.UIAbilityContext, setting
     try {
       await store.flush();
       cachedSettings = normalized.copy();
+      notifyBackupDataChanged(context);
     } catch (error) {
       await store.put(KEY, previous);
       throw error as Error;

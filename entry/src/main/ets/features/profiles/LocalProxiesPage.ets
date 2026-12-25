@@ -1,6 +1,7 @@
 import { ScrollControls } from '../../components/ScrollControls';
 import { common } from '@kit.AbilityKit';
 import { decodeProxyLinks, encodeProxyLinks, validateProxyDefinitions } from '../../client/LocalProxyCore';
+import { notifyBackupDataChanged } from '../../client/SyncTrigger';
 import { AppearanceState, appAppearance } from '../../components/AppearanceState';
 import { DestinationTitle } from '../../components/DestinationTitle';
 import { HeaderSearch } from '../../components/HeaderSearch';
@@ -222,6 +223,7 @@ export struct LocalProxiesPage {
   private editorSaved(snapshot: LocalProxySnapshot, message: ResourceStr): void {
     this.editShown = false;
     this.accept(snapshot);
+    notifyBackupDataChanged(this.context);
     this.toast(message);
   }
 
@@ -234,6 +236,7 @@ export struct LocalProxiesPage {
         this.snapshot.proxies.filter((item: LocalProxy): boolean => !ids.has(item.id)));
       this.deleteShown = false;
       this.accept(updated);
+      notifyBackupDataChanged(this.context);
       this.toast($r('app.string.local_proxy_deleted'));
     } catch (error) {
       this.toast(proxyIssue((error as Error).message));
@@ -252,6 +255,7 @@ export struct LocalProxiesPage {
     try {
       const updated = await commitLocalProxies(this.context.filesDir, this.snapshot, ordered);
       this.accept(updated);
+      notifyBackupDataChanged(this.context);
     } catch (error) {
       this.toast(proxyIssue((error as Error).message));
       this.showRows();
@@ -345,6 +349,7 @@ export struct LocalProxiesPage {
       const updated = await commitLocalProxies(this.context.filesDir, this.linksSnapshot, next);
       this.linksShown = false;
       this.accept(updated);
+      notifyBackupDataChanged(this.context);
       this.toast($r('app.string.local_proxy_saved'));
     } catch (error) {
       this.linksProposed = undefined;

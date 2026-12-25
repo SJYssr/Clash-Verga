@@ -2,6 +2,7 @@ import { common } from '@kit.AbilityKit';
 import { applyConfigScript } from '../../shared/profiles/ScriptApply';
 import { profileAddedRules, readAddedRules } from '../../client/AddedRules';
 import { getRuntimeStatus } from '../../client/Controller';
+import { notifyBackupDataChanged } from '../../client/SyncTrigger';
 import { AppearanceState, appAppearance } from '../../components/AppearanceState';
 import { DestinationTitle } from '../../components/DestinationTitle';
 import { uiResourceText } from '../../components/ResourceText';
@@ -133,6 +134,7 @@ export struct ProfileExtensionPage {
     try {
       const next: ConfigScriptBinding = { profile: this.profileId, mode: mode, scriptId: id };
       this.accept(await saveScriptBinding(this.context.filesDir, this.binding, next));
+      notifyBackupDataChanged(this.context);
       this.changed = true;
     } catch (error) {
       if (this.shown && this.foreground) {

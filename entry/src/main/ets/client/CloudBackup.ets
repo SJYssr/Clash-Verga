@@ -12,7 +12,8 @@ import { BackupControl, exportBackupToFile } from './BackupService';
 
 export type CloudBackupStatus = 'synced' | 'pending' | 'disabled' | 'unavailable';
 export type CloudSyncErrorKey =
-  '' | 'network' | 'wifi' | 'battery' | 'storage_full' | 'local_full' | 'overheat' | 'server' | 'switch_off' | 'io';
+  '' | 'network' | 'wifi' | 'battery' | 'storage_full' | 'local_full' | 'overheat' | 'server' |
+  'upload_failed' | 'switch_off' | 'io';
 
 interface CloudSyncRunResult {
   completed: boolean;
@@ -89,6 +90,7 @@ export class CloudBackupState {
   @Trace archiveCloudOnly: boolean = false;
   @Trace archiveInCloud: boolean = false;
   private archiveUploaded: boolean = false;
+  private archiveUploadFailed: boolean = false;
   @Trace profilesCount: number = 0;
   @Trace rulesCount: number = 0;
   @Trace busy: boolean = false;
@@ -106,53 +108,78 @@ export class CloudBackupState {
 
   /** 主动向华为云空间拉取最新目录元数据并刷新本地与云端归档状态，供登录/回前台/手动同步前检查。 */
   async pullFromCloud(context: common.UIAbilityContext): Promise<CloudSyncErrorKey> {
-    let enabled = false;
-    try {
-      this.prefs = await preferences.getPreferences(context, { name: 'settings' });
-      enabled = await this.prefs.get(PREF_CLOUD_ENABLED, false) as boolean;
-      this.lastSyncedAt = await this.prefs.get(PREF_CLOUD_SYNCED_AT, 0) as number;
-    } catch (_error) {}
-
-    await this.refreshLocalCounts(context);
-
-    const dir = resolveCloudDir(context);
-    if (!this.supported() || dir === '') {
-      this.clearArchiveState();
-      this.status = 'unavailable';
-      return 'switch_off';
+    if (this.busy) {
+      return '';
     }
-
+    this.busy = true;
     try {
-      if (!(await fs.access(dir).catch((): boolean => false))) {
-        await fs.mkdir(dir);
+      let enabled = false;
+      try {
+        this.prefs = await preferences.getPreferences(context, { name: 'settings' });
+        enabled = await this.prefs.get(PREF_CLOUD_ENABLED, false) as boolean;
+        this.lastSyncedAt = await this.prefs.get(PREF_CLOUD_SYNCED_AT, 0) as number;
+      } catch (_error) {}
+
+      await this.refreshLocalCounts(context);
+
+      const dir = resolveCloudDir(context);
+      if (!this.supported() || dir === '') {
+        this.clearArchiveState();
+        this.status = 'unavailable';
+        return 'switch_off';
       }
-    } catch (_error) {
-      // 目录不可创建时仍继续由 FileSync.start 返回真实错误码。
-    }
 
-    const result = await this.runFileSync();
-    await this.inspectArchive(`${dir}/${CLOUD_ARCHIVE_NAME}`);
-    await this.refreshLocalCounts(context);
+      try {
+        if (!(await fs.access(dir).catch((): boolean => false))) {
+          await fs.mkdir(dir);
+        }
+      } catch (_error) {
+        // 目录不可创建时仍继续由 FileSync.start 返回真实错误码。
+      }
 
-    if (result.errorKey === 'switch_off') {
-      this.lastError = 'switch_off';
-      this.status = enabled ? 'pending' : 'disabled';
-      return 'switch_off';
+      const result = await this.runFileSync();
+      await this.inspectArchive(`${dir}/${CLOUD_ARCHIVE_NAME}`);
+      await this.refreshLocalCounts(context);
+
+      if (result.errorKey === 'switch_off') {
+        this.lastError = 'switch_off';
+        this.status = enabled ? 'pending' : 'disabled';
+        return 'switch_off';
+      }
+      if (result.errorKey !== '') {
+        this.lastError = result.errorKey;
+        this.status = this.archiveExists ? 'pending' : 'disabled';
+        return result.errorKey;
+      }
+      if (!this.archiveExists) {
+        this.lastError = '';
+        this.status = 'disabled';
+      } else if (!enabled) {
+        this.lastError = '';
+        this.status = 'disabled';
+      } else if (this.archiveUploaded) {
+        this.lastError = '';
+        this.status = 'synced';
+      } else if (this.archiveUploadFailed) {
+        this.lastError = 'upload_failed';
+        this.status = 'pending';
+      } else {
+        this.lastError = '';
+        this.status = 'pending';
+      }
+      return '';
+    } finally {
+      this.busy = false;
     }
-    if (result.errorKey !== '') {
-      this.lastError = result.errorKey;
-      this.status = this.archiveExists ? 'pending' : 'disabled';
-      return result.errorKey;
-    }
+  }
+
+  /** 退出华为账号时清理当前会话的云同步展示态与错误提示，不删除本地与云端归档文件。 */
+  resetOnSignOut(): void {
     this.lastError = '';
-    if (!this.archiveExists) {
+    this.lastSyncedAt = 0;
+    if (this.status === 'synced' || this.status === 'pending') {
       this.status = 'disabled';
-    } else if (!enabled) {
-      this.status = 'disabled';
-    } else {
-      this.status = this.archiveUploaded ? 'synced' : 'pending';
     }
-    return '';
   }
 
   /** 从云端归档恢复完成后记录同步状态并刷新计数，避免全新设备仍停留在未同步提示。 */
@@ -219,8 +246,14 @@ export class CloudBackupState {
     if (this.archiveUploaded) {
       this.status = 'synced';
       this.lastError = '';
+    } else if (this.archiveUploadFailed) {
+      this.status = 'pending';
+      this.lastError = 'upload_failed';
     } else {
       this.status = 'pending';
+      if (this.lastError === 'upload_failed') {
+        this.lastError = '';
+      }
     }
   }
 
@@ -265,7 +298,16 @@ export class CloudBackupState {
         return false;
       }
 
-      if (result.completed || (!uploadedBeforeSync && this.archiveUploaded)) {
+      if (this.archiveUploadFailed) {
+        // 真机实测 SA 5204 在单文件 FileState.UPLOAD_FAILURE(5) 时仍可能回调 SyncState.COMPLETED；
+        // 必须以文件真实上云位为准，不能误判成功。
+        await this.prefs.flush();
+        this.lastError = 'upload_failed';
+        this.status = 'pending';
+        return false;
+      }
+
+      if (this.archiveUploaded || (!uploadedBeforeSync && this.archiveInCloud && result.completed)) {
         const now = Date.now();
         this.lastSyncedAt = now;
         this.prefs.putSync(PREF_CLOUD_SYNCED_AT, now);
@@ -275,7 +317,7 @@ export class CloudBackupState {
         return true;
       }
 
-      // FileSync.start 已接受任务但受系统策略延后上传：如实显示待系统同步。
+      // FileSync.start 已接受任务但文件尚未确认上云：保持待系统同步，不伪造 synced 时间戳。
       await this.prefs.flush();
       this.status = 'pending';
       this.lastError = '';
@@ -363,6 +405,7 @@ export class CloudBackupState {
     this.archiveCloudOnly = false;
     this.archiveInCloud = false;
     this.archiveUploaded = false;
+    this.archiveUploadFailed = false;
   }
 
   private readFileSyncState(path: string): number {
@@ -390,13 +433,18 @@ export class CloudBackupState {
       if (fileState === cloudSync.FileState.UPLOAD_SUCCESS ||
         fileState === cloudSync.FileState.INITIAL_AFTER_DOWNLOAD) {
         this.archiveUploaded = true;
+        this.archiveUploadFailed = false;
+      } else if (fileState === cloudSync.FileState.UPLOAD_FAILURE) {
+        this.archiveUploaded = false;
+        this.archiveUploadFailed = true;
       } else if (fileState === cloudSync.FileState.UPLOADING ||
         fileState === cloudSync.FileState.TO_BE_UPLOADED ||
-        fileState === cloudSync.FileState.STOPPED ||
-        fileState === cloudSync.FileState.UPLOAD_FAILURE) {
+        fileState === cloudSync.FileState.STOPPED) {
         this.archiveUploaded = false;
+        this.archiveUploadFailed = false;
       } else {
         this.archiveUploaded = this.archiveInCloud;
+        this.archiveUploadFailed = false;
       }
       hilog.info(DOMAIN, TAG, 'inspect archive loc=%{public}d state=%{public}d uploaded=%{public}d',
         loc, fileState, this.archiveUploaded ? 1 : 0);

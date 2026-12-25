@@ -18,6 +18,7 @@ import { PrimaryButton, SecondaryButton, SHEET_CARD_RADIUS, SheetTitleBar } from
 import { HEADER_ACTION, HEADER_GAP, HEADER_ICON_SIZE, PAGE_GUTTER } from '../../components/Theme';
 import { IconSetSnapshot, ProfileIconSet } from '../../shared/profiles/IconSetModel';
 import { commitIconSets, emptyIconSets, importIconSetFile, readIconSets } from '../../shared/profiles/IconSets';
+import { notifyBackupDataChanged } from '../../client/SyncTrigger';
 import { SymbolIcon } from '../../components/SymbolIcon';
 
 class IconSetRowItem {
@@ -166,6 +167,7 @@ export struct IconSetsPage {
       const updated = await operation();
       if (updated === undefined) { return; }
       this.publish(updated);
+      notifyBackupDataChanged(this.context());
       this.sheetShown = false;
       this.toast(message);
     } catch (error) {

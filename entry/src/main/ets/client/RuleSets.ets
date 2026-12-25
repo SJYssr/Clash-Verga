@@ -7,6 +7,7 @@ import {
 } from '../shared/profiles/Store';
 import { call, getRuntimeStatus } from './Controller';
 import { connection } from './Connection';
+import { notifyBackupDataChanged } from './SyncTrigger';
 
 export interface RuleSetItem {
   id: string;
@@ -122,9 +123,12 @@ export async function changeRuleSets(context: common.UIAbilityContext, catalog: 
     } catch (error) {
       const committed = await readRuleSets(filesDir).catch((): undefined => undefined);
       if (committed?.revision !== revision) { throw error as Error; }
+      notifyBackupDataChanged(context);
       return committed;
     }
-    return await readRuleSets(filesDir);
+    const updated = await readRuleSets(filesDir);
+    notifyBackupDataChanged(context);
+    return updated;
   } finally {
     if (path !== '') { await removeProfileFile(path).catch((): void => {}); }
   }

@@ -12,6 +12,7 @@ import { SETTLE_SPRING } from '../../components/SheetParts';
 import { HEADER_ACTION, HEADER_ICON_SIZE, HEADER_GAP, PAGE_GUTTER } from '../../components/Theme';
 import { applyConfigScript } from '../../shared/profiles/ScriptApply';
 import { fetchConfigScript } from '../../client/ScriptDownloads';
+import { notifyBackupDataChanged } from '../../client/SyncTrigger';
 import { ConfigScript, ConfigScriptsSnapshot, emptyConfigScripts, readConfigScripts,
   readScriptText, removeConfigScript, reorderConfigScripts, saveConfigScript } from '../../shared/profiles/Scripts';
 import { readListAsync } from '../../shared/profiles/Store';
@@ -182,6 +183,7 @@ export struct ScriptsPage {
       if (uri === undefined) { return; }
       const source = await readScriptText(uri);
       this.accept(await saveConfigScript(this.context.filesDir, undefined, documentFileName(uri), source, '', true), true);
+      notifyBackupDataChanged(this.context);
       this.toast($r('app.string.script_saved'));
     } catch (error) { this.toast(configScriptError(error as Object)); }
     finally { this.busy = false; }
@@ -214,6 +216,7 @@ export struct ScriptsPage {
     try {
       const store = await fetchConfigScript(this.context, url.trim(), item);
       this.accept(store, true);
+      notifyBackupDataChanged(this.context);
       this.urlShown = false;
       if (item !== undefined) {
         try {
@@ -249,6 +252,7 @@ export struct ScriptsPage {
     this.busy = true;
     try {
       this.accept(await removeConfigScript(this.context.filesDir, item), true);
+      notifyBackupDataChanged(this.context);
       this.deleteShown = false;
       this.toast($r('app.string.script_deleted'));
     } catch (error) { this.toast(configScriptError(error as Object)); }
@@ -264,7 +268,10 @@ export struct ScriptsPage {
     this.firstId = order[0]?.key ?? '';
     this.lastId = order[order.length - 1]?.key ?? '';
     this.busy = true;
-    try { this.accept(await reorderConfigScripts(this.context.filesDir, scripts[from], scripts[to]), true); }
+    try {
+      this.accept(await reorderConfigScripts(this.context.filesDir, scripts[from], scripts[to]), true);
+      notifyBackupDataChanged(this.context);
+    }
     catch (error) {
       // 没存上就按原顺序挪回去。
       this.accept(this.snapshot, true);

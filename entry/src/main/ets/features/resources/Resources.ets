@@ -2,6 +2,7 @@ import { common } from '@kit.AbilityKit';
 import { ControllerSocket } from '../../client/ControllerSocket';
 import { applyGeoSettings, geoResourceError, getGeoSnapshot, parseGeoEvent,
   updateGeoResources } from '../../client/GeoResources';
+import { notifyBackupDataChanged } from '../../client/SyncTrigger';
 import { defaultGeoSettings, flushGeoSettings, GEO_RESOURCE_IDS, GeoResourceId, GeoResourceOutcome,
   GeoResourcePhase, GeoResourceStatus, GeoSettings, GeoSnapshot, readGeoFileInfos, readGeoSettings,
   resetGeoSettings, saveGeoSettings } from '../../shared/GeoResources';
@@ -298,6 +299,7 @@ export class ResourcesStore {
     const generation = this.generation;
     try {
       const saved = reset ? await resetGeoSettings(this.filesDir) : await saveGeoSettings(this.filesDir, draft);
+      notifyBackupDataChanged();
       if (!this.current(generation)) { return; }
       this.settings = saved;
       this.settingsError = '';
