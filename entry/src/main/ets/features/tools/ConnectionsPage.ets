@@ -14,6 +14,7 @@ import { HeaderSearch } from '../../components/HeaderSearch';
 import { ScrollDestination } from '../../components/ScrollDestination';
 import { EmptyState } from '../../components/EmptyState';
 import { EmptyKind } from '../../components/IllustratedEmpty';
+import { PrimaryButton, SecondaryButton, SheetTitleBar } from '../../components/SheetParts';
 import { HEADER_GAP, PAGE_GUTTER } from '../../components/Theme';
 import { ConnectionRecordDetails } from './RecordDetails';
 import { RecordFilterChips } from './RecordFilters';
@@ -279,34 +280,48 @@ export struct ConnectionsPage {
     }
   }
 
-  // 确认弹窗按设计稿：贴底浮起的圆角卡，标题居中，左「取消」右红色确认。
+  // 确认抽屉：遵循界面规范使用原生底部 Sheet 替代 AlertDialog，左「取消」右红色确认。
   private openConfirm(kind: 'closeAll' | 'clearRecent'): void {
-    if (!this.active || this.detailsShown || this.actionsShown ||
+    if (!this.active || this.detailsShown || this.actionsShown || this.confirmShown ||
       this.detailOpen || this.actionOpen || this.confirmationOpen) { return; }
     if (kind === 'closeAll' && (!this.isLive() || !this.store.canAct)) { return; }
     if (kind === 'clearRecent' && (this.isLive() || !this.store.canClearRecent)) { return; }
     this.confirmKind = kind;
-    this.confirmationOpen = true;
-    const closeAll = kind === 'closeAll';
-    this.getUIContext().showAlertDialog({
-      title: closeAll ? $r('app.string.records_close_all_title') : $r('app.string.records_clear_requests_title'),
-      message: closeAll ? $r('app.string.records_close_all_message', this.store.totalRecords) : '',
-      alignment: DialogAlignment.Bottom,
-      offset: { dx: 0, dy: -16 },
-      cornerRadius: 32,
-      autoCancel: true,
-      buttons: [
-        { value: $r('app.string.diagnostics_cancel'), fontColor: this.appStyle.palette.brand, action: (): void => {} },
-        {
-          value: closeAll ? $r('app.string.records_confirm_close_all') : $r('app.string.records_confirm_clear'),
-          fontColor: $r('app.color.status_error'),
-          action: (): void => { this.runConfirm(kind); }
-        }
-      ],
-      cancel: (): void => {}
-    });
-    // 弹窗关闭不再回调，用一次延时放开重复点击的保护。
-    setTimeout((): void => { this.confirmationOpen = false; }, 400);
+    this.confirmShown = true;
+  }
+
+  @Builder
+  ConfirmSheet() {
+    Column({ space: 16 }) {
+      SheetTitleBar({
+        heading: this.confirmKind === 'closeAll' ?
+          $r('app.string.records_close_all_title') : $r('app.string.records_clear_requests_title'),
+        subheading: this.confirmKind === 'closeAll' ?
+          $r('app.string.records_close_all_message', this.store.totalRecords) : '',
+        onClose: (): void => { this.confirmShown = false; }
+      })
+      Row({ space: 10 }) {
+        SecondaryButton({
+          label: $r('app.string.diagnostics_cancel'),
+          onPress: (): void => { this.confirmShown = false; }
+        }).layoutWeight(1)
+        PrimaryButton({
+          label: this.confirmKind === 'closeAll' ?
+            $r('app.string.records_confirm_close_all') : $r('app.string.records_confirm_clear'),
+          danger: true,
+          onPress: (): void => {
+            const kind = this.confirmKind;
+            this.confirmShown = false;
+            if (kind === 'closeAll' || kind === 'clearRecent') {
+              this.runConfirm(kind);
+            }
+          }
+        }).layoutWeight(1)
+      }
+      .width('100%')
+    }
+    .width('100%')
+    .padding({ left: PAGE_GUTTER, right: PAGE_GUTTER, top: 20, bottom: 24 })
   }
 
   private async runConfirm(kind: 'closeAll' | 'clearRecent'): Promise<void> {
@@ -708,6 +723,15 @@ export struct ConnectionsPage {
           showClose: false,
           onWillAppear: (): void => { this.actionOpen = true; },
           onDisappear: (): void => { this.actionOpen = false; this.actionRecord = undefined; }
+        })
+        Column().bindSheet($$this.confirmShown, this.ConfirmSheet, {
+          scrollSizeMode: ScrollSizeMode.CONTINUOUS,
+          height: SheetSize.FIT_CONTENT,
+          preferType: SheetType.BOTTOM,
+          systemMaterial: this.appStyle.sheetMaterial(),
+          showClose: false,
+          onWillAppear: (): void => { this.confirmationOpen = true; },
+          onDisappear: (): void => { this.confirmationOpen = false; this.confirmKind = ''; }
         })
       }
     }

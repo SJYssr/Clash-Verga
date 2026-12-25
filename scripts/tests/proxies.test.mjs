@@ -1395,6 +1395,7 @@ test('代理节点保存到本地节点库按实例身份提取、校验并处�
     const saveUrl = await sourceModule('../../entry/src/main/ets/features/proxies/ProxySaveToLibrary.ets',
       `const bridge = globalThis[Object.getOwnPropertySymbols(globalThis).find(k => k.description === 'saveProxyCoreBridge')];\n` +
       `const { fetchRuntimeProxyDefinition, validateProxyDefinitions } = bridge;\n` +
+      `const notifyBackupDataChanged = () => {};\n` +
       `import { checkProxyName, localProxyName, localProxyProblem } from ${JSON.stringify(localProxiesUrl)};\n` +
       `import { proxyText, withProxyValue } from ${JSON.stringify(schemaUrl)};\n` +
       `import { readLocalProxies, saveLocalProxy } from ${JSON.stringify(localProxyStoreUrl)};\n`);

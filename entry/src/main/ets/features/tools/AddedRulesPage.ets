@@ -25,13 +25,13 @@ import { AddedRulesEmpty } from './AddedRulesEmpty';
 import { ProfileRuleOptions } from './ProfileRuleOptions';
 import { SymbolIcon } from '../../components/SymbolIcon';
 
-function ruleBadgeText(kind: string): string {
+function ruleBadgeText(kind: string): ResourceStr {
   switch (kind) {
-    case 'DOMAIN-SUFFIX': return '后缀';
-    case 'DOMAIN': return '域名';
-    case 'DOMAIN-KEYWORD': return '词';
-    case 'DOMAIN-REGEX': return '正则';
-    case 'DOMAIN-WILDCARD': return '通配';
+    case 'DOMAIN-SUFFIX': return $r('app.string.rule_badge_suffix');
+    case 'DOMAIN': return $r('app.string.rule_badge_domain');
+    case 'DOMAIN-KEYWORD': return $r('app.string.rule_badge_keyword');
+    case 'DOMAIN-REGEX': return $r('app.string.rule_badge_regex');
+    case 'DOMAIN-WILDCARD': return $r('app.string.rule_badge_wildcard');
     case 'GEOSITE':
     case 'GEOIP':
     case 'SRC-GEOIP': return 'GEO';
@@ -42,14 +42,14 @@ function ruleBadgeText(kind: string): string {
     case 'SRC-IP-SUFFIX': return 'IP';
     case 'IP-ASN':
     case 'SRC-IP-ASN': return 'ASN';
-    case 'RULE-SET': return '规则集';
+    case 'RULE-SET': return $r('app.string.rule_badge_set');
     case 'DST-PORT':
     case 'SRC-PORT':
-    case 'IN-PORT': return '端口';
+    case 'IN-PORT': return $r('app.string.rule_badge_port');
     case 'AND':
     case 'OR':
-    case 'NOT': return '逻辑';
-    default: return '规则';
+    case 'NOT': return $r('app.string.rule_badge_logic');
+    default: return $r('app.string.rule_badge_default');
   }
 }
 

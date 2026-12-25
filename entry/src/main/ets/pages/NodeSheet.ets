@@ -96,8 +96,15 @@ export struct NodeSheet {
   @Monitor('browser.groups')
   settlePick(): void {
     this.selection.name = this.group()?.name ?? this.current;
+    if (this.picking === '') {
+      return;
+    }
     const node = this.group()?.nodes.find((candidate: ProxyNodeView): boolean => candidate.id === this.picking);
-    if (node === undefined || node.pending) {
+    if (node === undefined) {
+      this.picking = '';
+      return;
+    }
+    if (node.pending) {
       return;
     }
     this.picking = '';
@@ -138,7 +145,10 @@ export struct NodeSheet {
       return;
     }
     this.picking = node.id;
-    this.browser.choose(group.name, node.id);
+    const op = this.browser.choose(group.name, node.id);
+    if (op === '') {
+      this.picking = '';
+    }
   }
 
   private testAll(): void {
@@ -292,7 +302,7 @@ export struct NodeSheet {
         .each((item: RepeatItem<ProxyNodeView>): void => {
           ListItem() {
             NodeSheetRow({ node: item.item, subtitle: this.subtitle(item.item),
-              connected: this.conn.connected, motionEnabled: !this.reduceMotion,
+              connected: this.browser.online, motionEnabled: !this.reduceMotion,
               onPress: (): void => { this.pick(item.item); } })
           }
         })
@@ -320,11 +330,24 @@ export struct NodeSheet {
         if (!this.browser.loadError && (this.browser.loading || (!this.browser.settled && this.profileId !== ''))) {
           this.SkeletonList()
         } else {
-          Column() {
+          Column({ space: 12 }) {
             Text(this.browser.loadError ? $r('app.string.proxy_load_failed') : $r('app.string.dash_groups_empty'))
               .fontFamily(this.appStyle.fontFamily)
               .fontSize(14)
               .fontColor(this.browser.loadError ? $r('app.color.status_error') : $r('sys.color.font_secondary'))
+            if (this.browser.loadError) {
+              Button($r('app.string.action_retry'), { type: ButtonType.Capsule, buttonStyle: ButtonStyleMode.NORMAL })
+                .stateEffect(false)
+                .attributeModifier(this.appStyle.buttonLight())
+                .fontFamily(this.appStyle.fontFamily)
+                .fontSize(14)
+                .fontWeight(FontWeight.Medium)
+                .fontColor(this.appStyle.palette.brand)
+                .backgroundColor(this.appStyle.palette.brandSoft)
+                .height(36)
+                .padding({ left: 18, right: 18 })
+                .onClick((): void => { this.browser.refresh(); })
+            }
           }
           .width('100%')
           .layoutWeight(1)
@@ -403,7 +426,8 @@ struct NodeSheetRow {
   }
 
   // 嵌套代理组的名字不拆；普通节点把「【1.5x】」前缀提成小标签，名字只留线路和地区。
-  private nameParts(): NodeNameParts {
+  @Computed
+  get parts(): NodeNameParts {
     return this.node.nested ? { name: this.node.name, tag: '', multiplier: 0 } : splitNodeTag(this.node.name);
   }
 
@@ -442,7 +466,7 @@ struct NodeSheetRow {
         .width(REGION_BADGE_SIZE)
         .height(REGION_BADGE_SIZE)
         Column({ space: 1 }) {
-          Text(displayNodeText(this.nameParts().name))
+          Text(displayNodeText(this.parts.name))
             .fontFamily(this.appStyle.fontFamily)
             .fontSize(15.5)
             .lineHeight(20)
@@ -464,8 +488,8 @@ struct NodeSheetRow {
                 .textOverflow({ overflow: TextOverflow.Ellipsis })
                 .wordBreak(WordBreak.BREAK_ALL)
                 .flexShrink(1)
-              if (this.nameParts().tag !== '') {
-                NodeTagChip({ tag: this.nameParts().tag, multiplier: this.nameParts().multiplier })
+              if (this.parts.tag !== '') {
+                NodeTagChip({ tag: this.parts.tag, multiplier: this.parts.multiplier })
               }
             }
             .layoutWeight(1)

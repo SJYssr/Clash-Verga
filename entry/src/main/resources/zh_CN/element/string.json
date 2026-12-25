@@ -8053,6 +8053,42 @@
       "value": "已退出本地账号，但云端撤销授权未完成，请稍后重试"
     },
     {
+      "name": "rule_badge_suffix",
+      "value": "后缀"
+    },
+    {
+      "name": "rule_badge_domain",
+      "value": "域名"
+    },
+    {
+      "name": "rule_badge_keyword",
+      "value": "词"
+    },
+    {
+      "name": "rule_badge_regex",
+      "value": "正则"
+    },
+    {
+      "name": "rule_badge_wildcard",
+      "value": "通配"
+    },
+    {
+      "name": "rule_badge_set",
+      "value": "规则集"
+    },
+    {
+      "name": "rule_badge_port",
+      "value": "端口"
+    },
+    {
+      "name": "rule_badge_logic",
+      "value": "逻辑"
+    },
+    {
+      "name": "rule_badge_default",
+      "value": "规则"
+    },
+    {
       "name": "account_action_sync_now",
       "value": "立即与云端同步"
     },

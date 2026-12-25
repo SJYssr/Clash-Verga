@@ -763,13 +763,12 @@ export class Connection {
     this.modeError = '';
     const work = this.settingsPending.catch((): void => {}).then(async (): Promise<void> => {
       this.requireKnownHost();
+      if (this.hostState === 'running') {
+        await setMode(this.filesDir, mode);
+        await updateRuntimeOptions(this.filesDir, mode, this.allowLan);
+      }
       this.prefs?.putSync(PREF_MODE, mode);
       await this.prefs?.flush();
-      this.requireKnownHost();
-      if (this.hostState === 'running') {
-        await updateRuntimeOptions(this.filesDir, mode, this.allowLan);
-        await setMode(this.filesDir, mode);
-      }
       if (generation === this.modeGeneration) {
         this.mode = mode;
         this.invalidateRoute();

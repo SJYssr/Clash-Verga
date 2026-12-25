@@ -144,6 +144,7 @@ export struct ScriptsPage {
       return;
     }
     for (const item of remotes) {
+      if (!this.shown) { break; }
       const latest = this.snapshot.scripts.find((entry: ConfigScript): boolean => entry.id === item.id);
       if (latest !== undefined && latest.url !== '') {
         await this.sync(latest.url, latest);

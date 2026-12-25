@@ -98,6 +98,7 @@ export struct IconSetsPage {
     this.busy = true;
     try {
       for (const set of remotes) {
+        if (!this.shown) { break; }
         const latest = this.snapshot.sets.find((entry: ProfileIconSet): boolean => entry.id === set.id);
         if (latest === undefined || latest.url === '') { continue; }
         this.publish(await fetchIconSet(this.context(), this.snapshot, latest.url, latest.name, latest.id));

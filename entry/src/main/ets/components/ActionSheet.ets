@@ -11,7 +11,7 @@ export interface SheetActionItem {
 }
 
 export interface SheetObjectHeader {
-  badgeText?: string;
+  badgeText?: ResourceStr;
   badgeIcon?: Resource;
   badgeTint?: 'brand' | 'error' | 'warning' | 'neutral';
   title: ResourceStr;

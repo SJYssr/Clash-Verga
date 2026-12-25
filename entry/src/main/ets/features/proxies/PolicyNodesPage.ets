@@ -80,6 +80,14 @@ export struct PolicyNodesPage {
     this.waitingFor = this.browser.choose(group.name, node.id);
   }
 
+  private handleBack(): boolean {
+    if (this.browser.query !== '') {
+      this.browser.setQuery('');
+      return true;
+    }
+    return false;
+  }
+
   private sort(): void {
     const style = copyProxyStyle(this.browser.style);
     style.sortType = style.sortType === 'delay' ? 'none' : 'delay';
@@ -161,7 +169,8 @@ export struct PolicyNodesPage {
 
   build() {
     ScrollDestination({ customBack: true, heading: (): void => this.heading(),
-      pageShown: (): void => this.show(), pageHidden: (): void => { this.shown = false; } }) {
+      pageShown: (): void => this.show(), pageHidden: (): void => { this.shown = false; },
+      handleBack: (): boolean => this.handleBack() }) {
       ProxyActionHost({ browser: this.browser, request: this.actions, visible: this.foreground && this.shown }) {
         if (this.group !== undefined) { this.rows(this.group) }
       }

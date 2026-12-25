@@ -300,6 +300,9 @@ export class DiagnosticStats {
     this.ready = ready && valid;
     if (runtimeChanged || !this.visible || !this.ready || this.filesDir === '') {
       this.stopStream();
+    } else if (visible && this.streamState === 'failed') {
+      // 存在其他常驻消费者但流已进入 failed 终态时，重新进入页面的消费者触发一次重连恢复。
+      this.stopStream();
     }
     if (this.visible && this.ready && this.filesDir !== '' && this.socket === undefined) {
       this.startStream();

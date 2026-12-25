@@ -190,7 +190,7 @@
     },
     {
       "name": "app_title",
-      "value": "Clash verga"
+      "value": "Clash Verga"
     },
     {
       "name": "tab_home",
@@ -8071,6 +8071,42 @@
     {
       "name": "account_revoke_local_only",
       "value": "Signed out locally, but revoking HUAWEI ID authorization failed"
+    },
+    {
+      "name": "rule_badge_suffix",
+      "value": "SFX"
+    },
+    {
+      "name": "rule_badge_domain",
+      "value": "DOM"
+    },
+    {
+      "name": "rule_badge_keyword",
+      "value": "KEY"
+    },
+    {
+      "name": "rule_badge_regex",
+      "value": "REG"
+    },
+    {
+      "name": "rule_badge_wildcard",
+      "value": "WLD"
+    },
+    {
+      "name": "rule_badge_set",
+      "value": "SET"
+    },
+    {
+      "name": "rule_badge_port",
+      "value": "PRT"
+    },
+    {
+      "name": "rule_badge_logic",
+      "value": "LOG"
+    },
+    {
+      "name": "rule_badge_default",
+      "value": "RUL"
     },
     {
       "name": "account_action_sync_now",

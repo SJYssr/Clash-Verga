@@ -151,8 +151,18 @@ lint_actions() {
 
 lint_commits() {
   echo "== 提交信息"
-  # CI 传入 PR 的范围；本机默认检查当前分支相对 origin/main 的提交。
-  python3 scripts/ci/check-commits.py "${COMMIT_RANGE:-origin/main..HEAD}" || failed=1
+  # CI 传入 PR 的范围；本机优先相对 origin/main，若无则回退当前分支上游或最近一次提交。
+  local range="${COMMIT_RANGE:-}"
+  if [[ -z "$range" ]]; then
+    if git rev-parse --verify origin/main >/dev/null 2>&1; then
+      range="origin/main..HEAD"
+    elif git rev-parse --verify '@{upstream}' >/dev/null 2>&1; then
+      range='@{upstream}..HEAD'
+    else
+      range="HEAD~1..HEAD"
+    fi
+  fi
+  python3 scripts/ci/check-commits.py "$range" || failed=1
 }
 
 GOVULNCHECK_VERSION="v1.9.0"

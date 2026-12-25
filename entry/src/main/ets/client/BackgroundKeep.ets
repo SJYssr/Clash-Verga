@@ -53,6 +53,8 @@ export class BackgroundKeep {
   private wanted: boolean = false;
   private removedByUser: boolean = false;
   private task?: backgroundTaskManager.ContinuousTaskNotification;
+  // 记录启动当前长时任务的 Ability 上下文，避免卡片与主界面先后调用 restore() 后用错上下文停止任务。
+  private taskContext?: common.UIAbilityContext;
   private activeChannel?: BackgroundKeepChannel;
   private agent?: WantAgent;
   private timer: number = -1;
@@ -238,6 +240,7 @@ export class BackgroundKeep {
       try {
         const task = await backgroundTaskManager.startBackgroundRunning(context, ['taskKeeping'], agent);
         this.task = task;
+        this.taskContext = context;
         this.activeChannel = 'taskKeeping';
         this.state = 'active';
         hilog.info(DOMAIN, TAG, 'continuous task started (taskKeeping)');
@@ -258,6 +261,7 @@ export class BackgroundKeep {
     try {
       const task = await backgroundTaskManager.startBackgroundRunning(context, ['dataTransfer'], agent);
       this.task = task;
+      this.taskContext = context;
       this.activeChannel = 'dataTransfer';
       this.state = 'active';
       hilog.info(DOMAIN, TAG, 'continuous task started (dataTransfer)');
@@ -274,15 +278,17 @@ export class BackgroundKeep {
     clearInterval(this.timer);
     this.timer = -1;
     this.task = undefined;
+    this.taskContext = undefined;
     this.activeChannel = undefined;
     this.lastTrafficText = '';
     this.suspendReason = 0;
   }
 
   private async stop(context: common.UIAbilityContext): Promise<void> {
+    const owner = this.taskContext ?? context;
     this.clearTask();
     try {
-      await backgroundTaskManager.stopBackgroundRunning(context);
+      await backgroundTaskManager.stopBackgroundRunning(owner);
       hilog.info(DOMAIN, TAG, 'continuous task stopped');
     } catch (error) {
       hilog.warn(DOMAIN, TAG, 'continuous task stop failed %{public}d', (error as BusinessError).code ?? -1);

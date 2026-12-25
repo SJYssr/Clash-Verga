@@ -149,6 +149,7 @@ export struct RuleSetsPage {
     let synced = 0;
     try {
       for (const item of remotes) {
+        if (!this.shown) { break; }
         const latest = this.catalog.items.find((entry: RuleSetItem): boolean => entry.id === item.id);
         if (latest === undefined || latest.url === '') { continue; }
         this.publish(await changeRuleSets(this.context(), this.catalog, 'sync', latest));
