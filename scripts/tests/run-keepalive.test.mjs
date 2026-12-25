@@ -66,7 +66,10 @@ function createKeepFixture(options = {}) {
     intervals: [],
     clearedIntervals: [],
     listeners: new Map(),
-    nextTaskId: 10
+    nextTaskId: 10,
+    rxBytes: options.rxBytes ?? 2048,
+    txBytes: options.txBytes ?? 1024,
+    now: options.now ?? 1_700_000_000_000
   };
   let nextTimer = 1;
   const prefs = {
@@ -135,8 +138,8 @@ function createKeepFixture(options = {}) {
     },
     '@kit.NetworkKit': {
       statistics: {
-        async getIfaceRxBytes() { return 2048; },
-        async getIfaceTxBytes() { return 1024; }
+        async getIfaceRxBytes() { return env.rxBytes; },
+        async getIfaceTxBytes() { return env.txBytes; }
       }
     },
     '@kit.NotificationKit': {
@@ -175,6 +178,7 @@ function createKeepFixture(options = {}) {
       }
     }
   }, {
+    Date: { now: () => env.now },
     setInterval(fn, ms) {
       const id = nextTimer++;
       env.intervals.push({ id, fn, ms });
@@ -209,11 +213,44 @@ test('通知保活仅维持单条常驻实况窗且不传 progressValue，避免
   assert.equal(want.abilityName, 'EntryAbility');
 
   assert.equal(env.intervals.length, 1);
+  assert.equal(env.intervals[0].ms, 1000);
+  assert.equal(live.content.systemLiveView.text, '↑ 0 B/s  ↓ 0 B/s');
+  // 1 秒后上传增加 1.5 KB、下载增加 12 KB：通知实时更新为当前上下行网速。
+  env.now += 1000;
+  env.txBytes += 1536;
+  env.rxBytes += 12288;
   env.intervals[0].fn();
   await flushQueue();
   assert.equal(statusRequests(env).length, 0);
   assert.equal(env.published.filter(request => request.id === live.id).length, 2);
   assert.equal('progressValue' in env.published[1].template.data, false);
+  assert.equal(env.published[1].content.systemLiveView.text, '↑ 1.5 KB/s  ↓ 12 KB/s');
+  assert.equal(keep.lastTrafficText, '↑ 1.5 KB/s  ↓ 12 KB/s');
+
+  // 无新增流量回落 0 B/s 发布一次；连续静止 1 秒内跳过冗余发布，满 5 分钟再发一次保活心跳。
+  env.now += 1000;
+  env.intervals[0].fn();
+  await flushQueue();
+  assert.equal(env.published.length, 3);
+  assert.equal(env.published[2].content.systemLiveView.text, '↑ 0 B/s  ↓ 0 B/s');
+
+  env.now += 1000;
+  env.intervals[0].fn();
+  await flushQueue();
+  assert.equal(env.published.length, 3);
+
+  env.now += 5 * 60 * 1000;
+  env.intervals[0].fn();
+  await flushQueue();
+  assert.equal(env.published.length, 4);
+
+  // 隧道重建计数器归零时，速率安全归零不出现负数或异常尖峰。
+  env.now += 1000;
+  env.rxBytes = 512;
+  env.txBytes = 256;
+  env.intervals[0].fn();
+  await flushQueue();
+  assert.equal(keep.lastTrafficText, '↑ 0 B/s  ↓ 0 B/s');
 
   keep.sync(false);
   await flushQueue();
@@ -342,7 +379,7 @@ test('计算任务被拒时自动回退到通知保活，外部授权后回前�
   assert.equal(env.published.length, 1);
   assert.equal(env.published[0].tapDismissed, false);
   assert.equal('actionButtons' in env.published[0], false);
-  assert.equal(keep.lastTrafficText, '↑ 1.0 KB  ↓ 2.0 KB');
+  assert.equal(keep.lastTrafficText, '↑ 0 B/s  ↓ 0 B/s');
   assert.equal(env.intervals.length, 1);
 });
 
