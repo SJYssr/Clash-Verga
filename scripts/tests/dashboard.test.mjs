@@ -915,9 +915,42 @@ try {
   const resumedThirdSocket = sockets.at(-1);
   clock.now += 1000;
   resumedThirdSocket.emit({ up: 50, down: 90 });
-  assert.equal(resumedTraffic.samples.length, 1, '离开超过 1 分钟后应清空旧曲线重新起画');
+  assert.equal(resumedTraffic.samples.length, 1, '离开超过 1 分钟且无内核历史回填时应清空旧曲线重新起画');
   assert.equal(resumedTraffic.samples[0].available, true);
   resumedTraffic.stop('card');
+
+  // 冷启动或久离重进时，/arkclash/traffic 首帧携带最近 30 秒历史曲线直接回填并衔接后续实时推送。
+  const hydratedTraffic = new Traffic();
+  hydratedTraffic.start('/unused', 'dashboard-hero');
+  const hydratedSocket = sockets.at(-1);
+  assert.equal(hydratedSocket.route, '/arkclash/traffic');
+  clock.now = 500000;
+  const serverHistory = [];
+  for (let i = 0; i < 30; i++) {
+    // 故意混入毫秒抖动（+/-30ms）验证秒槽对齐不产生假断档。
+    serverHistory.push({ timestamp: 470000 + i * 1000 + (i % 2 === 0 ? -25 : 30), up: (i + 1) * 100, down: (i + 1) * 200 });
+  }
+  hydratedSocket.emit({ up: 3000, down: 6000, upTotal: 90000, downTotal: 180000, history: serverHistory });
+  assert.equal(hydratedTraffic.samples.length, HISTORY_SIZE, '首帧应直接回填满 30 秒历史曲线');
+  assert.ok(hydratedTraffic.samples.every((sample) => sample.available), '回填历史不得因毫秒抖动出现假断档');
+  assert.equal(hydratedTraffic.samples[0].capturedAt, serverHistory[0].timestamp);
+  assert.equal(hydratedTraffic.samples.at(-1).capturedAt, serverHistory.at(-1).timestamp);
+  assert.equal((chart.dashboardTrafficGraph(hydratedTraffic.samples, false, 290, 56).line.match(/M/g) ?? []).length, 1);
+  clock.now += 1000;
+  hydratedSocket.emit({ up: 3500, down: 7000, upTotal: 93500, downTotal: 187000 });
+  assert.equal(hydratedTraffic.samples.length, HISTORY_SIZE);
+  assert.equal(hydratedTraffic.samples.at(-1).up, 3500);
+  assert.equal(hydratedTraffic.samples.at(-1).timestamp - hydratedTraffic.samples.at(-2).timestamp, 1000);
+  // 后台久停导致过期后，前台再次 start 应重连套接字拉取最新历史而非停在过期态。
+  clock.now += 5000; for (const callback of timers.values()) { callback(); }
+  assert.equal(hydratedTraffic.stale, true);
+  let stoppedCount = 0;
+  const origStop = hydratedSocket.stop.bind(hydratedSocket);
+  hydratedSocket.stop = () => { stoppedCount++; origStop(); };
+  hydratedTraffic.start('/unused', 'dashboard-hero');
+  assert.equal(stoppedCount, 1);
+  assert.equal(hydratedSocket.active, true);
+  hydratedTraffic.stop('dashboard-hero');
 
   const duplicate = appendTrafficSample([{ timestamp: 1000, up: 2, down: 3, available: true }],
     { timestamp: 1900, up: 8, down: 9, available: true });

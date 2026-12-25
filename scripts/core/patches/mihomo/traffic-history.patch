@@ -1,0 +1,105 @@
+--- a/tunnel/statistic/manager.go
++++ b/tunnel/statistic/manager.go
+@@ -34,6 +34,7 @@
+ 	downloadTotal atomic.Int64
+ 	pid           int32
+ 	memory        uint64
++	history       trafficHistoryRing
+ }
+ 
+ func (m *Manager) Join(c Tracker) {
+@@ -112,14 +113,18 @@
+ 	m.downloadTemp.Store(0)
+ 	m.downloadBlip.Store(0)
+ 	m.downloadTotal.Store(0)
++	m.history.reset()
+ }
+ 
+ func (m *Manager) handle() {
+ 	ticker := time.NewTicker(time.Second)
+ 
+ 	for range ticker.C {
+-		m.uploadBlip.Store(m.uploadTemp.Swap(0))
+-		m.downloadBlip.Store(m.downloadTemp.Swap(0))
++		up := m.uploadTemp.Swap(0)
++		down := m.downloadTemp.Swap(0)
++		m.uploadBlip.Store(up)
++		m.downloadBlip.Store(down)
++		recordManagerTick(m, up, down)
+ 	}
+ }
+ 
+--- /dev/null
++++ b/tunnel/statistic/history.go
+@@ -0,0 +1,71 @@
++package statistic
++
++import (
++	"sync"
++	"time"
++)
++
++const trafficHistorySize = 30
++
++// TrafficSample 是内核按秒记录的一条瞬时上下行速率样本（字节/秒）。
++type TrafficSample struct {
++	Timestamp int64 `json:"timestamp"`
++	Up        int64 `json:"up"`
++	Down      int64 `json:"down"`
++}
++
++type trafficHistoryRing struct {
++	mu      sync.RWMutex
++	samples [trafficHistorySize]TrafficSample
++	next    int
++	count   int
++}
++
++func (r *trafficHistoryRing) record(nowMs, up, down int64) {
++	r.mu.Lock()
++	r.samples[r.next] = TrafficSample{Timestamp: nowMs, Up: up, Down: down}
++	r.next = (r.next + 1) % trafficHistorySize
++	if r.count < trafficHistorySize {
++		r.count++
++	}
++	r.mu.Unlock()
++}
++
++func (r *trafficHistoryRing) reset() {
++	r.mu.Lock()
++	r.next = 0
++	r.count = 0
++	r.mu.Unlock()
++}
++
++func (r *trafficHistoryRing) snapshot(sinceMs int64) []TrafficSample {
++	r.mu.RLock()
++	defer r.mu.RUnlock()
++	if r.count == 0 {
++		return nil
++	}
++	start := (r.next - r.count + trafficHistorySize) % trafficHistorySize
++	out := make([]TrafficSample, 0, r.count)
++	for i := 0; i < r.count; i++ {
++		sample := r.samples[(start+i)%trafficHistorySize]
++		if sinceMs > 0 && sample.Timestamp < sinceMs {
++			continue
++		}
++		out = append(out, sample)
++	}
++	return out
++}
++
++// RecordTrafficSample 供默认统计器与宿主测试记录每秒速率快照。
++func (m *Manager) RecordTrafficSample(nowMs, up, down int64) {
++	m.history.record(nowMs, up, down)
++}
++
++// TrafficHistory 返回自 sinceMs 起最近 30 秒按时间升序排列的速率样本。
++func (m *Manager) TrafficHistory(sinceMs int64) []TrafficSample {
++	return m.history.snapshot(sinceMs)
++}
++
++func recordManagerTick(m *Manager, up, down int64) {
++	m.history.record(time.Now().UnixMilli(), up, down)
++}

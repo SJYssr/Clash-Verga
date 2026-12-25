@@ -5,11 +5,18 @@ const SAMPLE_MS = 1000;
 const STALE_MS = 3500;
 const RESUME_CONTINUOUS_MS = 60000;
 
+interface TrafficHistoryEntry {
+  timestamp: number;
+  up: number;
+  down: number;
+}
+
 interface TrafficMessage {
   up: number;
   down: number;
   upTotal?: number;
   downTotal?: number;
+  history?: TrafficHistoryEntry[];
 }
 
 export interface TrafficSample {
@@ -67,8 +74,9 @@ export class Traffic {
   start(filesDir: string, consumer: string = 'shell'): void {
     this.consumers.add(consumer);
     if (this.renderTimer !== -1) {
-      // 内核刚启动或重试耗尽后，新的订阅方进来时重新拉起已断开的套接字。
-      if (this.socket !== undefined && !this.socket.active) {
+      // 内核刚启动、重试耗尽或后台久停超时后，重新拉起套接字并由首帧回填最近 30 秒历史曲线。
+      if (this.socket !== undefined && (!this.socket.active || (this.sampledAt > 0 && this.stale))) {
+        this.socket.stop();
         this.socket.start(filesDir);
       }
       return;
@@ -79,7 +87,7 @@ export class Traffic {
     }
     this.startedAt = Date.now();
     const generation = ++this.generation;
-    this.socket = new ControllerSocket('/traffic', (text: string): void => {
+    this.socket = new ControllerSocket('/arkclash/traffic', (text: string): void => {
       if (generation === this.generation) {
         this.receive(text);
       }
@@ -144,6 +152,27 @@ export class Traffic {
     return lastBucket + Math.max(2, Math.round(elapsed / SAMPLE_MS)) * SAMPLE_MS;
   }
 
+  private hydrateHistory(entries: TrafficHistoryEntry[]): TrafficSample[] {
+    const valid = entries.filter((entry: TrafficHistoryEntry): boolean =>
+      Number.isFinite(entry.timestamp) && entry.timestamp > 0 &&
+      Number.isFinite(entry.up) && entry.up >= 0 &&
+      Number.isFinite(entry.down) && entry.down >= 0);
+    if (valid.length === 0) {
+      return [];
+    }
+    const tail = valid.slice(-HISTORY_SIZE);
+    // 内核每秒节拍允许毫秒级抖动，按连续秒槽对齐避免误插断档，同时保留真实采样时间供长按查阅。
+    const endBucket = Math.floor(tail[tail.length - 1].timestamp / SAMPLE_MS) * SAMPLE_MS;
+    const startBucket = endBucket - (tail.length - 1) * SAMPLE_MS;
+    return tail.map((entry: TrafficHistoryEntry, index: number): TrafficSample => ({
+      timestamp: startBucket + index * SAMPLE_MS,
+      capturedAt: entry.timestamp,
+      up: entry.up,
+      down: entry.down,
+      available: true
+    }));
+  }
+
   private receive(text: string): void {
     if (this.consumers.size === 0) {
       return;
@@ -156,10 +185,18 @@ export class Traffic {
       const now = Date.now();
       const resumed = this.pausedFromStop;
       this.pausedFromStop = false;
-      if (resumed && this.receivedAt > 0 && now - this.receivedAt >= RESUME_CONTINUOUS_MS) {
-        this.samples = [];
+      const hydrated = Array.isArray(message.history) ? this.hydrateHistory(message.history) : [];
+      if (hydrated.length > 0) {
+        this.samples = hydrated;
+      } else {
+        if (resumed && this.receivedAt > 0 && now - this.receivedAt >= RESUME_CONTINUOUS_MS) {
+          this.samples = [];
+        }
+        const timestamp = this.sampleTimestamp(now, resumed);
+        this.samples = appendTrafficSample(this.samples, {
+          timestamp: timestamp, capturedAt: now, up: message.up, down: message.down, available: true
+        });
       }
-      const timestamp = this.sampleTimestamp(now, resumed);
       this.receivedAt = now;
       this.up = message.up;
       this.down = message.down;
@@ -170,9 +207,6 @@ export class Traffic {
       if (message.downTotal !== undefined && Number.isFinite(message.downTotal) && message.downTotal >= 0) {
         this.downTotal = message.downTotal;
       }
-      this.samples = appendTrafficSample(this.samples, {
-        timestamp: timestamp, capturedAt: now, up: message.up, down: message.down, available: true
-      });
       this.sampledAt = now;
       this.stale = false;
       this.error = false;

@@ -122,7 +122,7 @@ export struct DashboardHero {
   }
 
   @Monitor('visible', 'profileId', 'conn.routeRevision', 'conn.forward', 'conn.mode', 'conn.sessionMode', 'conn.state',
-    'conn.intent', 'conn.tunAttached', 'conn.coreReady', 'conn.vpnCreated')
+    'conn.intent', 'conn.tunAttached', 'conn.coreReady', 'conn.vpnCreated', 'conn.hostState')
   sync(): void {
     if (!this.appeared) { return; }
     if (this.visible && this.conn.connected) {
@@ -130,7 +130,8 @@ export struct DashboardHero {
     } else {
       this.stats.stop('dashboard-hero');
     }
-    if (this.conn.forward === 'stopped' && this.conn.intent === 'stopped') {
+    // 仅在宿主已确认非 unknown 且停止转发时清空曲线，避免冷启动首次检查前误清空历史或保活订阅。
+    if (this.conn.hostState !== 'unknown' && this.conn.forward === 'stopped' && this.conn.intent === 'stopped') {
       this.stats.reset();
     }
     this.syncClock();
