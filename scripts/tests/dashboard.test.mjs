@@ -849,8 +849,19 @@ try {
   assert.equal(traffic.down, 84);
   clock.now += 5000; for (const callback of timers.values()) { callback(); }
   assert.equal(traffic.stale, true, '重连后长时间无推送仍应标记过期');
+  const listenerEvents = [];
+  traffic.addSpeedListener('keepalive', (up, down) => listenerEvents.push([up, down]));
+  resumedSocket.active = false;
+  traffic.start('/unused', 'keepalive');
+  assert.equal(resumedSocket.active, true, '套接字断开后再次 start 应主动拉起');
+  clock.now += 1000;
+  resumedSocket.emit({ up: 512, down: 2048 });
+  clock.now += 5000; for (const callback of timers.values()) { callback(); }
   traffic.stop('card');
+  traffic.stop('keepalive');
   traffic.reset(); assert.equal(traffic.upTotal, 0); assert.equal(traffic.samples.length, 0); assert.equal(traffic.stale, true);
+  assert.deepEqual(listenerEvents, [[512, 2048], [0, 0], [0, 0]]);
+  traffic.removeSpeedListener('keepalive');
 
   // 跨整秒边界抖动（如 10.995s -> 12.015s -> 12.990s -> 14.020s）不得被误判为断档或覆写丢点。
   const jitter = new Traffic();

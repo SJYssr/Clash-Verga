@@ -736,6 +736,8 @@ export class Connection {
     this.routeRevision = `${this.bootId}/${this.revision}/${this.routeEpoch}`;
     if (status.running && !switching && !this.recovering) {
       this.setWantConnected(status.intent === 'started');
+    } else if (status.running && this.wantConnected) {
+      backgroundKeep.sync(true);
     }
     if (status.running && this.context !== undefined) {
       vpnHostBinding.bind(this.context, status.bootId);

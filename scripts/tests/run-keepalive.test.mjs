@@ -67,9 +67,38 @@ function createKeepFixture(options = {}) {
     clearedIntervals: [],
     listeners: new Map(),
     nextTaskId: 10,
-    rxBytes: options.rxBytes ?? 2048,
-    txBytes: options.txBytes ?? 1024,
+    trafficStarts: [],
+    trafficStops: [],
+    trafficListeners: new Map(),
+    trafficUp: options.trafficUp ?? 0,
+    trafficDown: options.trafficDown ?? 0,
+    trafficStale: options.trafficStale ?? true,
     now: options.now ?? 1_700_000_000_000
+  };
+  const trafficStub = {
+    get up() { return env.trafficUp; },
+    get down() { return env.trafficDown; },
+    get stale() { return env.trafficStale; },
+    start(filesDir, consumer) {
+      env.trafficStarts.push({ filesDir, consumer });
+    },
+    stop(consumer) {
+      env.trafficStops.push(consumer);
+    },
+    addSpeedListener(id, listener) {
+      env.trafficListeners.set(id, listener);
+    },
+    removeSpeedListener(id) {
+      env.trafficListeners.delete(id);
+    }
+  };
+  env.emitTraffic = (up, down) => {
+    env.trafficUp = up;
+    env.trafficDown = down;
+    env.trafficStale = false;
+    for (const listener of env.trafficListeners.values()) {
+      listener(up, down);
+    }
   };
   let nextTimer = 1;
   const prefs = {
@@ -81,6 +110,7 @@ function createKeepFixture(options = {}) {
     async flush() {}
   };
   const abilityContext = {
+    filesDir: '/isolated-keep',
     applicationInfo: { name: 'io.verge.harmony.client' },
     resourceManager: {
       getStringByNameSync(name, ...args) {
@@ -136,12 +166,7 @@ function createKeepFixture(options = {}) {
         }
       }
     },
-    '@kit.NetworkKit': {
-      statistics: {
-        async getIfaceRxBytes() { return env.rxBytes; },
-        async getIfaceTxBytes() { return env.txBytes; }
-      }
-    },
+    './Traffic': { traffic: trafficStub },
     '@kit.NotificationKit': {
       notificationManager: {
         SlotType, ContentType,
@@ -213,48 +238,80 @@ test('通知保活仅维持单条常驻实况窗且不传 progressValue，避免
   assert.equal(want.abilityName, 'EntryAbility');
 
   assert.equal(env.intervals.length, 1);
-  assert.equal(env.intervals[0].ms, 1000);
+  assert.equal(env.intervals[0].ms, 5 * 60 * 1000);
   assert.equal(live.content.systemLiveView.text, '↑ 0 B/s  ↓ 0 B/s');
-  // 1 秒后上传增加 1.5 KB、下载增加 12 KB：通知实时更新为当前上下行网速。
+  assert.ok(env.trafficStarts.length >= 1);
+  assert.deepEqual(env.trafficStarts.at(-1), { filesDir: '/isolated-keep', consumer: 'keepalive' });
+  assert.equal(env.trafficListeners.has('keepalive'), true);
+
+  // 内核推送实时上下行网速：通知立即更新，无需等待定时器。
   env.now += 1000;
-  env.txBytes += 1536;
-  env.rxBytes += 12288;
-  env.intervals[0].fn();
+  env.emitTraffic(1536, 12288);
   await flushQueue();
   assert.equal(statusRequests(env).length, 0);
   assert.equal(env.published.filter(request => request.id === live.id).length, 2);
   assert.equal('progressValue' in env.published[1].template.data, false);
   assert.equal(env.published[1].content.systemLiveView.text, '↑ 1.5 KB/s  ↓ 12 KB/s');
+  assert.equal(env.published[1].template.data.fileName, '↑ 1.5 KB/s  ↓ 12 KB/s');
   assert.equal(keep.lastTrafficText, '↑ 1.5 KB/s  ↓ 12 KB/s');
 
-  // 无新增流量回落 0 B/s 发布一次；连续静止 1 秒内跳过冗余发布，满 5 分钟再发一次保活心跳。
+  // 流量回落 0 B/s 发布一次；连续静止推送跳过冗余发布，满 5 分钟心跳再发布并复检订阅。
   env.now += 1000;
-  env.intervals[0].fn();
+  env.emitTraffic(0, 0);
   await flushQueue();
   assert.equal(env.published.length, 3);
   assert.equal(env.published[2].content.systemLiveView.text, '↑ 0 B/s  ↓ 0 B/s');
 
   env.now += 1000;
-  env.intervals[0].fn();
+  env.emitTraffic(0, 0);
   await flushQueue();
   assert.equal(env.published.length, 3);
 
+  const startsBeforeHeartbeat = env.trafficStarts.length;
   env.now += 5 * 60 * 1000;
   env.intervals[0].fn();
   await flushQueue();
   assert.equal(env.published.length, 4);
+  assert.equal(env.trafficStarts.length, startsBeforeHeartbeat + 1);
 
-  // 隧道重建计数器归零时，速率安全归零不出现负数或异常尖峰。
+  // 异常负值或 NaN 安全归零，不出现负数或异常展示。
   env.now += 1000;
-  env.rxBytes = 512;
-  env.txBytes = 256;
-  env.intervals[0].fn();
+  env.emitTraffic(-100, Number.NaN);
   await flushQueue();
   assert.equal(keep.lastTrafficText, '↑ 0 B/s  ↓ 0 B/s');
 
   keep.sync(false);
   await flushQueue();
   assert.equal(keep.running, false);
+  assert.equal(env.trafficListeners.has('keepalive'), false);
+  assert.deepEqual(env.trafficStops, ['keepalive']);
+});
+
+test('发布进行中收到新网速样本时合并补发，不会停留在过期速率', async () => {
+  let releasePublish;
+  let blockSecond = true;
+  const { env, keep } = createKeepFixture({
+    saved: { backgroundKeep: true },
+    async onLivePublish(request) {
+      if (blockSecond && request.content.systemLiveView.text === '↑ 1.0 KB/s  ↓ 2.0 KB/s') {
+        blockSecond = false;
+        await new Promise(resolve => { releasePublish = resolve; });
+      }
+    }
+  });
+  keep.sync(true);
+  await flushQueue();
+  assert.equal(env.published.length, 1);
+
+  env.emitTraffic(1024, 2048);
+  await flushQueue();
+  env.emitTraffic(0, 0);
+  releasePublish();
+  await flushQueue();
+
+  assert.equal(env.published.length, 3);
+  assert.equal(env.published[2].content.systemLiveView.text, '↑ 0 B/s  ↓ 0 B/s');
+  assert.equal(keep.lastTrafficText, '↑ 0 B/s  ↓ 0 B/s');
 });
 
 test('若系统版本要求 downloadTemplate 携带 progressValue，则降级传 0 维持常驻而不传 100', async () => {
@@ -292,14 +349,20 @@ test('长时任务暂停、恢复与取消时准确更新运行状态', async ()
   await flushQueue();
   assert.equal(keep.state, 'suspended');
   assert.equal(keep.running, false);
+  assert.equal(env.trafficListeners.has('keepalive'), false);
+  assert.deepEqual(env.trafficStops, ['keepalive']);
+  const startsBeforeActive = env.trafficStarts.length;
   env.listeners.get('continuousTaskActive')({ id });
   await flushQueue();
   assert.equal(keep.state, 'active');
   assert.equal(keep.running, true);
+  assert.equal(env.trafficListeners.has('keepalive'), true);
+  assert.equal(env.trafficStarts.length, startsBeforeActive + 1);
   env.listeners.get('continuousTaskCancel')({ id, reason: 2 });
   await flushQueue();
   assert.equal(keep.state, 'removed');
   assert.equal(keep.running, false);
+  assert.equal(env.trafficListeners.has('keepalive'), false);
 });
 
 test('用户拒绝通知后不强跳系统设置，重新开启保活可再次申请并只发布单条常驻通知', async () => {

@@ -21,6 +21,8 @@ export interface TrafficSample {
   available: boolean;
 }
 
+export type TrafficSpeedListener = (up: number, down: number) => void;
+
 export function appendTrafficSample(history: TrafficSample[], sample: TrafficSample): TrafficSample[] {
   const bucket = Math.floor(sample.timestamp / SAMPLE_MS) * SAMPLE_MS;
   const points = history.filter((point: TrafficSample): boolean => point.timestamp > bucket - HISTORY_SIZE * SAMPLE_MS &&
@@ -46,6 +48,7 @@ export class Traffic {
   @Trace sampledAt: number = 0;
   @Trace error: boolean = false;
   private consumers: Set<string> = new Set<string>();
+  private speedListeners: Map<string, TrafficSpeedListener> = new Map<string, TrafficSpeedListener>();
   private receivedAt: number = 0;
   private startedAt: number = 0;
   private pausedFromStop: boolean = false;
@@ -53,9 +56,21 @@ export class Traffic {
   private generation: number = 0;
   private socket?: ControllerSocket;
 
+  addSpeedListener(id: string, listener: TrafficSpeedListener): void {
+    this.speedListeners.set(id, listener);
+  }
+
+  removeSpeedListener(id: string): void {
+    this.speedListeners.delete(id);
+  }
+
   start(filesDir: string, consumer: string = 'shell'): void {
     this.consumers.add(consumer);
     if (this.renderTimer !== -1) {
+      // 内核刚启动或重试耗尽后，新的订阅方进来时重新拉起已断开的套接字。
+      if (this.socket !== undefined && !this.socket.active) {
+        this.socket.start(filesDir);
+      }
       return;
     }
     // 已有历史采样时保留上次速率，避免回前台重连瞬间闪成“—”；超时未收到推送再转过期。
@@ -103,6 +118,7 @@ export class Traffic {
     this.samples = [];
     this.stale = true;
     this.error = false;
+    this.notifySpeedListeners(0, 0);
   }
 
   get consumerCount(): number {
@@ -160,6 +176,7 @@ export class Traffic {
       this.sampledAt = now;
       this.stale = false;
       this.error = false;
+      this.notifySpeedListeners(message.up, message.down);
     } catch (e) {
       this.error = true;
       this.stale = true;
@@ -169,8 +186,18 @@ export class Traffic {
   private checkStale(): void {
     const anchor = Math.max(this.receivedAt, this.startedAt);
     if (anchor > 0 && Date.now() - anchor > STALE_MS) {
+      const wasStale = this.stale;
       this.stale = true;
+      if (!wasStale) {
+        this.notifySpeedListeners(0, 0);
+      }
     }
+  }
+
+  private notifySpeedListeners(up: number, down: number): void {
+    this.speedListeners.forEach((listener: TrafficSpeedListener): void => {
+      listener(up, down);
+    });
   }
 }
 

@@ -2,20 +2,19 @@ import { AbilityConstant, common, wantAgent, WantAgent } from '@kit.AbilityKit';
 import { preferences } from '@kit.ArkData';
 import { BusinessError } from '@kit.BasicServicesKit';
 import { backgroundTaskManager } from '@kit.BackgroundTasksKit';
-import { statistics } from '@kit.NetworkKit';
 import { notificationManager } from '@kit.NotificationKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
+import { traffic } from './Traffic';
 
 const DOMAIN = 0x0A11;
 const TAG = 'BackgroundKeep';
 const PREF_KEEP = 'backgroundKeep';
-const TUN_NAME = 'vpn-tun';
+const TRAFFIC_CONSUMER = 'keepalive';
 // 旧版额外发布的状态栏通知 ID 与标签，启动时做一次性清理避免升级后残留重复通知。
 const LEGACY_STATUS_ID = 0x5647;
 const LEGACY_STATUS_LABEL = 'verga.connection';
 const NOTIFICATION_NOT_FOUND = 1600007;
-// 实时网速采样周期（1 秒）与长时任务保活心跳上限（系统要求 10 分钟内至少更新一次通知）。
-const SPEED_INTERVAL_MS = 1000;
+// 长时任务保活心跳上限（系统要求 10 分钟内至少更新一次通知）。
 const KEEPALIVE_HEARTBEAT_MS = 5 * 60 * 1000;
 // 刚收到严重内存压力时推迟恢复，避免新宿主启动峰值再次触发回收。
 const PRESSURE_DELAY_MS = 30000;
@@ -65,12 +64,14 @@ export class BackgroundKeep {
   private work: Promise<void> = Promise.resolve();
   private listening: boolean = false;
   private pressureUntil: number = 0;
-  private lastRxBytes: number = -1;
-  private lastTxBytes: number = -1;
-  private lastSampleAt: number = 0;
+  private latestUp: number = 0;
+  private latestDown: number = 0;
+  private trafficAttached: boolean = false;
   private lastPublishedText: string = '';
   private lastPublishedAt: number = 0;
   private publishing: boolean = false;
+  private pendingPublish: boolean = false;
+  private pendingForce: boolean = false;
   private requiresProgressValue: boolean = false;
 
   get running(): boolean {
@@ -122,7 +123,8 @@ export class BackgroundKeep {
 
   foreground(): void {
     this.refreshNotificationStatus().then((): void => {
-      if (this.enabled && (this.state === 'stopped' || this.state === 'failed' || this.permissionMissing)) {
+      if (this.enabled && (this.state === 'stopped' || this.state === 'failed' || this.permissionMissing ||
+        (this.running && this.activeChannel === 'dataTransfer'))) {
         this.reconcile();
       }
     }).catch((): void => {});
@@ -230,6 +232,8 @@ export class BackgroundKeep {
     if (this.task === undefined) {
       this.suspendReason = 0;
       await this.start(context);
+    } else if (this.activeChannel === 'dataTransfer' && this.state === 'active') {
+      this.attachTraffic(context);
     }
   }
 
@@ -275,30 +279,88 @@ export class BackgroundKeep {
       this.taskContext = context;
       this.activeChannel = 'dataTransfer';
       this.state = 'active';
+      this.latestUp = !traffic.stale && Number.isFinite(traffic.up) && traffic.up > 0 ? traffic.up : 0;
+      this.latestDown = !traffic.stale && Number.isFinite(traffic.down) && traffic.down > 0 ? traffic.down : 0;
       hilog.info(DOMAIN, TAG, 'continuous task started (dataTransfer)');
-      await this.publish();
+      await this.publish(true);
+      this.attachTraffic(context);
       clearInterval(this.timer);
-      this.timer = setInterval((): void => { this.publish(); }, SPEED_INTERVAL_MS);
+      this.timer = setInterval((): void => { this.heartbeat(); }, KEEPALIVE_HEARTBEAT_MS);
     } catch (error) {
       this.state = 'failed';
       hilog.warn(DOMAIN, TAG, 'continuous task refused %{public}d', (error as BusinessError).code ?? -1);
     }
   }
 
+  // 直接订阅内核 /traffic 推送（由 mihomo 按 1 秒推送实时速率），避免虚拟网卡 vpn-tun 在系统流量统计中读不到计数。
+  private attachTraffic(context: common.UIAbilityContext): void {
+    if (this.task === undefined || this.activeChannel !== 'dataTransfer' || this.state !== 'active') {
+      return;
+    }
+    traffic.addSpeedListener(TRAFFIC_CONSUMER, (up: number, down: number): void => {
+      this.onTrafficSample(up, down);
+    });
+    this.trafficAttached = true;
+    const filesDir = context.filesDir ?? '';
+    if (filesDir !== '') {
+      traffic.start(filesDir, TRAFFIC_CONSUMER);
+    }
+  }
+
+  private detachTraffic(): void {
+    traffic.removeSpeedListener(TRAFFIC_CONSUMER);
+    if (this.trafficAttached) {
+      this.trafficAttached = false;
+      traffic.stop(TRAFFIC_CONSUMER);
+    }
+  }
+
+  private onTrafficSample(up: number, down: number): void {
+    this.latestUp = Number.isFinite(up) && up > 0 ? up : 0;
+    this.latestDown = Number.isFinite(down) && down > 0 ? down : 0;
+    this.schedulePublish(false);
+  }
+
+  private heartbeat(): void {
+    const context = this.context;
+    if (context === undefined || this.task === undefined || this.activeChannel !== 'dataTransfer' ||
+      this.state !== 'active') {
+      return;
+    }
+    this.attachTraffic(context);
+    this.schedulePublish(true);
+  }
+
+  private schedulePublish(force: boolean): void {
+    if (this.task === undefined || this.activeChannel !== 'dataTransfer' || this.state !== 'active') {
+      return;
+    }
+    if (this.publishing) {
+      this.pendingPublish = true;
+      if (force) {
+        this.pendingForce = true;
+      }
+      return;
+    }
+    this.publish(force).catch((): void => {});
+  }
+
   private clearTask(): void {
     clearInterval(this.timer);
     this.timer = -1;
+    this.detachTraffic();
     this.task = undefined;
     this.taskContext = undefined;
     this.activeChannel = undefined;
     this.lastTrafficText = '';
     this.suspendReason = 0;
-    this.lastRxBytes = -1;
-    this.lastTxBytes = -1;
-    this.lastSampleAt = 0;
+    this.latestUp = 0;
+    this.latestDown = 0;
     this.lastPublishedText = '';
     this.lastPublishedAt = 0;
     this.publishing = false;
+    this.pendingPublish = false;
+    this.pendingForce = false;
   }
 
   private async stop(context: common.UIAbilityContext): Promise<void> {
@@ -312,29 +374,7 @@ export class BackgroundKeep {
     }
   }
 
-  private async sampleTraffic(context: common.UIAbilityContext, now: number): Promise<string> {
-    let upBps = 0;
-    let downBps = 0;
-    try {
-      const received = await statistics.getIfaceRxBytes(TUN_NAME);
-      const sent = await statistics.getIfaceTxBytes(TUN_NAME);
-      const elapsedMs = now - this.lastSampleAt;
-      if (this.lastSampleAt > 0 && elapsedMs > 0 &&
-        this.lastRxBytes >= 0 && this.lastTxBytes >= 0 &&
-        received >= this.lastRxBytes && sent >= this.lastTxBytes) {
-        // vpn-tun 视角的 TX 为应用发出（上传），RX 为内核写回（下载）。
-        upBps = (sent - this.lastTxBytes) * 1000 / elapsedMs;
-        downBps = (received - this.lastRxBytes) * 1000 / elapsedMs;
-      }
-      this.lastRxBytes = received;
-      this.lastTxBytes = sent;
-      this.lastSampleAt = now;
-    } catch (_error) {
-      // 隧道正在重建时清零采样基线，避免恢复后首次差值出现异常尖峰。
-      this.lastRxBytes = -1;
-      this.lastTxBytes = -1;
-      this.lastSampleAt = 0;
-    }
+  private formatTrafficText(context: common.UIAbilityContext, upBps: number, downBps: number): string {
     const text = context.resourceManager.getStringByNameSync('keep_notification_text', formatSpeed(upBps),
       formatSpeed(downBps));
     this.lastTrafficText = text;
@@ -360,9 +400,9 @@ export class BackgroundKeep {
     };
   }
 
-  // 常驻实况窗按 1 秒周期采样实时上传/下载网速；网速文案未变化时跳过冗余发布，每 5 分钟发一次保活心跳。
+  // 常驻实况窗由内核实时网速推送驱动更新；网速文案未变化时跳过冗余发布，每 5 分钟发一次保活心跳。
   // 不传 progressValue 避免渲染右侧进度圈，也避免传 100 触发完成态退出常驻。
-  private async publish(): Promise<void> {
+  private async publish(force: boolean = false): Promise<void> {
     const task = this.task;
     const context = this.context;
     if (this.publishing || task === undefined || context === undefined || this.activeChannel !== 'dataTransfer') {
@@ -371,12 +411,12 @@ export class BackgroundKeep {
     this.publishing = true;
     try {
       const now = Date.now();
-      const text = await this.sampleTraffic(context, now);
+      const text = this.formatTrafficText(context, this.latestUp, this.latestDown);
       if (this.task !== task) {
         return;
       }
       const textChanged = text !== this.lastPublishedText;
-      const heartbeatDue = this.lastPublishedAt === 0 || now - this.lastPublishedAt >= KEEPALIVE_HEARTBEAT_MS;
+      const heartbeatDue = force || this.lastPublishedAt === 0 || now - this.lastPublishedAt >= KEEPALIVE_HEARTBEAT_MS;
       if (!textChanged && !heartbeatDue) {
         return;
       }
@@ -403,6 +443,13 @@ export class BackgroundKeep {
       }
     } finally {
       this.publishing = false;
+      if (this.pendingPublish && this.task === task && this.activeChannel === 'dataTransfer' &&
+        this.state === 'active') {
+        const forceNext = this.pendingForce;
+        this.pendingPublish = false;
+        this.pendingForce = false;
+        this.publish(forceNext).catch((): void => {});
+      }
     }
   }
 
@@ -429,6 +476,7 @@ export class BackgroundKeep {
           if (this.task !== undefined && info.continuousTaskId === this.task.continuousTaskId) {
             this.suspendReason = info.suspendReason;
             this.state = 'suspended';
+            this.detachTraffic();
             hilog.info(DOMAIN, TAG, 'continuous task suspended %{public}d', info.suspendReason);
           }
         });
@@ -436,6 +484,9 @@ export class BackgroundKeep {
         if (this.task !== undefined && info.id === this.task.continuousTaskId) {
           this.suspendReason = 0;
           this.state = 'active';
+          if (this.context !== undefined && this.activeChannel === 'dataTransfer') {
+            this.attachTraffic(this.context);
+          }
           hilog.info(DOMAIN, TAG, 'continuous task active');
         }
       });
