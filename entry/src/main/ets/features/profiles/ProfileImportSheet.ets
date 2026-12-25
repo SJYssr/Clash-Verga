@@ -2,6 +2,7 @@ import { AppearanceState, appAppearance } from '../../components/AppearanceState
 import { uiResourceText } from '../../components/ResourceText';
 import { HEADER_ACTION, HEADER_ICON_SIZE, PAGE_GUTTER } from '../../components/Theme';
 import { errorString } from '../../shared/profiles/Errors';
+import { installConfigSource } from '../../shared/profiles/InstallConfig';
 import { isProxyShareLink } from '../../shared/profiles/ShareProfile';
 import { ProfileAgeKeyField } from './ProfileAgeKeyField';
 import { describeError } from './ProfileErrors';
@@ -65,7 +66,8 @@ export struct ProfileImportSheet {
         const result = await this.store.importLinks(this.batchSource);
         if (this.visible) { this.result = result; this.resultShown = true; }
       } else {
-        const failure = await this.store.importLink(this.source, this.label, this.ageSecretKey);
+        const target = installConfigSource(this.source.trim()) ?? this.source;
+        const failure = await this.store.importLink(target, this.label, this.ageSecretKey);
         if (failure === undefined) { if (this.visible) { this.onDone(); } }
         else { this.toastFailure(failure); }
       }
@@ -170,6 +172,11 @@ export struct ProfileImportSheet {
     .height('100%')
     .width('100%')
     .bindSheet($$this.resultShown, this.BatchResults(), { scrollSizeMode: ScrollSizeMode.CONTINUOUS, title: { title: $r('app.string.profile_import_batch') },
-      preferType: SheetType.BOTTOM, height: SheetSize.LARGE, systemMaterial: this.appStyle.sheetMaterial(), showClose: true })
+      preferType: SheetType.BOTTOM, height: SheetSize.LARGE, systemMaterial: this.appStyle.sheetMaterial(), showClose: true,
+      onDisappear: (): void => {
+        if (this.result !== undefined && this.result.succeeded > 0 && this.visible) {
+          this.onDone();
+        }
+      } })
   }
 }

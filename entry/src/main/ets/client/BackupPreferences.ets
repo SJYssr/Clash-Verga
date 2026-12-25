@@ -1,6 +1,7 @@
 import { common } from '@kit.AbilityKit';
 import { preferences } from '@kit.ArkData';
 import { readOptionalText, readProfileListFile, validProfileId, writeProfileText } from '../shared/profiles/Store';
+import { normalizeSubscriptionPrefs, SUBSCRIPTION_PREFS_FILE } from '../shared/profiles/SubscriptionPrefsModel';
 import { normalizeVpnNetworkSettings, VpnNetworkSnapshot } from '../shared/VpnNetwork';
 
 type BackupPreferenceValue = string | number | boolean;
@@ -16,6 +17,7 @@ const groups: BackupPreferenceGroup[] = [
   { name: 'vpn_network', keys: ['settings'] },
   { name: 'script-editor', keys: ['font', 'wrap', 'lineNumbers'] },
   { name: 'settings', keys: ['outboundMode', 'allowLan', 'closeConnections', 'proxyStyle',
+    'verifySubTls', 'subAutoUpdateMinutes',
     'diagnostics.requestFeed', 'diagnostics.grouping', 'diagnostics.columnWidths.requests',
     'diagnostics.columnWidths.connections', 'diagnostics.columnWidths.dns'] }
 ];
@@ -160,6 +162,13 @@ export async function applyBackupPreferences(context: common.UIAbilityContext): 
       else { await store.delete(key); }
     }
     await store.flush();
+    if (group.name === 'settings') {
+      const verifyTls = await store.get('verifySubTls', true) !== false;
+      const autoUpdateMinutes = await store.get('subAutoUpdateMinutes', 1440) as number;
+      const normalized = normalizeSubscriptionPrefs({ verifyTls: verifyTls, autoUpdateMinutes: autoUpdateMinutes });
+      await writeProfileText(`${context.filesDir}/${SUBSCRIPTION_PREFS_FILE}`, JSON.stringify(normalized))
+        .catch((): void => {});
+    }
   }
   await journal.put('applied', snapshot.revision);
   await journal.flush();

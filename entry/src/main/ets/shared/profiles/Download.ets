@@ -7,6 +7,7 @@ import { BusinessError } from '@kit.BasicServicesKit';
 import { logEvent } from '../EventLog';
 import { errorString, ProfileError } from './Errors';
 import { SubscriptionUsage } from './Store';
+import { readSubscriptionPrefs } from './SubscriptionPrefs';
 
 function defaultUserAgent(coreVersion: string): string {
   const version = coreVersion.trim().replace(new RegExp('^v', 'i'), '');
@@ -206,6 +207,7 @@ export class DirectDownloader implements Downloader {
   constructor(filesDir: string = '') { this.filesDir = filesDir; }
   async download(raw: string, path: string, identity?: DownloadRequestIdentity): Promise<DownloadInfo> {
     const address = await prepareDownloadAddress(raw, await generalUserAgent(this.filesDir));
+    const subPrefs = await readSubscriptionPrefs(this.filesDir);
     const request = http.createHttp();
     const begin = Date.now();
     let expired = false;
@@ -232,6 +234,7 @@ export class DirectDownloader implements Downloader {
           maxLimit: downloadLimit(identity?.maxBytes),
           usingCache: false
         };
+        if (!subPrefs.verifyTls) { options.remoteValidation = 'skip'; }
         if (identity?.bypassProxy === true || identity?.ageSecretKey !== undefined) { options.usingProxy = false; }
         const pending = request.request(address.address, options);
         response = await Promise.race<http.HttpResponse>([pending, deadline]);

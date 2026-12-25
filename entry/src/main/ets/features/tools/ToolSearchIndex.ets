@@ -71,6 +71,11 @@ export function buildToolSearchIndex(): ToolSearchItem[] {
       keywords: ['图标库', '图标集', 'icon sets', 'icons']
     },
     {
+      id: 'general_ports', title: $r('app.string.tools_general'), section: $r('app.string.tools_group_network_kernel'),
+      route: ToolRoute.General, icon: $r('sys.symbol.gearshape'),
+      keywords: ['通用', '常规', '入站端口', '混合端口', '代理鉴权', 'mixed', 'socks', 'http', 'port', 'authentication', 'general']
+    },
+    {
       id: 'net_ipv6', title: $r('app.string.tools_search_item_ipv6'), section: $r('app.string.network_title'),
       route: ToolRoute.Network, icon: $r('sys.symbol.wifi'),
       keywords: ['IPv6', '绕过私有地址', 'ipv6', 'bypass private']

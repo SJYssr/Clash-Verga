@@ -1,6 +1,7 @@
 import { common } from '@kit.AbilityKit';
 import { preferences } from '@kit.ArkData';
 import { GeneralSettingsState, generalSettingsState } from '../../client/GeneralSettings';
+import { notifyBackupDataChanged } from '../../client/SyncTrigger';
 import { AppearanceState, appAppearance } from '../../components/AppearanceState';
 import { CapsuleSeg, CapsuleSegOption } from '../../components/CapsuleSeg';
 import { DestinationTitle } from '../../components/DestinationTitle';
@@ -13,6 +14,7 @@ import {
   generalTestUrl, validGeneralTestUrl, validGeneralUserAgent
 } from '../../shared/GeneralSettings';
 import { USER_AGENT } from '../../shared/profiles/Download';
+import { writeSubscriptionPrefs } from '../../shared/profiles/SubscriptionPrefs';
 import { SettingsSection } from './SettingsSection';
 import { SymbolIcon } from '../../components/SymbolIcon';
 
@@ -116,6 +118,8 @@ export struct SpeedSubscriptionPage {
       this.verifyTls = await this.prefs.get(PREF_VERIFY_SUB_TLS, true) !== false;
       const storedInterval = await this.prefs.get(PREF_SUB_AUTO_UPDATE, 1440) as number;
       this.autoUpdateMinutes = AUTO_UPDATE_VALUES.includes(storedInterval) ? storedInterval : 1440;
+      await writeSubscriptionPrefs(context.filesDir,
+        { verifyTls: this.verifyTls, autoUpdateMinutes: this.autoUpdateMinutes });
     } catch (_error) {}
   }
 
@@ -206,15 +210,24 @@ export struct SpeedSubscriptionPage {
     try {
       this.prefs?.putSync(PREF_VERIFY_SUB_TLS, isOn);
       await this.prefs?.flush();
+      await writeSubscriptionPrefs(this.context().filesDir,
+        { verifyTls: this.verifyTls, autoUpdateMinutes: this.autoUpdateMinutes });
+      notifyBackupDataChanged(this.context());
     } catch (_error) {}
   }
 
   private async selectAutoUpdate(index: number): Promise<void> {
     const minutes = AUTO_UPDATE_VALUES[index] ?? 0;
+    if (minutes === this.autoUpdateMinutes) {
+      return;
+    }
     this.autoUpdateMinutes = minutes;
     try {
       this.prefs?.putSync(PREF_SUB_AUTO_UPDATE, minutes);
       await this.prefs?.flush();
+      await writeSubscriptionPrefs(this.context().filesDir,
+        { verifyTls: this.verifyTls, autoUpdateMinutes: this.autoUpdateMinutes });
+      notifyBackupDataChanged(this.context());
     } catch (_error) {}
   }
 

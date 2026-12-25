@@ -6,6 +6,7 @@ import {
   newId, ProfileList, ProfileRecord, profileOfSubscription, readListAsync, readStateAsync,
   removeProfileFile, sameSource, SubscriptionRecord, SubscriptionState, withProfileStorage, withProfileTask, writeState
 } from './Store';
+import { readSubscriptionPrefs } from './SubscriptionPrefs';
 import { commitCandidate, ProfileCandidateChange, UpdateEnv } from './Commit';
 export { commitCandidate, ProfileCandidateChange, UpdateEnv } from './Commit';
 
@@ -69,8 +70,11 @@ export async function downloadNewSubscription(env: UpdateEnv, profile: string, s
       if (savedList.subscriptions.some((item: SubscriptionRecord): boolean => item.url === source)) {
         throw new ProfileError('link_exists');
       }
-      const sub: SubscriptionRecord = { id: subscription, url: source, autoUpdate: true,
-        intervalHours: DEFAULT_INTERVAL_HOURS, intervalMinutes: DEFAULT_INTERVAL_MINUTES, revision: newId('s'),
+      const subPrefs = await readSubscriptionPrefs(env.filesDir);
+      const autoUpdate = subPrefs.autoUpdateMinutes > 0;
+      const minutes = autoUpdate ? subPrefs.autoUpdateMinutes : DEFAULT_INTERVAL_MINUTES;
+      const sub: SubscriptionRecord = { id: subscription, url: source, autoUpdate: autoUpdate,
+        intervalHours: minutes / 60, intervalMinutes: minutes, revision: newId('s'),
         ageSecretKey: ageSecretKey === '' ? undefined : ageSecretKey };
       const record: ProfileRecord = { id: profile, name: label.trim() || hostOf(source) || profile,
         nameEdited: label.trim() !== '', subscription: subscription, type: 'url' };

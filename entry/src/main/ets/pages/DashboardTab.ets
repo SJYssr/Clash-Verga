@@ -244,7 +244,8 @@ export struct DashboardTab {
             profileId: this.activeProfile?.id ?? '',
             profileProxyCount: this.store.summary?.proxies ?? -1,
             profileRuleCount: this.store.summary?.rules ?? -1,
-            profileSource: this.activeProfile?.isSubscription === true ? 'url' : 'local',
+            profileSource: this.activeProfile?.isSubscription === true ? 'url' :
+              (this.activeProfile?.type === 'custom' ? 'custom' : 'local'),
             routeRevision: this.conn.routeRevision,
             onOpenProfile: (): void => {
               this.detailItem = this.activeProfile;

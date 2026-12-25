@@ -48,6 +48,7 @@ export const TOOLS_RULE_ENTRIES: ToolsEntry[] = [
 ];
 
 export const TOOLS_NETWORK_KERNEL_ENTRIES: ToolsEntry[] = [
+  new ToolsEntry(ToolRoute.General, 'tools', $r('app.string.tools_general')),
   new ToolsEntry(ToolRoute.Network, 'intranet', $r('app.string.network_title')),
   new ToolsEntry(ToolRoute.DnsOverrides, 'advanced', $r('app.string.tools_dns_settings')),
   new ToolsEntry(ToolRoute.SpeedSubscription, 'speedtest', $r('app.string.tools_speed_sub')),

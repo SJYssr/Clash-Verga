@@ -211,7 +211,7 @@ struct Index {
     // 加载账号与云备份状态；首次启动依次拉起 Account Kit 官方登录卡片弹窗与系统通知、相机权限申请弹窗。
     this.cloud.refresh(this.context).catch((): void => {});
     this.account.load(this.context).then((): void => {
-      if (!this.account.onboardingDone && !this.installShown) {
+      if (!this.account.onboardingDone && !this.installShown && this.installInbox.pending === '') {
         this.startFirstLaunchOfficialFlow();
       }
     }).catch((): void => {});
@@ -237,10 +237,10 @@ struct Index {
     this.installInbox.finish();
   }
 
-  @Monitor('installInbox.pending', 'foreground', 'profiles.loaded', 'profiles.loadError')
+  @Monitor('installInbox.pending', 'foreground', 'profiles.loaded', 'profiles.loadError', 'loginPanelOpen')
   showPendingInstall(): void {
     if (!this.foreground || !this.profiles.loaded || this.profiles.loadError !== '' || this.installSource !== '' ||
-      this.installInbox.pending === '') { return; }
+      this.loginPanelOpen || this.installInbox.pending === '') { return; }
     this.installSource = this.installInbox.take();
     this.installShown = true;
   }
