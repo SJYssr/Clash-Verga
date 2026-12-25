@@ -103,6 +103,7 @@ export struct AddedRulesPage {
   @Local private actionRule?: AddedRule;
   @Local private actionLabel: string = '';
   @Local private actionSheetShown: boolean = false;
+  private afterActionSheet?: () => void;
   private shown: boolean = false;
   private initialConsumed: boolean = false;
   private rows: KeyedListSource<AddedRuleListItem> = new KeyedListSource<AddedRuleListItem>();
@@ -288,7 +289,7 @@ export struct AddedRulesPage {
       return;
     }
     if (key === 'edit') {
-      this.openEdit(rule);
+      this.afterActionSheet = (): void => { this.openEdit(rule); };
     } else if (key === 'copy') {
       this.copyRuleText(addedRuleText(rule, label));
     } else if (key === 'top') {
@@ -724,7 +725,12 @@ export struct AddedRulesPage {
             scrollSizeMode: ScrollSizeMode.CONTINUOUS,
             height: SheetSize.FIT_CONTENT, preferType: SheetType.BOTTOM,
             systemMaterial: this.appStyle.sheetMaterial(), showClose: false,
-            backgroundColor: this.appStyle.palette.pageBackground
+            backgroundColor: this.appStyle.palette.pageBackground,
+            onDisappear: (): void => {
+              const next = this.afterActionSheet;
+              this.afterActionSheet = undefined;
+              next?.();
+            }
           })
         Column()
           .bindSheet($$this.presetsShown, this.PresetsSheet, {

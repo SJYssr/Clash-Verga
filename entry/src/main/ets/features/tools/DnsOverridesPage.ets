@@ -279,6 +279,9 @@ export struct DnsOverridesPage {
   }
 
   private toggleOverrideMaster(isOn: boolean): void {
+    if (this.loading || this.loadFailed || this.saving || isOn === this.overrideEnabled()) {
+      return;
+    }
     const entries = this.cloneEntries();
     if (isOn && Object.keys(entries).length === 0) {
       entries['enhanced-mode'] = 'fake-ip';
@@ -358,7 +361,7 @@ export struct DnsOverridesPage {
   }
 
   private async toggleAppendSystemDns(isOn: boolean): Promise<void> {
-    if (this.saving) {
+    if (this.loading || this.saving || isOn === (this.general.saved.appendSystemDns === true)) {
       return;
     }
     this.saving = true;

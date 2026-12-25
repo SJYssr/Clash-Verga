@@ -80,6 +80,7 @@ export struct RuleSetsPage {
   @Local private last: string = '';
   @Local private actionItem?: RuleSetItem;
   @Local private actionSheetShown: boolean = false;
+  private afterActionSheet?: () => void;
   @Local private previewShown: boolean = false;
   @Local private sourceEditorShown: boolean = false;
   @Local private reduceMotion: boolean = false;
@@ -175,13 +176,13 @@ export struct RuleSetsPage {
     this.actionSheetShown = false;
     if (item === undefined) { return; }
     if (key === 'open') {
-      this.openItem(item);
+      this.afterActionSheet = (): void => { this.openItem(item); };
     } else if (key === 'sync') {
       this.run('sync', item);
     } else if (key === 'options') {
-      this.open('options', item);
+      this.afterActionSheet = (): void => { this.open('options', item); };
     } else if (key === 'delete') {
-      this.open('delete', item);
+      this.afterActionSheet = (): void => { this.open('delete', item); };
     }
   }
 
@@ -903,7 +904,12 @@ export struct RuleSetsPage {
           scrollSizeMode: ScrollSizeMode.CONTINUOUS,
           height: SheetSize.FIT_CONTENT, preferType: SheetType.BOTTOM,
           systemMaterial: this.appStyle.sheetMaterial(), showClose: false,
-          backgroundColor: this.appStyle.palette.pageBackground
+          backgroundColor: this.appStyle.palette.pageBackground,
+          onDisappear: (): void => {
+            const next = this.afterActionSheet;
+            this.afterActionSheet = undefined;
+            next?.();
+          }
         })
       }.width('100%').height('100%')
     }

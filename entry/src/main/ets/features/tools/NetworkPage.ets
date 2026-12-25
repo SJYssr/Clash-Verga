@@ -137,6 +137,9 @@ export struct NetworkPage {
   }
 
   private setIPv6(isOn: boolean): void {
+    if (!this.editable() || isOn === this.settings.ipv6) {
+      return;
+    }
     const next = this.settings.copy();
     next.ipv6 = isOn;
     next.mtu = Math.max(next.mtu, minTunMtu(isOn));
@@ -144,12 +147,18 @@ export struct NetworkPage {
   }
 
   private setDnsHijacking(isOn: boolean): void {
+    if (!this.editable() || isOn === this.settings.dnsHijacking) {
+      return;
+    }
     const next = this.settings.copy();
     next.dnsHijacking = isOn;
     this.save(next, false);
   }
 
   private setBypassPrivateRoute(isOn: boolean): void {
+    if (!this.editable() || isOn === this.settings.bypassPrivateRoute) {
+      return;
+    }
     const next = this.settings.copy();
     next.bypassPrivateRoute = isOn;
     this.save(next, false);

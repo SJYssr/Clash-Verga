@@ -108,8 +108,9 @@ export struct KernelResourcesPage {
   @Local private geoUrlRevision: string = '';
   @Local private geoUrlError: string = '';
   @Local private geoItemBusy: boolean = false;
+  @Local private geoItemSheetOpen: boolean = false;
+  @Local private geoItemDiscard: boolean = false;
   @Local private diagSheetOpen: boolean = false;
-  private geoItemDialogId: number = -1;
   private shown: boolean = false;
   private active: boolean = false;
   private consumedGeoNotice: number = resourcesStore.noticeSerial;
@@ -317,7 +318,7 @@ export struct KernelResourcesPage {
   }
 
   private async toggleGeoAuto(isOn: boolean): Promise<void> {
-    if (!this.store.loaded || this.store.saving) {
+    if (!this.store.loaded || this.store.saving || isOn === this.store.settings.autoUpdate) {
       return;
     }
     try {
@@ -399,35 +400,17 @@ export struct KernelResourcesPage {
   }
 
   private closeGeoItemDialog(): void {
-    const id = this.geoItemDialogId;
-    if (id < 0) {
-      return;
-    }
-    this.geoItemDialogId = -1;
-    try {
-      this.getUIContext().getPromptAction().closeCustomDialog(id);
-    } catch (_error) {}
+    this.geoItemSheetOpen = false;
+    this.geoItemDiscard = false;
   }
 
   private openGeoItemDialog(id: GeoResourceId): void {
-    this.closeGeoItemDialog();
     this.geoItemTarget = id;
     this.geoUrlDraft = this.geoSourceUrl(id);
     this.geoUrlRevision = this.store.settings.revision;
     this.geoUrlError = '';
-    this.getUIContext().getPromptAction().openCustomDialog({
-      builder: (): void => { this.GeoItemDialog(); },
-      alignment: DialogAlignment.Center,
-      autoCancel: true,
-      cornerRadius: 28,
-      width: '88%',
-      systemMaterial: this.appStyle.sheetMaterial(),
-      onDidDisappear: (): void => {
-        this.geoItemDialogId = -1;
-      }
-    }).then((dialogId: number): void => {
-      this.geoItemDialogId = dialogId;
-    }).catch((): void => {});
+    this.geoItemDiscard = false;
+    this.geoItemSheetOpen = true;
   }
 
   private geoUrlChanged(): boolean {
@@ -908,6 +891,7 @@ export struct KernelResourcesPage {
         .onChange((value: string): void => {
           this.geoUrlDraft = value;
           this.geoUrlError = '';
+          this.geoItemDiscard = false;
         })
 
       if (this.geoUrlError !== '') {
@@ -915,6 +899,14 @@ export struct KernelResourcesPage {
           .fontFamily(this.appStyle.fontFamily)
           .fontSize(12.5)
           .fontColor($r('app.color.status_error'))
+          .width('100%')
+      }
+
+      if (this.geoItemDiscard) {
+        Text($r('app.string.added_rules_unsaved'))
+          .fontFamily(this.appStyle.fontFamily)
+          .fontSize(12.5)
+          .fontColor($r('app.color.warning'))
           .width('100%')
       }
 
@@ -955,8 +947,10 @@ export struct KernelResourcesPage {
       .width('100%')
     }
     .width('100%')
-    .constraintSize({ maxWidth: 400 })
-    .padding(20)
+    .padding({
+      left: 20, right: 20, top: 20,
+      bottom: sheetKeyboardBottom(this.getUIContext(), this.insets)
+    })
   }
 
   @Builder
@@ -1332,6 +1326,30 @@ export struct KernelResourcesPage {
             keyboardAvoidMode: SheetKeyboardAvoidMode.NONE,
             systemMaterial: this.appStyle.sheetMaterial(),
             backgroundColor: this.appStyle.palette.cardBackground
+          })
+        Column()
+          .bindSheet($$this.geoItemSheetOpen, this.GeoItemDialog, {
+            scrollSizeMode: ScrollSizeMode.CONTINUOUS,
+            height: SheetSize.FIT_CONTENT,
+            preferType: SheetType.BOTTOM,
+            showClose: false,
+            keyboardAvoidMode: SheetKeyboardAvoidMode.NONE,
+            systemMaterial: this.appStyle.sheetMaterial(),
+            backgroundColor: this.appStyle.palette.cardBackground,
+            onWillDismiss: (action: DismissSheetAction): void => {
+              if (this.store.saving || this.geoItemBusy) {
+                return;
+              }
+              if (this.geoUrlChanged() && !this.geoItemDiscard) {
+                this.geoItemDiscard = true;
+                return;
+              }
+              this.geoItemDiscard = false;
+              action.dismiss();
+            },
+            onDisappear: (): void => {
+              this.geoItemDiscard = false;
+            }
           })
         Column()
           .bindSheet($$this.diagSheetOpen, this.DiagnosticSheet, {

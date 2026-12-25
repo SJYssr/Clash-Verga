@@ -50,6 +50,7 @@ export struct ProfilesPage {
   @Param visible: boolean = true;
   @Param reduceMotion: boolean = false;
   @Local detailShown: boolean = false;
+  private afterDetailSheet?: () => void;
   @Local detailItem: ProfileItem | undefined = undefined;
   @Local addMenuShown: boolean = false;
   @Local private scanningQr: boolean = false;
@@ -693,14 +694,16 @@ export struct ProfilesPage {
         runtimePreviewAvailable: true,
         onRuntimePreview: (): void => {
           const item = this.detailItem;
+          this.afterDetailSheet = item !== undefined ?
+            (): void => { this.onRuntimePreview(item.id, item.name); } : undefined;
           this.detailShown = false;
-          if (item !== undefined) { this.onRuntimePreview(item.id, item.name); }
         },
         onEdit: (): void => {
-        const item = this.detailItem;
-        this.detailShown = false;
-        if (item !== undefined) { this.openEdit(item); }
-      } })
+          const item = this.detailItem;
+          this.afterDetailSheet = item !== undefined ?
+            (): void => { this.openEdit(item); } : undefined;
+          this.detailShown = false;
+        } })
     }
   }
 
@@ -730,7 +733,12 @@ export struct ProfilesPage {
           }
           .width('100%').height('100%')
           .bindSheet($$this.detailShown, this.DetailSheet(), { scrollSizeMode: ScrollSizeMode.CONTINUOUS, title: { title: $r('app.string.profile_details_title') },
-            height: SheetSize.LARGE, systemMaterial: this.appStyle.sheetMaterial(), showClose: true })
+            height: SheetSize.LARGE, systemMaterial: this.appStyle.sheetMaterial(), showClose: true,
+            onDisappear: (): void => {
+              const next = this.afterDetailSheet;
+              this.afterDetailSheet = undefined;
+              next?.();
+            } })
         }
         .width('100%').height('100%')
         .bindSheet($$this.sortShown, this.SortSheet(), {

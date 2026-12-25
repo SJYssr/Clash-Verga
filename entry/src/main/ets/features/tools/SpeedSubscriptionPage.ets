@@ -177,12 +177,20 @@ export struct SpeedSubscriptionPage {
   }
 
   private setCloseConnections(isOn: boolean): void {
+    const current = this.general.saved.closeConnections !== false;
+    if (isOn === current) {
+      return;
+    }
     this.saveGeneral((draft: GeneralSettings): void => {
       draft.closeConnections = isOn;
     });
   }
 
   private setTcpConcurrent(isOn: boolean): void {
+    const current = this.general.saved.coreOverrides?.tcpConcurrent === true;
+    if (isOn === current) {
+      return;
+    }
     this.saveGeneral((draft: GeneralSettings): void => {
       const overrides: GeneralCoreOverrides = draft.coreOverrides ?? {};
       overrides.tcpConcurrent = isOn;
@@ -191,6 +199,9 @@ export struct SpeedSubscriptionPage {
   }
 
   private async setVerifyTls(isOn: boolean): Promise<void> {
+    if (isOn === this.verifyTls) {
+      return;
+    }
     this.verifyTls = isOn;
     try {
       this.prefs?.putSync(PREF_VERIFY_SUB_TLS, isOn);

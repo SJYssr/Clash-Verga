@@ -100,6 +100,7 @@ export struct LogsPage {
   @Local private detailsShown: boolean = false;
   @Local private selected?: LogListRow;
   @Local private actionsShown: boolean = false;
+  private afterActionSheet?: () => void;
   @Local private actionRow?: LogListRow;
   @Local private shownCount: number = 0;
   @Local private recordCount: number = 0;
@@ -648,7 +649,7 @@ export struct LogsPage {
         this.refreshRows(false, true);
       }
     } else if (key === 'detail') {
-      this.openDetails(row);
+      this.afterActionSheet = (): void => { this.openDetails(row); };
     }
   }
 
@@ -1129,7 +1130,13 @@ export struct LogsPage {
           systemMaterial: this.appStyle.sheetMaterial(),
           showClose: false,
           onWillAppear: (): void => { this.actionOpen = true; },
-          onDisappear: (): void => { this.actionOpen = false; this.actionRow = undefined; }
+          onDisappear: (): void => {
+            this.actionOpen = false;
+            this.actionRow = undefined;
+            const next = this.afterActionSheet;
+            this.afterActionSheet = undefined;
+            next?.();
+          }
         })
         Column().bindSheet($$this.detailsShown, this.DetailSheet, {
           title: { title: $r('app.string.logs_detail') },

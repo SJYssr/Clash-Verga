@@ -50,6 +50,7 @@ export struct IconSetsPage {
   @Local private lastId: string = '';
   @Local private actionSet?: ProfileIconSet;
   @Local private actionSheetShown: boolean = false;
+  private afterActionSheet?: () => void;
   @Local private sheetShown: boolean = false;
   @Local private deleting: boolean = false;
   @Local private current?: ProfileIconSet;
@@ -120,13 +121,13 @@ export struct IconSetsPage {
     this.actionSheetShown = false;
     if (set === undefined) { return; }
     if (key === 'preview') {
-      this.onPreview(set.id);
+      this.afterActionSheet = (): void => { this.onPreview(set.id); };
     } else if (key === 'sync') {
       this.sync(set);
     } else if (key === 'options') {
-      this.open(set);
+      this.afterActionSheet = (): void => { this.open(set); };
     } else if (key === 'delete') {
-      this.open(set, true);
+      this.afterActionSheet = (): void => { this.open(set, true); };
     }
   }
 
@@ -203,7 +204,7 @@ export struct IconSetsPage {
     if (this.busy) { return; }
     if (!this.deleting && (this.labelDraft !== (this.current?.name ?? '') ||
       this.urlDraft !== (this.current?.url ?? ''))) {
-      this.discard = !this.discard;
+      this.discard = true;
       return;
     }
     dismiss();
@@ -512,7 +513,12 @@ export struct IconSetsPage {
           scrollSizeMode: ScrollSizeMode.CONTINUOUS,
           height: SheetSize.FIT_CONTENT, preferType: SheetType.BOTTOM,
           systemMaterial: this.appStyle.sheetMaterial(), showClose: false,
-          backgroundColor: this.appStyle.palette.pageBackground
+          backgroundColor: this.appStyle.palette.pageBackground,
+          onDisappear: (): void => {
+            const next = this.afterActionSheet;
+            this.afterActionSheet = undefined;
+            next?.();
+          }
         })
       }.width('100%').height('100%')
     }

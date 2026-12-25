@@ -54,6 +54,7 @@ export struct ProxyFiltersPage {
   @Local private issue: ResourceStr = '';
   @Local private actionPreset?: ProxyFilterPreset;
   @Local private actionSheetShown: boolean = false;
+  private afterActionSheet?: () => void;
 
   private snapshot: ProxyFilterSnapshot = cachedProxyFilters ?? { revision: '', presets: [] };
   private shown: boolean = false;
@@ -142,7 +143,7 @@ export struct ProxyFiltersPage {
     if (this.saving) { return; }
     if (!this.deleting && (this.labelDraft !== (this.editing?.label ?? '') ||
       this.expressionDraft !== (this.editing?.expression ?? ''))) {
-      this.discardRequested = !this.discardRequested;
+      this.discardRequested = true;
       return;
     }
     dismiss();
@@ -452,14 +453,16 @@ export struct ProxyFiltersPage {
     this.actionSheetShown = false;
     if (preset === undefined) { return; }
     if (key === 'edit') {
-      this.openEditor(preset);
+      this.afterActionSheet = (): void => { this.openEditor(preset); };
     } else if (key === 'copy') {
       this.copyExpression(preset.expression);
     } else if (key === 'delete') {
-      this.selectedIds = [preset.id];
-      this.deleting = true;
-      this.issue = '';
-      this.sheetShown = true;
+      this.afterActionSheet = (): void => {
+        this.selectedIds = [preset.id];
+        this.deleting = true;
+        this.issue = '';
+        this.sheetShown = true;
+      };
     }
   }
 
@@ -499,7 +502,12 @@ export struct ProxyFiltersPage {
           scrollSizeMode: ScrollSizeMode.CONTINUOUS,
           height: SheetSize.FIT_CONTENT, preferType: SheetType.BOTTOM,
           systemMaterial: this.appStyle.sheetMaterial(), showClose: false,
-          backgroundColor: this.appStyle.palette.pageBackground
+          backgroundColor: this.appStyle.palette.pageBackground,
+          onDisappear: (): void => {
+            const next = this.afterActionSheet;
+            this.afterActionSheet = undefined;
+            next?.();
+          }
         })
       }
         .width('100%').height('100%')
