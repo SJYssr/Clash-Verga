@@ -78,8 +78,10 @@ export function parseCloudProfileResult(raw: Object | string): CloudProfileResul
   try {
     if (typeof raw === 'string') {
       record = JSON.parse(raw) as CloudProfileRaw;
+    } else if (raw !== null && typeof raw === 'object') {
+      record = raw as CloudProfileRaw;
     } else {
-      record = JSON.parse(JSON.stringify(raw)) as CloudProfileRaw;
+      return failedResult('parse_error', '');
     }
   } catch (_error) {
     return failedResult('parse_error', '');

@@ -15,6 +15,7 @@ import { DashboardSparkline } from './DashboardSparkline';
 const MIN_RATE_PEAK = 16 * 1024;
 // 请求和 DNS 走势的满刻度至少为每秒 4 次，零星一次不顶满。
 const MIN_COUNT_PEAK = 4;
+const EMPTY_TREND: number[] = [];
 
 @ComponentV2
 export struct DashboardConnections {
@@ -66,9 +67,10 @@ export struct DashboardConnections {
     return `↓ ${rate.amount} ${rate.unit}`;
   }
 
-  private liveTrend(): number[] {
-    if (!this.link.connected) {
-      return [];
+  @Computed
+  get liveTrend(): number[] {
+    if (!this.link.connected || this.flow.samples.length === 0) {
+      return EMPTY_TREND;
     }
     return this.flow.samples.map((sample: TrafficSample): number => sample.available ? sample.down : 0);
   }
@@ -101,7 +103,7 @@ export struct DashboardConnections {
           captionColor: this.trendColor(this.appStyle.palette.brand),
           trendColor: this.trendColor(this.appStyle.palette.brand),
           filled: this.link.connected,
-          trend: this.liveTrend(),
+          trend: this.liveTrend,
           minPeak: MIN_RATE_PEAK,
           interactive: this.interactive,
           onPress: (): void => { this.onOpen('live'); }
@@ -115,7 +117,7 @@ export struct DashboardConnections {
             $r('sys.color.font_tertiary'),
           trendColor: this.trendColor($r('app.color.warning')),
           filled: this.link.connected,
-          trend: this.link.connected ? this.stats.requestTrend : [],
+          trend: this.link.connected ? this.stats.requestTrend : EMPTY_TREND,
           minPeak: MIN_COUNT_PEAK,
           interactive: this.interactive,
           onPress: (): void => { this.onOpen('recent'); }
@@ -128,7 +130,7 @@ export struct DashboardConnections {
           captionColor: $r('sys.color.font_tertiary'),
           trendColor: this.trendColor(this.appStyle.palette.brand),
           filled: this.link.connected,
-          trend: this.link.connected ? this.stats.dnsTrend : [],
+          trend: this.link.connected ? this.stats.dnsTrend : EMPTY_TREND,
           minPeak: MIN_COUNT_PEAK,
           interactive: this.interactive,
           onPress: (): void => { this.onOpen('dns'); }
@@ -157,11 +159,17 @@ struct ConnectionStatTile {
   @Param minPeak: number = 1;
   @Param interactive: boolean = true;
   @Event onPress: () => void = (): void => {};
+  private cachedLabel: string = '';
+
+  aboutToAppear(): void {
+    this.cachedLabel = uiResourceText(this.getUIContext(), this.label);
+  }
 
   private spoken(): string {
-    const context = this.getUIContext();
-    return `${uiResourceText(context, this.label)} ${dashboardCount(this.count)} ` +
-      uiResourceText(context, this.caption);
+    const labelText = this.cachedLabel !== '' ? this.cachedLabel : uiResourceText(this.getUIContext(), this.label);
+    const captionText = typeof this.caption === 'string' ?
+      this.caption : uiResourceText(this.getUIContext(), this.caption);
+    return `${labelText} ${dashboardCount(this.count)} ${captionText}`;
   }
 
   build() {

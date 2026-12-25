@@ -722,7 +722,7 @@ export struct CustomProfileEditor {
               onDelete: (): void => this.order(entry.index) })
           }
         }, (entry: CustomEditorRow): string => entry.key)
-      }.layoutWeight(1).width('100%').scrollBar(BarState.Off)
+      }.layoutWeight(1).width('100%').scrollBar(BarState.Off).cachedCount(4)
     }.layoutWeight(1).width('100%').padding({ left: PAGE_GUTTER, right: PAGE_GUTTER, top: 8, bottom: 24 })
   }
 

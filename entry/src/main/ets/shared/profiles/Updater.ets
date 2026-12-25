@@ -100,7 +100,15 @@ export async function updateSubscription(env: UpdateEnv, list: ProfileList, subs
   if (source !== undefined && source !== sub.url) {
     return { subscription: subscription, ok: false, error: 'conflict', state: previous };
   }
-  const expected = JSON.parse(JSON.stringify(sub)) as SubscriptionRecord;
+  const expected: SubscriptionRecord = {
+    id: sub.id,
+    url: sub.url,
+    autoUpdate: sub.autoUpdate,
+    intervalHours: sub.intervalHours,
+    intervalMinutes: sub.intervalMinutes,
+    ageSecretKey: sub.ageSecretKey,
+    revision: sub.revision
+  };
   const change: ProfileCandidateChange = { expectedSubscription: expected,
     expectedContentRevision: profile.contentRevision ?? '' };
   try {

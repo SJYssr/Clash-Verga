@@ -39,7 +39,7 @@ export struct ScrollControls {
           .backdropBlur(this.appStyle.glass !== 'none' ? 20 : 0)
           .hitTestBehavior(HitTestMode.Transparent)
       }
-      // @BuilderParam 只能用 @Builder 或箭头函数初始化，直接传 @Param 函数会被编译器告警。
+      // 尾随闭包已占用 ScrollControls 唯一的 @BuilderParam，需借轻包装把 @Param 控件桥接成 @BuilderParam。
       ScrollControlsBar({ content: (): void => { this.controls(); } })
         .onSizeChange((_previous: SizeOptions, next: SizeOptions): void => {
           this.controlsHeight = Number(next.height ?? 0);

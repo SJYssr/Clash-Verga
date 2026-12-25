@@ -57,7 +57,7 @@ export struct CustomProfileChoice {
             CustomChoiceRow({ entry: entry, onChoose: (): void => this.onChoose(entry) })
           }
         }, (entry: CustomChoice): string => entry.key)
-      }.layoutWeight(1).width('100%').scrollBar(BarState.Off)
+      }.layoutWeight(1).width('100%').scrollBar(BarState.Off).cachedCount(4)
     }.height('100%').width('100%').padding({ left: PAGE_GUTTER, right: PAGE_GUTTER, top: 8, bottom: 12 })
   }
 }

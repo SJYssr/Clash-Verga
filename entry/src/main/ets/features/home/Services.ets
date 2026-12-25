@@ -144,7 +144,7 @@ export function decodeServiceSlots(stored: Record<string, Object>[], includeDefa
       websiteAddress(source) : undefined;
     if (target !== undefined) {
       const name = record['name'];
-      const normalized = JSON.parse(JSON.stringify(record)) as Record<string, Object>;
+      const normalized = cloneServiceRecord(record);
       normalized['url'] = target.href;
       normalized['name'] = typeof name === 'string' && name.trim() !== '' ? name.trim() : target.host;
       slots.push({ id: id, visible: visible !== false, legacy: false, raw: normalized });
@@ -166,9 +166,27 @@ export function decodeServiceSlots(stored: Record<string, Object>[], includeDefa
   return slots;
 }
 
+function cloneServiceValue(value: Object): Object {
+  if (Array.isArray(value)) {
+    return (value as Object[]).map((item: Object): Object => cloneServiceValue(item));
+  }
+  if (value !== null && typeof value === 'object') {
+    return cloneServiceRecord(value as Record<string, Object>);
+  }
+  return value;
+}
+
+function cloneServiceRecord(source: Record<string, Object>): Record<string, Object> {
+  const copy: Record<string, Object> = {};
+  for (const key of Object.keys(source)) {
+    copy[key] = cloneServiceValue(source[key]);
+  }
+  return copy;
+}
+
 export function encodeServiceSlots(slots: ServiceSlot[]): Record<string, Object>[] {
   return slots.map((slot: ServiceSlot): Record<string, Object> => {
-    const record = JSON.parse(JSON.stringify(slot.raw)) as Record<string, Object>;
+    const record = cloneServiceRecord(slot.raw);
     record['id'] = slot.id;
     record['visible'] = slot.visible;
     return record;

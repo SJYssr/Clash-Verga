@@ -6,6 +6,24 @@ import { profileDataPath, withProfileDataLock } from '../../shared/profiles/Stor
 import { dashboardCards, DEFAULT_DASHBOARD_CARDS, LEGACY_DASHBOARD_CARDS } from './DashboardLayout';
 import { decodeServiceSlots, encodeServiceSlots, ServiceSlot } from './Services';
 
+function cloneDashboardValue(value: Object): Object {
+  if (Array.isArray(value)) {
+    return (value as Object[]).map((item: Object): Object => cloneDashboardValue(item));
+  }
+  if (value !== null && typeof value === 'object') {
+    return cloneDashboardRecord(value as Record<string, Object>);
+  }
+  return value;
+}
+
+function cloneDashboardRecord(source: Record<string, Object>): Record<string, Object> {
+  const copy: Record<string, Object> = {};
+  for (const key of Object.keys(source)) {
+    copy[key] = cloneDashboardValue(source[key]);
+  }
+  return copy;
+}
+
 export interface DashboardPatch {
   cards?: string[];
   hideIp?: boolean;
@@ -84,7 +102,7 @@ export class DashboardSettings {
           this.failure = 'conflict';
           throw new Error('dashboard revision conflict');
         }
-        const next = JSON.parse(JSON.stringify(latest)) as Record<string, Object>;
+        const next = cloneDashboardRecord(latest);
         if (patch.cards !== undefined) {
           next['cards'] = dashboardCards(patch.cards);
         }
@@ -137,7 +155,7 @@ export class DashboardSettings {
     if (this.document['modeCard'] === true) {
       return;
     }
-    const next = JSON.parse(JSON.stringify(this.document)) as Record<string, Object>;
+    const next = cloneDashboardRecord(this.document);
     const cards = (next['cards'] as string[]).slice();
     if (!cards.includes('mode')) {
       cards.unshift('mode');

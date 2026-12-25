@@ -446,10 +446,10 @@ struct Index {
   }
 
 
-  // 流量推送只在有人看的时候订阅：首页可见，或者连接条展开着。
-  @Monitor('tab', 'foreground', 'miniBarExpanded', 'conn.state')
+  // 流量推送只在有人看的时候订阅：主页可见且连接条展开着。
+  @Monitor('tab', 'foreground', 'mainVisible', 'miniBarExpanded', 'conn.state')
   syncTraffic(): void {
-    const watching = this.foreground && this.miniBarExpanded;
+    const watching = this.foreground && this.mainVisible && this.miniBarExpanded;
     if (watching && this.conn.connected) {
       traffic.start(this.context.filesDir, 'shell');
     } else {
@@ -1145,7 +1145,7 @@ struct Index {
               onScrollDirection: (down: boolean) => this.onScrollDirection(down),
               store: this.profiles,
               topInset: this.topInset(),
-              visible: this.foreground && this.tab === Tab.Profiles,
+              visible: this.foreground && this.mainVisible && this.tab === Tab.Profiles,
               reduceMotion: this.reduceMotion,
               transitionHostId: TRANSITION_HOST_ID,
               onImport: (source: string, origin?: ProfileRowOrigin): void => this.openProfileImport(source, origin),

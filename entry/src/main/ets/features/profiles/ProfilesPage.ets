@@ -50,6 +50,8 @@ export struct ProfilesPage {
   @Param visible: boolean = true;
   @Param reduceMotion: boolean = false;
   @Local detailShown: boolean = false;
+  @Local private firstOtherId: string = '';
+  @Local private lastOtherId: string = '';
   private afterDetailSheet?: () => void;
   @Local detailItem: ProfileItem | undefined = undefined;
   @Local addMenuShown: boolean = false;
@@ -124,6 +126,8 @@ export struct ProfilesPage {
     }
     this.previousSelectedId = selectedId;
     const nextRows = this.store.items.filter((item: ProfileItem): boolean => item.id !== selectedId);
+    this.firstOtherId = nextRows.length > 0 ? nextRows[0].id : '';
+    this.lastOtherId = nextRows.length > 0 ? nextRows[nextRows.length - 1].id : '';
     if (switched && !this.reduceMotion && this.visible && this.clockInView) {
       this.getUIContext().animateTo({ curve: SETTLE_SPRING }, (): void => {
         this.rows.replace(nextRows);
@@ -131,6 +135,16 @@ export struct ProfilesPage {
     } else {
       this.rows.replace(nextRows);
     }
+  }
+
+  private otherRowIndex(id: string): number {
+    const count = this.rows.totalCount();
+    for (let i = 0; i < count; i++) {
+      if (this.rows.getData(i).id === id) {
+        return i;
+      }
+    }
+    return 0;
   }
 
   @Monitor('store.applyError')
@@ -546,16 +560,16 @@ export struct ProfilesPage {
       }
       if (this.store.items.length > (this.currentItem === undefined ? 0 : 1)) {
         ListItem() { this.GroupHeading($r('app.string.sub_heading_other'), this.currentItem !== undefined) }
-        LazyForEach(this.rows, (item: ProfileItem, index: number) => {
+        LazyForEach(this.rows, (item: ProfileItem) => {
           ListItem() {
             Column() {
               ProfileCard({
                 item: item, store: this.store, motion: !this.reduceMotion, selected: false,
                 currentTime: this.currentTime,
-                first: index === 0, last: index === this.rows.totalCount() - 1,
+                first: item.id === this.firstOtherId, last: item.id === this.lastOtherId,
                 arrived: item.id === this.demotedId,
                 arriveSerial: this.switchSerial,
-                onOverview: (): void => this.onOverview(item.id, this.measureCardOrigin(item, false, index)),
+                onOverview: (): void => this.onOverview(item.id, this.measureCardOrigin(item, false, this.otherRowIndex(item.id))),
                 onSort: (): void => this.openSort(),
                 applying: this.store.pending === item.id,
                 running: this.store.coreReady && this.store.running === item.id,
@@ -568,17 +582,17 @@ export struct ProfilesPage {
                 onShare: (): void => { this.qrShareSource = item.url; this.qrShareShown = true; },
                 onUpdate: (): void => { this.update(item); },
                 extensionAvailable: item.type !== 'custom',
-                onExtension: (): void => this.onExtension(item.id, this.measureCardOrigin(item, false, index)),
+                onExtension: (): void => this.onExtension(item.id, this.measureCardOrigin(item, false, this.otherRowIndex(item.id))),
                 runtimePreviewAvailable: true,
                 onRuntimePreview: (): void =>
-                  this.onRuntimePreview(item.id, item.name, this.measureCardOrigin(item, false, index)),
+                  this.onRuntimePreview(item.id, item.name, this.measureCardOrigin(item, false, this.otherRowIndex(item.id))),
                 onDetails: (): void => { this.detailItem = item; this.detailShown = true; }
               })
             }
             .width('100%')
             .id(profileCardRowId(item.id))
           }
-        }, (item: ProfileItem, index: number): string => item.id + ':' + index + ':' + this.rows.totalCount())
+        }, (item: ProfileItem): string => item.id)
       }
       ListItem() { this.QuickImport() }
     }
